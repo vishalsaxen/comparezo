@@ -24,6 +24,7 @@ const TABLES = [
   ['deal_log', ['deal']],
   ['deal_changes', ['day', 'deal', 'change']],
   ['deal_category_map', ['source', 'name']],
+  ['deal_images', ['key']],
   ['assistant_settings', ['key']],
   ['assistant_usage', ['day']],
 ];

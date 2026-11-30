@@ -48,6 +48,8 @@ function toDeal(c) {
     store: String((c.campaign && c.campaign.name) || '').slice(0, 60),
     code: c.promocode && !/^not\s*required$/i.test(String(c.promocode).trim()) ? String(c.promocode).slice(0, 40) : null,
     image: httpsUrl(c.image),
+    // The store's own site, used to find a picture for coupons that come without one (deal-images.js).
+    site: httpsUrl(c.campaign && c.campaign.site_url),
     url,
     endsAt: c.date_end ? String(c.date_end) : null,
     discount: discount.slice(0, 20) || null,

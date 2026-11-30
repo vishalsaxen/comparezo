@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS assistant_usage (
   input_tokens INTEGER NOT NULL DEFAULT 0,
   output_tokens INTEGER NOT NULL DEFAULT 0
 );
+-- Pictures for deals that come without one (see deal-images.js): key is page:<store link> or site:<host>.
+CREATE TABLE IF NOT EXISTS deal_images (key TEXT PRIMARY KEY, image TEXT, kind TEXT, checked_at TEXT NOT NULL);
 -- Daily deal changes for Linezo (see deal-changes.js). deal_log holds the last known state of every
 -- deal seen on Super Saver Deals; a row is only written when a deal appears, goes or comes back,
 -- so the thousands of Cuelinks offers don't cost Firestore writes on every check.
