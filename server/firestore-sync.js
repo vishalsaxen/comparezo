@@ -21,6 +21,8 @@ const TABLES = [
   ['earnings_manual', ['network', 'month']],
   ['spin_players', ['phone']],
   ['deal_clicks', ['deal', 'day']],
+  ['deal_log', ['deal']],
+  ['deal_changes', ['day', 'deal', 'change']],
   ['deal_category_map', ['source', 'name']],
   ['assistant_settings', ['key']],
   ['assistant_usage', ['day']],

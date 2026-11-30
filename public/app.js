@@ -69,7 +69,7 @@ function route() {
   }
   document.title = tab === 'compare' ? 'Comparezo' : `${TABS[tab]} · Comparezo`;
   closeSheet();
-  if (tab === 'linezo' && !linezoLoaded) { linezoLoaded = true; loadTrends(); }
+  if (tab === 'linezo' && !linezoLoaded) { linezoLoaded = true; loadTrends(); loadDealChanges(true); }
   if (tab === 'deals') { pick.deals = rest; if (dealsLoaded) renderDeals(); }
   if (tab === 'deals' && dealsLoaded) offerSpin();
   if (tab === 'seller') { pick.seller = rest; if (!sellerLoaded) loadSeller(); else renderSeller(); }
@@ -525,6 +525,62 @@ function renderTop(t) {
 }
 $('lzRange').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (b) { lz.days = Number(b.dataset.days); loadTrends(); } });
 $('lzCat').addEventListener('change', e => { lz.category = e.target.value; loadTrends(); });
+
+/* ---------- Linezo: deal changes (added / paused / removed per day) ---------- */
+const DC_LABEL = { added: 'Added', back: 'Back (un-paused)', paused: 'Paused or removed', expired: 'Expired (end date)', deleted: 'Deleted by you' };
+const dc = { day: '', span: 1, filter: '', data: null };
+const isoDay = d => d.toISOString().slice(0, 10);
+const shiftDay = (s, n) => isoDay(new Date(Date.parse(s + 'T00:00:00Z') + n * 86400000));
+async function loadDealChanges(check = false) {
+  document.querySelectorAll('#dcRange button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.span) === dc.span));
+  const p = new URLSearchParams({ to: dc.day || '', from: dc.day ? shiftDay(dc.day, 1 - dc.span) : '' });
+  if (check) p.set('check', '1');
+  try { dc.data = await api('/api/admin/deal-changes?' + p, { headers: { 'X-Admin-Key': adminKey() } }); }
+  catch (err) { $('dcRows').innerHTML = `<tr><td colspan="7" class="sub">${esc(err.message)}</td></tr>`; return; }
+  const r = dc.data;
+  if (!dc.day) { dc.day = r.to; if (dc.span > 1) return loadDealChanges(); }
+  $('dcDay').value = dc.day; $('dcDay').max = r.today;
+  $('dcNext').disabled = dc.day >= r.today;
+  const c = r.counts;
+  $('dcKpis').innerHTML = `
+    <div class="kpi"><div class="eyebrow">Added</div><div class="v num">${c.added}</div><span class="sub">new deals</span></div>
+    <div class="kpi"><div class="eyebrow">Paused or removed</div><div class="v num">${c.paused}</div><span class="sub">by the network, before the end date</span></div>
+    <div class="kpi"><div class="eyebrow">Back</div><div class="v num">${c.back}</div><span class="sub">un-paused again</span></div>
+    <div class="kpi"><div class="eyebrow">Expired or deleted</div><div class="v num">${c.expired + c.deleted}</div><span class="sub">end date passed, or you deleted it</span></div>`;
+  $('dcDays').innerHTML = r.recentDays.length ? '<span class="sub">Days with changes:</span>' + r.recentDays.slice(0, 10).map(d =>
+    `<button class="chip" data-day="${d.day}" aria-pressed="${dc.span === 1 && d.day === dc.day}">${fmtDay(d.day)} <span class="n">+${d.added} −${d.removed}</span></button>`).join('') : '';
+  const live = Object.entries(r.liveNow).map(([n, k]) => `${esc(n)} ${k}`).join(' · ');
+  const since = Object.values(r.trackingSince).sort()[0];
+  $('dcNote').innerHTML = (live ? `Live now: ${live}. ` : '') + (since ? `Tracking since ${fmtDay(since)}; deals that were already there that day are not counted as added. ` : '')
+    + 'Admitad and Cuelinks only list active deals, so a paused deal and a removed one look the same. The site notices changes when it is opened, so a change made while nobody visited is dated the next day someone does.';
+  renderDealChanges();
+}
+const dcRows = () => (dc.data ? dc.data.rows : []).filter(x => !dc.filter || (dc.filter === 'added' ? ['added', 'back'].includes(x.change) : !['added', 'back'].includes(x.change)));
+function renderDealChanges() {
+  document.querySelectorAll('#dcFilter [data-f]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === dc.filter));
+  document.querySelector('.dc-table').classList.toggle('one-day', dc.span === 1);
+  $('dcRows').innerHTML = dcRows().map(x => `<tr><td class="num day">${fmtDay(x.day)}</td><td><span class="dc-tag ${x.change}">${DC_LABEL[x.change] || x.change}</span></td>
+    <td class="deal"><strong>${esc(x.title)}</strong></td><td class="net">${esc(x.network)}</td><td>${x.store ? sdot(x.store) + esc(x.store) : ''}</td><td>${esc(x.code || '')}</td><td class="num">${x.endsAt ? fmtDay(x.endsAt) : ''}</td></tr>`).join('')
+    || `<tr><td colspan="7" class="sub">No deals were added, paused or removed ${dc.span === 1 ? 'on this day' : 'in these days'}.</td></tr>`;
+}
+$('dcRange').addEventListener('click', e => { const b = e.target.closest('[data-span]'); if (b) { dc.span = Number(b.dataset.span); loadDealChanges(); } });
+$('dcDay').addEventListener('change', e => { if (e.target.value) { dc.day = e.target.value; loadDealChanges(); } });
+$('dcPrev').addEventListener('click', () => { dc.day = shiftDay(dc.day, -1); loadDealChanges(); });
+$('dcNext').addEventListener('click', () => { dc.day = shiftDay(dc.day, 1); loadDealChanges(); });
+$('dcDays').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) { dc.day = b.dataset.day; dc.span = 1; loadDealChanges(); } });
+$('dcFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { dc.filter = b.dataset.f; renderDealChanges(); } });
+$('dcJump').addEventListener('click', e => { e.preventDefault(); $('deal-changes').scrollIntoView({ behavior: 'smooth' }); });
+$('dcExcel').addEventListener('click', () => {
+  const r = dc.data; if (!r) return;
+  const rows = [['Day', 'Change', 'Deal', 'Affiliate network', 'Store', 'Code', 'Ends', 'Noticed at (India time)'],
+    ...dcRows().map(x => [x.day, DC_LABEL[x.change] || x.change, x.title, x.network, x.store, x.code || '', x.endsAt || '',
+      new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })])];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(Sheet.writeXlsx(rows, 'Deal changes', [12, 20, 50, 18, 18, 14, 12, 22]));
+  a.download = `comparezo-deal-changes-${r.from === r.to ? r.to : r.from + '-to-' + r.to}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+});
 
 /* ---------- Categories (edited at run time on /categories.html) ---------- */
 let categories = [];
