@@ -639,8 +639,12 @@ body.sheet-open{overflow:hidden}
 @media (max-width:900px){.as-grid{grid-template-columns:1fr}}
 @media (max-width:600px){.as-two{grid-template-columns:1fr}}
 
-/* Super Saver Deals pictures: photos fill the box, store logos sit small in the middle, else a letter tile. */
+/* Super Saver Deals pictures: photos fill the box, store logos sit small in the middle, else a tile with the store's name. */
 .lcard .deal-img{position:relative; overflow:hidden; background:#fff; border-bottom:1px solid var(--line)}
 .lcard .deal-img img{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:block}
 .lcard .deal-img.logo img{inset:22%; width:56%; height:56%}
-.lcard .deal-img .deal-tile{position:absolute; inset:0; display:grid; place-items:center; color:#fff; font:700 56px/1 var(--f-display); letter-spacing:-.02em}
+.lcard .deal-img .deal-tile{position:absolute; inset:0; display:grid; place-items:center; padding:12%; color:#fff; text-align:center; font:700 34px/1.15 var(--f-display); letter-spacing:-.01em; overflow-wrap:anywhere}
+.lcard .deal-img .deal-tile > span{display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; text-wrap:balance}
+.lcard .deal-img .deal-tile.m{font-size:27px}
+.lcard .deal-img .deal-tile.s{font-size:21px}
+@media (max-width:600px){.lcard .deal-img .deal-tile{font-size:22px; padding:10%} .lcard .deal-img .deal-tile.m{font-size:18px} .lcard .deal-img .deal-tile.s{font-size:15px}}
