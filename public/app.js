@@ -296,10 +296,14 @@ function dealMenu(close = false) {
       { id: 'stores', label: 'Stores', icon: 'stores', rows: stores.map(([n, k]) => ({ id: n, label: n, count: k })) }],
     cats: catRows(countByCat(allDeals)) });
 }
-// A deal with no picture yet (or one that won't load) shows a coloured tile with the store's first letter.
+// A deal with no picture yet (or one that won't load) shows a coloured tile with the store's name.
 const TILE_COLORS = ['#0f766e', '#b45309', '#7c3aed', '#be123c', '#1d4ed8', '#15803d', '#a16207', '#0e7490'];
 const dealTile = name => { let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return TILE_COLORS[h % TILE_COLORS.length]; };
-const dealTileHtml = name => `<span class="deal-tile" style="background:${dealTile(name)}">${esc((String(name || '?').trim()[0] || '?').toUpperCase())}</span>`;
+const dealTileHtml = name => {
+  const n = String(name || 'Deal').trim() || 'Deal';
+  const size = n.length <= 8 ? 'l' : n.length <= 18 ? 'm' : 's';
+  return `<span class="deal-tile ${size}" style="background:${dealTile(n)}"><span>${esc(n)}</span></span>`;
+};
 document.addEventListener('error', e => {
   const img = e.target;
   if (img.tagName !== 'IMG' || !img.closest('.deal-img')) return;
