@@ -296,8 +296,20 @@ function dealMenu(close = false) {
       { id: 'stores', label: 'Stores', icon: 'stores', rows: stores.map(([n, k]) => ({ id: n, label: n, count: k })) }],
     cats: catRows(countByCat(allDeals)) });
 }
+// A deal with no picture yet (or one that won't load) shows a coloured tile with the store's first letter.
+const TILE_COLORS = ['#0f766e', '#b45309', '#7c3aed', '#be123c', '#1d4ed8', '#15803d', '#a16207', '#0e7490'];
+const dealTile = name => { let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return TILE_COLORS[h % TILE_COLORS.length]; };
+const dealTileHtml = name => `<span class="deal-tile" style="background:${dealTile(name)}">${esc((String(name || '?').trim()[0] || '?').toUpperCase())}</span>`;
+document.addEventListener('error', e => {
+  const img = e.target;
+  if (img.tagName !== 'IMG' || !img.closest('.deal-img')) return;
+  const box = img.parentElement;
+  box.classList.remove('logo');
+  img.outerHTML = dealTileHtml(box.dataset.name);
+}, true);
 const dealCard = d => {
-  const img = d.image ? `<div class="img" style="background-image:url('${esc(d.image)}');background-size:contain;background-repeat:no-repeat;background-color:#fff"></div>` : '';
+  const img = `<div class="img deal-img${d.image && d.imageKind === 'logo' ? ' logo' : ''}" data-name="${esc(d.store || d.title)}">${d.image
+    ? `<img src="${esc(d.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : dealTileHtml(d.store || d.title)}</div>`;
   const ends = d.endsAt ? ` · ends ${esc(fmtDay(d.endsAt.slice(0, 10)))}` : '';
   const code = d.code ? `<span class="chip" title="Coupon code">${esc(d.code)}</span>` : '<span class="sub">No code needed</span>';
   const path = d.category ? `<div class="card-path">${esc(d.category === WHOLE ? 'Whole store sale' : catLabel(d.category, d.subCategory))}</div>` : '';

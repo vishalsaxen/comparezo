@@ -10,6 +10,7 @@ const feeds = require('./feeds');
 const { addProduct, updateProduct, deleteProduct } = require('./catalog');
 const { createDeals } = require('./deals');
 const { createDealChanges } = require('./deal-changes');
+const { createDealImages } = require('./deal-images');
 const { createEarnKaro } = require('./earnkaro');
 const { createAdmitad } = require('./admitad');
 const { createPartnerize } = require('./partnerize');
@@ -37,7 +38,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), assistantOptions = {}, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, onChange = null, corsOrigins = DEFAULT_ORIGINS }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), assistantOptions = {}, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -359,17 +360,22 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   const cuelinksDeal = d => ({ ...d, url: `/api/go/cuelinks/${encodeURIComponent(d.id)}` });
   // Order: the owner's own deals, then Admitad, then Cuelinks.
   const dealChanges = createDealChanges(db, { onChange });
+  const dealImages = createDealImages(db, { onChange, ...dealImageOptions });
+  app.get('/api/admin/deal-images', requireAdmin, (_req, res) => res.json(dealImages.status()));
   async function allDeals({ forceCheck = false } = {}) {
     const [ad, r] = await Promise.all([admitad.list(), deals.list()]);
-    const mine = myDealRows().filter(d => !d.ends_at || d.ends_at >= today()).map(myDeal);
+    const mine = myDealRows().filter(d => !d.ends_at || d.ends_at >= today()).map(d => ({ ...myDeal(d), page: d.url }));
     // Compare with what we saw last time, for the daily deal changes report in Linezo (deal-changes.js).
     try {
       dealChanges.observe({ mine: { connected: true, deals: mine }, admitad: ad,
         cuelinks: { ...r, deals: r.deals.map(d => ({ ...d, id: `cuelinks-${d.id}` })) } }, { force: forceCheck });
     } catch (e) { console.error('Deal changes check failed:', e.message); }
     // Feed deals get their Comparezo category from the remembered mapping (deal-categories.js).
+    // Deals without a picture get one from their store page (deal-images.js); page is the store link to look at.
+    const pics = dealImages.fill([...mine, ...dealCats.apply('admitad', ad.deals).map(d => ({ ...d, page: d.site })),
+      ...dealCats.apply('cuelinks', r.deals).map(d => ({ ...d, page: d.url }))]);
     return { connected: r.connected || ad.connected || mine.length > 0,
-      deals: [...mine, ...dealCats.apply('admitad', ad.deals).map(admitadDeal), ...dealCats.apply('cuelinks', r.deals).map(cuelinksDeal)] };
+      deals: pics.map(d => d.own ? d : String(d.id).startsWith('admitad-') ? admitadDeal(d) : cuelinksDeal(d)) };
   }
   const dealClicks = createDealClicks(db, { onClick: onChange });
   app.get('/api/deals', async (_req, res) => res.json(await allDeals()));

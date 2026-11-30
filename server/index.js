@@ -100,6 +100,8 @@ async function main() {
     giazonest: createGiaZoNest({ projectId: (process.env.GIAZONEST_PROJECT || 'giazonest').trim(), site: (process.env.GIAZONEST_SITE || 'https://vishalsaxen.github.io/giazonest/').trim() }),
     phoneAuth: phoneAuthFromEnv(process.env),
     firebaseWebConfig: webConfigFromEnv(process.env),
+    // Pictures for deals that have none: the store page's own picture, else a free-to-reuse Google image (SerpApi).
+    dealImageOptions: { serpApiKey: (process.env.SERPAPI_KEY || '').trim(), searchesPerDay: Number(process.env.DEAL_IMAGE_SEARCHES_PER_DAY ?? 10) },
     onChange: store ? () => store.later() : null,
     // Extra front-end addresses allowed to call the API, comma separated (e.g. a custom domain).
     corsOrigins: [...DEFAULT_ORIGINS, ...(process.env.CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean)],
