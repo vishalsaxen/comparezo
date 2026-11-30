@@ -133,6 +133,33 @@ CREATE TABLE IF NOT EXISTS assistant_usage (
   input_tokens INTEGER NOT NULL DEFAULT 0,
   output_tokens INTEGER NOT NULL DEFAULT 0
 );
+-- Daily deal changes for Linezo (see deal-changes.js). deal_log holds the last known state of every
+-- deal seen on Super Saver Deals; a row is only written when a deal appears, goes or comes back,
+-- so the thousands of Cuelinks offers don't cost Firestore writes on every check.
+CREATE TABLE IF NOT EXISTS deal_log (
+  deal TEXT PRIMARY KEY,          -- my-12, admitad-345, cuelinks-678
+  network TEXT NOT NULL,          -- Cuelinks, Admitad, Your deal
+  title TEXT NOT NULL DEFAULT '',
+  store TEXT NOT NULL DEFAULT '',
+  code TEXT,
+  ends_at TEXT,
+  first_day TEXT NOT NULL,        -- YYYY-MM-DD (India time) it was first seen
+  live INTEGER NOT NULL DEFAULT 1,
+  changed_day TEXT NOT NULL       -- last day it appeared, went or came back
+);
+-- One row per deal per change per day: added, back, paused, expired, deleted.
+CREATE TABLE IF NOT EXISTS deal_changes (
+  day TEXT NOT NULL,              -- YYYY-MM-DD, India time
+  deal TEXT NOT NULL,
+  change TEXT NOT NULL,
+  network TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  store TEXT NOT NULL DEFAULT '',
+  code TEXT,
+  ends_at TEXT,
+  at TEXT NOT NULL,               -- when the change was noticed (ISO time)
+  PRIMARY KEY (day, deal, change)
+);
 CREATE INDEX IF NOT EXISTS idx_offers_product ON offers(product_id);
 CREATE INDEX IF NOT EXISTS idx_purchases_time ON purchases(created_at);
 `;

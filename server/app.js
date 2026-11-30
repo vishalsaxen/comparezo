@@ -9,6 +9,7 @@ const cats = require('./categories');
 const feeds = require('./feeds');
 const { addProduct, updateProduct, deleteProduct } = require('./catalog');
 const { createDeals } = require('./deals');
+const { createDealChanges } = require('./deal-changes');
 const { createEarnKaro } = require('./earnkaro');
 const { createAdmitad } = require('./admitad');
 const { createPartnerize } = require('./partnerize');
@@ -357,9 +358,15 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   const admitadDeal = d => ({ ...d, url: `/api/go/admitad/${encodeURIComponent(String(d.id).replace(/^admitad-/, ''))}` });
   const cuelinksDeal = d => ({ ...d, url: `/api/go/cuelinks/${encodeURIComponent(d.id)}` });
   // Order: the owner's own deals, then Admitad, then Cuelinks.
-  async function allDeals() {
+  const dealChanges = createDealChanges(db, { onChange });
+  async function allDeals({ forceCheck = false } = {}) {
     const [ad, r] = await Promise.all([admitad.list(), deals.list()]);
     const mine = myDealRows().filter(d => !d.ends_at || d.ends_at >= today()).map(myDeal);
+    // Compare with what we saw last time, for the daily deal changes report in Linezo (deal-changes.js).
+    try {
+      dealChanges.observe({ mine: { connected: true, deals: mine }, admitad: ad,
+        cuelinks: { ...r, deals: r.deals.map(d => ({ ...d, id: `cuelinks-${d.id}` })) } }, { force: forceCheck });
+    } catch (e) { console.error('Deal changes check failed:', e.message); }
     // Feed deals get their Comparezo category from the remembered mapping (deal-categories.js).
     return { connected: r.connected || ad.connected || mine.length > 0,
       deals: [...mine, ...dealCats.apply('admitad', ad.deals).map(admitadDeal), ...dealCats.apply('cuelinks', r.deals).map(cuelinksDeal)] };
@@ -429,6 +436,11 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
         cuelinks: { connected: cuelinksOn },
         earnkaro: { connected: !!earnkaro.connected },
       } });
+  });
+  // Owner only (Linezo): deals added, paused or removed by the networks on a day (?day=) or range (?from=&to=).
+  app.get('/api/admin/deal-changes', requireAdmin, async (req, res) => {
+    await allDeals({ forceCheck: req.query.check === '1' });
+    res.json(dealChanges.report({ from: req.query.from || req.query.day, to: req.query.to || req.query.day }));
   });
   app.get('/api/admin/my-deals', requireAdmin, (_req, res) => res.json(myDealRows()));
   const insertDeal = db.prepare('INSERT INTO my_deals (title, store, code, url, description, image, ends_at, category, sub_category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
