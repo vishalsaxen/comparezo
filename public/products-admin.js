@@ -920,7 +920,9 @@ async function unlock() {
   try {
     await call('POST', '/api/admin/check');
     keyStore.set(key);
-    $('keyForm').hidden = true; $('productForm').hidden = false; $('bulkWrap').hidden = false; $('findWrap').hidden = false;
+    // Manual products are switched off: the Comparezo tab now shows the deals from Super Saver Deals.
+    // The product forms stay in the page (hidden) so they can be brought back by un-hiding them here.
+    $('keyForm').hidden = true;
     loadList(); loadMyDeals(); loadNeeds();
   } catch (err) {
     $('keyStatus').className = 'err';

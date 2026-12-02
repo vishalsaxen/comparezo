@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Add products · Comparezo</title>
+<title>Add deals · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="/styles.css?v=2026-11-26b">
@@ -24,8 +24,8 @@
 
 <main class="wrap cat-admin">
   <div class="eyebrow">Admin</div>
-  <h1 class="lz-title">Add products</h1>
-  <p class="lede">Search for a product by name to find it in the stores Comparezo is connected to, tick the listings that are the same product and add them as one product that shoppers compare on the Comparezo tab. You can still add any store by pasting its link.</p>
+  <h1 class="lz-title">Add deals</h1>
+  <p class="lede">The Comparezo tab and Super Saver Deals both show deals: your own (added below) and the ones from Admitad and Cuelinks. Shoppers compare them store by store on the Comparezo tab. Adding products by hand is switched off.</p>
 
   <form class="panel pad key-row" id="keyForm">
     <div class="field"><label for="adminKey">Admin key</label><input id="adminKey" type="password" autocomplete="current-password" placeholder="The ADMIN_KEY set on the server"></div>
@@ -176,10 +176,13 @@
   </section>
 
   <section id="listWrap" hidden>
+    <details class="panel pad old-products">
+    <summary><strong>Old products</strong> <span class="sub">(added by hand before; no longer shown on the Comparezo tab)</span></summary>
     <h2>All products</h2>
     <p class="sub">Products are saved in Firebase. <strong>Edit</strong> opens the product's details under it so you can change any field (name, category, photo, stores, prices, links) and save. Delete removes a product from the site and the database. You can also delete a product from its page on the main site while this browser has the admin key. <strong>Copy list</strong> makes a backup copy.</p>
     <p><button type="button" class="btn btn-ghost small" id="copyList">Copy list</button> <span id="copyStatus" role="status"></span></p>
     <div id="list" class="cat-tree"></div>
+    </details>
     <h2>Add deal</h2>
     <p class="sub">Add a deal or coupon you found, for example in the EarnKaro app. Paste the store's own deal page link: with EarnKaro on, the "Get deal" button turns it into your commission link. Deals show at the top of "Number of deals now" and under their category on Super Saver Deals, and disappear after their end date. Every deal needs a category; pick <strong>Whole store</strong> for a sale on everything.</p>
     <form class="panel pad sell-form" id="dealForm" novalidate>

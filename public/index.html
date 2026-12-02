@@ -7,7 +7,7 @@
 <title>Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-02a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-02b">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body>
@@ -48,27 +48,27 @@
   <!-- Comparezo tab -->
   <div id="view-compare" role="tabpanel" aria-labelledby="tab-compare">
     <section class="hero wrap cz-hero">
-      <div class="eyebrow">One search, every store</div>
-      <h1>Find the <em>cheapest price</em> before you buy.</h1>
-      <p class="lede">We check Meesho, Amazon.in, Flipkart and other stores side by side, add delivery and coupons, and show you the price you will actually pay.</p>
+      <div class="eyebrow">Every store's deals, side by side</div>
+      <h1>Compare <em>store deals</em> before you buy.</h1>
+      <p class="lede">We gather coupons and offers from Myntra, Ajio, Flipkart and many more stores. Search or pick a category to see which store gives you the biggest discount.</p>
       <form class="search" id="searchForm" role="search">
         <svg class="search-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="q" type="search" aria-label="Search products" placeholder="Search earbuds, kurta, pressure cooker…" autocomplete="off" enterkeyhint="search">
+        <input id="q" type="search" aria-label="Search deals" placeholder="Search deals: shoes, mobiles, Myntra…" autocomplete="off" enterkeyhint="search">
         <button class="btn btn-brand" type="submit">Compare</button>
       </form>
       <ol class="how" aria-label="How it works">
         <li><span>1</span>Search or pick a category</li>
-        <li><span>2</span>See every store's final price</li>
-        <li><span>3</span>Buy where it's cheapest</li>
+        <li><span>2</span>Compare every store's deals</li>
+        <li><span>3</span>Get the biggest discount</li>
       </ol>
       <!-- Category icons: tap one to see its products without typing. "All categories" opens the full menu. -->
       <div class="cat-strip" id="catStrip" aria-label="Browse by category"></div>
     </section>
 
-    <!-- Laptop: product list on the left, prices on the right (sticky). Phone: product cards; tapping one opens the prices full screen. -->
+    <!-- Deals from Super Saver Deals, grouped by store. Laptop: stores on the left, that store's deals on the right (sticky). Phone: store cards; tapping one opens its deals full screen. -->
     <section class="compare wrap" aria-label="Comparison">
       <div class="results" id="results"></div>
-      <div class="panel detail" id="detail" role="region" aria-label="Prices"></div>
+      <div class="panel detail" id="detail" role="region" aria-label="Store deals"></div>
     </section>
 
     <section class="community wrap" id="new" hidden>
@@ -185,14 +185,14 @@
     </section>
   </div>
 </main>
-<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. · Contact: <a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a> · <a href="/categories.html">Manage categories</a> · <a href="/products.html">Add products</a> · <a href="/assistant.html">Assistant</a></div></footer>
+<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. · Contact: <a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a> · <a href="/categories.html">Manage categories</a> · <a href="/products.html">Add deals</a> · <a href="/assistant.html">Assistant</a></div></footer>
 <div class="toast-pop" id="toast" role="status" hidden></div>
 <!-- The category menu slides in here on phones (and from "All categories" on the Comparezo tab). -->
 <div class="cm-sheet" id="catSheet" hidden><div class="cm-sheet-panel" id="catSheetPanel"></div></div>
 <script src="/cat-icons.js?v=2026-11-26a"></script>
 <script src="/spin.js?v=2026-11-15d"></script>
 <script src="/sheet.js?v=2026-11-30a"></script>
-<script src="/app.js?v=2026-12-02a"></script>
+<script src="/app.js?v=2026-12-02b"></script>
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
 </body>
 </html>
