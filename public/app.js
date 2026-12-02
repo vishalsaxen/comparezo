@@ -90,7 +90,11 @@ $('lzLogout').addEventListener('click', () => {
 });
 
 /* ---------- Comparezo: search + compare ---------- */
-const state = { q: '', cat: null, sub: null, type: null, sel: null, sort: 'eff', extras: true, products: [], detail: null };
+const state = { q: '', cat: null, sub: null, type: null, sel: null, sort: 'eff', listSort: 'pop', extras: true, products: [], detail: null };
+// Phones and small tablets show the product list first; tapping a product opens its prices full screen.
+const narrow = () => matchMedia('(max-width: 899px)').matches;
+const days = n => n === 1 ? 'Tomorrow' : n + ' days';
+const goHref = u => (u.startsWith('/api/') ? (window.CZ_API || '') : '') + u;
 
 async function loadProducts() {
   const p = new URLSearchParams();
@@ -104,72 +108,134 @@ async function loadProducts() {
   window.czOpenGate?.();   // first load: open the shutter as soon as the list is on screen (gate.js)
   await loadDetail();
 }
+function sortedProducts() {
+  const list = state.products.slice();
+  if (state.listSort === 'low') list.sort((a, b) => (a.lowest ?? Infinity) - (b.lowest ?? Infinity));
+  if (state.listSort === 'save') list.sort((a, b) => (b.savings || 0) - (a.savings || 0));
+  if (state.listSort === 'stores') list.sort((a, b) => b.storeCount - a.storeCount);
+  return list;
+}
 function renderResults() {
-  const list = state.products;
-  $('results').innerHTML = `<div class="results-head"><strong>${list.length} product${list.length === 1 ? '' : 's'}</strong><span class="sub">${state.q ? 'for “' + esc(state.q) + '”' : esc(state.cat ? catLabel(state.cat, state.sub, state.type) : 'Popular today')}</span></div>` +
-    (list.length ? list.map(p => `<button class="ritem" data-id="${p.id}" aria-current="${p.id === state.sel}">${thumb(p.category, p.image)}<div><div class="t">${esc(p.name)}</div><div class="sub">From <span class="from num">${inr(p.lowest)}</span> · ${p.storeCount} stores</div></div></button>`).join('')
-      : `<div class="empty">${state.q || state.cat ? 'No products match. Try another word or category.' : 'No products yet.'}</div>`);
+  const list = sortedProducts();
+  const label = state.q ? 'for “' + esc(state.q) + '”' : esc(state.cat ? catLabel(state.cat, state.sub, state.type) : 'Popular today');
+  const clear = state.q || state.cat ? `<a class="r-clear" href="#compare" data-clear>Clear</a>` : '';
+  $('results').innerHTML = `<div class="results-head">
+      <div><strong>${list.length} product${list.length === 1 ? '' : 's'}</strong> <span class="sub">${label}</span> ${clear}</div>
+      ${list.length > 1 ? `<label class="r-sort"><span class="sub">Sort</span><select id="listSort" aria-label="Sort products">
+        ${[['pop', 'Popular'], ['low', 'Lowest price'], ['save', 'Biggest saving'], ['stores', 'Most stores']].map(([v, t]) => `<option value="${v}"${state.listSort === v ? ' selected' : ''}>${t}</option>`).join('')}
+      </select></label>` : ''}
+    </div>` +
+    (list.length ? `<div class="plist">${list.map(p => `<button class="pcard" data-id="${p.id}" aria-current="${p.id === state.sel}">
+        ${thumb(p.category, p.image)}
+        <span class="pc-body">
+          <span class="t">${esc(p.name)}</span>
+          ${p.lowest != null ? `<span class="pc-price"><span class="num">${inr(p.lowest)}</span>${p.cheapestStore ? `<span class="sub">at ${esc(p.cheapestStore)}</span>` : ''}</span>` : '<span class="sub">No price yet</span>'}
+          <span class="pc-meta"><span>${p.storeCount} store${p.storeCount === 1 ? '' : 's'}</span>${p.savings > 0 ? `<span class="pc-save">Save up to ${inr(p.savings)}</span>` : ''}</span>
+        </span>
+        <span class="pc-go" aria-hidden="true">›</span>
+      </button>`).join('')}</div>`
+      : `<div class="panel empty">${state.q || state.cat ? 'No products match. Try another word or category.' : 'No products yet.'}</div>`);
 }
 async function loadDetail() {
   if (!state.sel) { $('detail').innerHTML = '<div class="empty">Pick a product to see prices.</div>'; return; }
   state.detail = await api(`/api/products/${state.sel}?extras=${state.extras ? 1 : 0}`);
   renderDetail();
 }
+function buyBtn(r, cls) {
+  return r.buyUrl
+    ? `<a class="btn ${cls} go" href="${esc(goHref(r.buyUrl))}" target="_blank" rel="noopener noreferrer sponsored" data-buy-offer="${r.id}" data-store="${esc(r.store)}">Buy on ${esc(r.store)} ↗</a>`
+    : '<span class="sub">No link yet</span>';
+}
 function renderDetail() {
   const d = state.detail, p = d.product, best = d.cheapest;
+  if (!best) { $('detail').innerHTML = `<div class="d-bar"><button type="button" class="d-back" data-close-detail>‹ Back</button></div><div class="empty">No store prices for ${esc(p.name)} yet.</div>`; return; }
+  // Only offer sorts that change something: delivery days and ratings are often the same everywhere.
+  const mixedDays = new Set(d.offers.map(o => o.delivery_days)).size > 1;
+  const rated = d.offers.some(o => o.rating);
+  const sorts = [['eff', 'Lowest price'], mixedDays && ['fast', 'Fastest delivery'], rated && ['rating', 'Top rated']].filter(Boolean);
+  if (!sorts.some(([k]) => k === state.sort)) state.sort = 'eff';
   const rows = d.offers.slice().sort((a, b) =>
     state.sort === 'fast' ? a.delivery_days - b.delivery_days || a.effective - b.effective :
     state.sort === 'rating' ? (b.rating || 0) - (a.rating || 0) : a.effective - b.effective);
+  const more = d.offers.length - 1;
   $('detail').innerHTML = `
-    <div class="dhead">${thumb(p.category, p.image)}<div class="info"><div class="eyebrow">${esc(catLabel(p.category, p.sub_category, p.type))}</div><h2>${esc(p.name)}</h2><div class="sub">${esc(p.spec)}</div></div></div>
+    <div class="d-bar"><button type="button" class="d-back" data-close-detail aria-label="Back to products">‹ Back</button><span class="d-bar-t">${esc(p.name)}</span></div>
+    <div class="dhead">${thumb(p.category, p.image)}<div class="info"><div class="eyebrow">${esc(catLabel(p.category, p.sub_category, p.type))}</div><h2>${esc(p.name)}</h2>${p.spec ? `<div class="sub">${esc(p.spec)}</div>` : ''}</div></div>
     <div class="verdict">
-      <div><div class="eyebrow">Cheapest at</div><div class="store" style="font-size:18px;margin-top:2px">${sdot(best.store)}${esc(best.store)}</div></div>
-      <div class="big num">${inr(best.effective)}</div>
-      <div class="msg"><strong>You save ${inr(d.savings)} vs the costliest store</strong><span class="sub">${d.includeExtras ? 'Includes delivery and available coupons.' : 'Listed price only, before delivery and coupons.'} Arrives in ${best.delivery_days} day${best.delivery_days > 1 ? 's' : ''}.</span></div>
+      <div class="v-main">
+        <div class="eyebrow">Cheapest price</div>
+        <div class="v-price"><span class="big num">${inr(best.effective)}</span><span class="v-store">${sdot(best.store)}${esc(best.store)}</span></div>
+        <div class="sub">${d.savings > 0 ? `<strong class="v-save">You save ${inr(d.savings)}</strong> vs the costliest store. ` : more ? 'Same price at every store. ' : ''}${d.includeExtras ? 'Includes delivery and coupons.' : 'Listed price, before delivery and coupons.'} Arrives ${best.delivery_days === 1 ? 'tomorrow' : 'in ' + best.delivery_days + ' days'}.</div>
+      </div>
+      ${buyBtn(best, 'btn-brand v-buy')}
     </div>
     <div class="toolbar">
-      <span class="sub">Sort by</span>
-      <div class="seg" role="group" aria-label="Sort offers">
-        <button data-sort="eff" aria-pressed="${state.sort === 'eff'}">Lowest price</button>
-        <button data-sort="fast" aria-pressed="${state.sort === 'fast'}">Fastest delivery</button>
-        <button data-sort="rating" aria-pressed="${state.sort === 'rating'}">Top rated</button>
-      </div>
+      <h3 class="o-title">${d.offers.length === 1 ? 'Only store with this product' : `All ${d.offers.length} stores`}</h3>
+      ${sorts.length > 1 ? `<div class="seg" role="group" aria-label="Sort offers">${sorts.map(([k, t]) => `<button data-sort="${k}" aria-pressed="${state.sort === k}">${t}</button>`).join('')}</div>` : ''}
       <label class="toggle"><input type="checkbox" id="extras" ${state.extras ? 'checked' : ''}> Include delivery and coupons</label>
     </div>
-    <div class="tablebox"><table class="offers">
-      <thead><tr><th>Store</th><th class="r">Listed price</th><th class="r">Delivery</th><th class="r">Coupon</th><th class="r">You pay</th><th>Arrives</th><th>Rating</th><th></th></tr></thead>
-      <tbody>${rows.map(r => {
-        const isBest = r.id === best.id;
-        return `<tr class="${isBest ? 'best' : ''}">
-          <td><div class="store">${sdot(r.store)}${esc(r.store)}</div>${isBest ? '<span class="tag tag-best">Cheapest</span> ' : ''}${r.delivery_days === d.fastestDays ? '<span class="tag tag-fast">Fastest</span>' : ''}</td>
-          <td class="r num">${inr(r.price)}${r.mrp ? `<div class="strike">${inr(r.mrp)}</div>` : ''}</td>
-          <td class="r num">${r.delivery_fee ? '+' + inr(r.delivery_fee) : '<span class="sub">Free</span>'}</td>
-          <td class="r num">${r.coupon ? `<span class="minus">−${inr(r.coupon)}</span>` : '<span class="sub">None</span>'}</td>
-          <td class="r num eff">${inr(r.effective)}</td>
-          <td>${r.delivery_days === 1 ? 'Tomorrow' : r.delivery_days + ' days'}</td>
-          <td>${r.rating ? `<span class="num">${Number(r.rating).toFixed(1)}</span> <span class="sub">/ 5</span>` : '<span class="sub">New</span>'}</td>
-          <td>${r.buyUrl ? `<a class="btn ${isBest ? 'btn-brand' : 'btn-ghost'} go" href="${esc((r.buyUrl.startsWith('/api/') ? (window.CZ_API || '') : '') + r.buyUrl)}" target="_blank" rel="noopener noreferrer sponsored" data-buy-offer="${r.id}" data-store="${esc(r.store)}">Buy on ${esc(r.store)} ↗</a>` : '<span class="sub">No link yet</span>'}</td>
-        </tr>`; }).join('')}
-      </tbody></table></div>
+    <ul class="olist">${rows.map(r => {
+      const isBest = r.id === best.id;
+      const extras = [r.delivery_fee ? `+${inr(r.delivery_fee)} delivery` : 'Free delivery', r.coupon ? `<span class="minus">−${inr(r.coupon)} coupon</span>` : ''].filter(Boolean).join(' · ');
+      const off = r.mrp && r.mrp > r.price ? Math.round((1 - r.price / r.mrp) * 100) : 0;
+      return `<li class="offer${isBest ? ' best' : ''}">
+        <div class="o-store"><span class="store">${sdot(r.store)}${esc(r.store)}</span>
+          <span class="o-tags">${isBest ? '<span class="tag tag-best">Cheapest</span>' : (r.effective > best.effective ? `<span class="o-more"><span class="num">${inr(r.effective - best.effective)}</span> more</span>` : '<span class="tag tag-best">Same price</span>')}${mixedDays && r.delivery_days === d.fastestDays ? '<span class="tag tag-fast">Fastest</span>' : ''}</span></div>
+        <div class="o-calc"><span class="num">${inr(r.price)}</span>${r.mrp && r.mrp > r.price ? ` <span class="strike num">${inr(r.mrp)}</span> <span class="o-off">${off}% off</span>` : ''}<div class="sub">${extras}</div></div>
+        <div class="o-eta"><span class="sub">Arrives</span> ${days(r.delivery_days)}${r.rating ? ` · <span class="num">★ ${Number(r.rating).toFixed(1)}</span>` : ''}</div>
+        <div class="o-pay"><span class="sub">You pay</span><span class="eff num">${inr(r.effective)}</span></div>
+        <div class="o-buy">${buyBtn(r, isBest ? 'btn-brand' : 'btn-ghost')}</div>
+      </li>`; }).join('')}
+    </ul>
     <p class="foot-note">“You pay” = listed price + delivery − coupon. Prices can change on the store; check the final price there.</p>
     ${adminKey() ? `<p class="admin-row"><button type="button" class="btn btn-ghost small danger" data-del-product="${p.id}">Delete this product</button> <span class="sub">Only you see this, because this browser has the admin key.</span></p>` : ''}`;
 }
 
-$('searchForm').addEventListener('submit', e => { e.preventDefault(); state.q = $('q').value.trim(); loadProducts(); });
+/* On phones the prices open full screen over the list. The browser's Back button closes them. */
+function openDetail() {
+  if (!narrow() || document.body.classList.contains('detail-open')) return;
+  document.body.classList.add('detail-open');
+  $('detail').scrollTop = 0;
+  history.pushState({ czDetail: 1 }, '', location.hash || '#compare');
+}
+function closeDetail(fromPop) {
+  if (!document.body.classList.contains('detail-open')) return;
+  document.body.classList.remove('detail-open');
+  if (!fromPop && history.state && history.state.czDetail) history.back();
+}
+// The laptop prices panel sticks just under the header, whatever height the header wraps to.
+const setTopH = () => document.documentElement.style.setProperty('--top-h', (document.querySelector('header.top')?.offsetHeight || 64) + 'px');
+setTopH(); window.addEventListener('resize', setTopH);
+window.addEventListener('resize', () => { if (!narrow()) closeDetail(); });
+window.addEventListener('popstate', () => closeDetail(true));
+window.addEventListener('hashchange', () => closeDetail(true));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+
+$('searchForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(qTimer); state.q = $('q').value.trim(); $('q').blur(); loadProducts().then(() => $('results').scrollIntoView({ behavior: 'smooth', block: 'start' })); });
 // The shopping assistant's "All prices" button (assistant-widget.js): open that product on the Comparezo tab.
 window.czShowProduct = (id, name) => {
   state.q = name || ''; $('q').value = state.q; state.cat = state.sub = state.type = null; state.sel = id;
   if (location.hash.slice(1).split('/')[0] !== 'compare') location.hash = '#compare';
-  loadProducts().then(() => $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  loadProducts().then(() => { if (narrow()) openDetail(); else $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 };
 let qTimer;
 $('q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value.trim(); loadProducts(); }, 250); });
 $('results').addEventListener('click', e => {
+  if (e.target.closest('[data-clear]')) {
+    state.q = ''; $('q').value = '';
+    if (!state.cat) { e.preventDefault(); loadProducts(); }   // the link clears the category through #compare
+    return;
+  }
   const b = e.target.closest('[data-id]'); if (!b) return;
-  state.sel = Number(b.dataset.id); renderResults(); loadDetail();
-  if (innerWidth < 900) $('detail').scrollIntoView({ behavior: 'smooth' });
+  const id = Number(b.dataset.id);
+  const same = id === state.sel && state.detail && state.detail.product.id === id;
+  state.sel = id; renderResults();
+  if (narrow()) { if (!same) $('detail').innerHTML = '<div class="d-bar"><button type="button" class="d-back" data-close-detail>‹ Back</button></div><div class="empty">Loading prices…</div>'; openDetail(); }
+  if (!same) loadDetail();
 });
+$('results').addEventListener('change', e => { if (e.target.id === 'listSort') { state.listSort = e.target.value; renderResults(); } });
 $('detail').addEventListener('click', async e => {
+  if (e.target.closest('[data-close-detail]')) { closeDetail(); return; }
   const s = e.target.closest('[data-sort]');
   if (s) { state.sort = s.dataset.sort; renderDetail(); return; }
   // "Buy on <store>" is a real link, so the browser opens the store in a new tab.
@@ -180,6 +246,7 @@ $('detail').addEventListener('click', async e => {
     try {
       await api(`/api/admin/products/${del.dataset.delProduct}`, { method: 'DELETE', headers: { 'X-Admin-Key': adminKey() } });
       toast(`Deleted ${state.detail.product.name}.`);
+      closeDetail();
       state.sel = null; loadProducts();
     } catch (err) { toast(err.message === 'Request failed' ? 'Could not delete. Check the admin key on the Add products page.' : err.message); }
     return;
