@@ -80,118 +80,130 @@ let dealsLoaded = null;
 const offerSpin = () => { if (window.czSpin && dealsLoaded) window.czSpin.offer(dealsLoaded).catch(() => {}); };
 window.addEventListener('hashchange', route);
 // Log out: forget the admin key in this browser, hide Linezo and go back to Comparezo.
-// To log in again, enter the key on the Add products page.
+// To log in again, enter the key on the Add deals page.
 $('lzLogout').addEventListener('click', () => {
   try { localStorage.removeItem('cz-admin-key'); } catch { /* private mode */ }
   linezoLoaded = false;
   if (OWNER_TABS.includes(location.hash.slice(1).split('/')[0])) history.replaceState(null, '', '#compare');
   route();
-  toast('Logged out of Linezo. Enter your admin key on Add products to log in again.');
+  toast('Logged out of Linezo. Enter your admin key on Add deals to log in again.');
 });
 
-/* ---------- Comparezo: search + compare ---------- */
-const state = { q: '', cat: null, sub: null, type: null, sel: null, sort: 'eff', listSort: 'pop', extras: true, products: [], detail: null };
-// Phones and small tablets show the product list first; tapping a product opens its prices full screen.
+/* ---------- Comparezo: compare stores' deals (from Super Saver Deals) ---------- */
+// The Comparezo tab has no products of its own any more. It reads the same deals as Super Saver Deals
+// (the owner's own, Admitad, Cuelinks), filters them by search and category, and groups them by store,
+// so shoppers can compare what each store offers. Every Get deal button uses the deal's /api/go/... link.
+const state = { q: '', cat: null, sub: null, type: null, sel: null, listSort: 'best' };
+// Phones and small tablets show the store list first; tapping a store opens its deals full screen.
 const narrow = () => matchMedia('(max-width: 899px)').matches;
-const days = n => n === 1 ? 'Tomorrow' : n + ' days';
 const goHref = u => (u.startsWith('/api/') ? (window.CZ_API || '') : '') + u;
-
-async function loadProducts() {
-  const p = new URLSearchParams();
-  if (state.q) p.set('q', state.q);
-  if (state.cat) p.set('category', state.cat);
-  if (state.cat && state.sub) p.set('sub', state.sub);
-  if (state.sub && state.type) p.set('type', state.type);
-  state.products = await api('/api/products?' + p);
-  if (!state.products.some(x => x.id === state.sel)) state.sel = state.products[0]?.id ?? null;
-  renderResults();
-  window.czOpenGate?.();   // first load: open the shutter as soon as the list is on screen (gate.js)
-  await loadDetail();
+// "Up to 70% off", "Flat 40% OFF", discount "25%" -> 70 / 40 / 25. Rupee amounts ("₹500 off") count separately.
+function dealPct(d) {
+  const txt = `${d.discount || ''} ${d.title || ''}`;
+  let best = 0;
+  for (const m of txt.matchAll(/(\d{1,2}(?:\.\d+)?)\s*%/g)) best = Math.max(best, Number(m[1]));
+  return best;
 }
-function sortedProducts() {
-  const list = state.products.slice();
-  if (state.listSort === 'low') list.sort((a, b) => (a.lowest ?? Infinity) - (b.lowest ?? Infinity));
-  if (state.listSort === 'save') list.sort((a, b) => (b.savings || 0) - (a.savings || 0));
-  if (state.listSort === 'stores') list.sort((a, b) => b.storeCount - a.storeCount);
-  return list;
+function dealRs(d) {
+  const m = `${d.discount || ''} ${d.title || ''}`.match(/(?:₹|rs\.?|inr)\s*([\d,]{2,7})\s*(?:off|cashback|discount)/i);
+  return m ? Number(m[1].replace(/,/g, '')) : 0;
 }
-function renderResults() {
-  const list = sortedProducts();
-  const label = state.q ? 'for “' + esc(state.q) + '”' : esc(state.cat ? catLabel(state.cat, state.sub, state.type) : 'Popular today');
+const offLabel = d => dealPct(d) ? `${dealPct(d)}% off` : dealRs(d) ? `${inr(dealRs(d))} off` : '';
+const dealScore = d => dealPct(d) * 1000 + Math.min(dealRs(d), 999) + (d.code ? 0.5 : 0);
+function matchDeal(d, words) {
+  if (!words.length) return true;
+  const hay = `${d.title} ${d.description || ''} ${d.store || ''} ${d.category || ''} ${d.subCategory || ''} ${d.code || ''}`.toLowerCase();
+  return words.every(w => hay.includes(w));
+}
+// Deals that match the search and category, grouped by store (best deal first in each store).
+function compareGroups() {
+  const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const inCat = d => !state.cat || (d.category === state.cat && (!state.sub || d.subCategory === state.sub));
+  const list = allDeals.filter(d => d.store && inCat(d) && matchDeal(d, words));
+  const by = new Map();
+  for (const d of list) { if (!by.has(d.store)) by.set(d.store, []); by.get(d.store).push(d); }
+  // In a category, a store's whole-store sales also apply, so they are listed with that store.
+  const whole = state.cat && state.cat !== WHOLE ? allDeals.filter(d => d.category === WHOLE && by.has(d.store) && matchDeal(d, words.filter(w => !d.store.toLowerCase().includes(w)))) : [];
+  const groups = [...by].map(([store, deals]) => {
+    deals.sort((x, y) => dealScore(y) - dealScore(x));
+    const extra = whole.filter(d => d.store === store && !deals.includes(d));
+    return { store, deals, whole: extra, best: deals[0], pct: Math.max(...deals.map(dealPct)), codes: deals.filter(d => d.code).length };
+  });
+  const sorts = {
+    best: (x, y) => dealScore(y.best) - dealScore(x.best) || y.deals.length - x.deals.length,
+    most: (x, y) => y.deals.length - x.deals.length || dealScore(y.best) - dealScore(x.best),
+    codes: (x, y) => y.codes - x.codes || y.deals.length - x.deals.length,
+    az: (x, y) => x.store.localeCompare(y.store),
+  };
+  return groups.sort(sorts[state.listSort] || sorts.best);
+}
+const storeTile = store => `<span class="st-tile" style="background:${dealTile(store)}" aria-hidden="true">${esc(String(store).trim().slice(0, 1).toUpperCase())}</span>`;
+let groups = [];
+function renderCompare() {
+  groups = compareGroups();
+  if (!groups.some(g => g.store === state.sel)) state.sel = groups[0]?.store ?? null;
+  const nDeals = groups.reduce((a, g) => a + g.deals.length, 0);
+  const label = state.q ? 'for “' + esc(state.q) + '”' : esc(state.cat ? catLabel(state.cat, state.sub) : 'across all categories');
   const clear = state.q || state.cat ? `<a class="r-clear" href="#compare" data-clear>Clear</a>` : '';
   $('results').innerHTML = `<div class="results-head">
-      <div><strong>${list.length} product${list.length === 1 ? '' : 's'}</strong> <span class="sub">${label}</span> ${clear}</div>
-      ${list.length > 1 ? `<label class="r-sort"><span class="sub">Sort</span><select id="listSort" aria-label="Sort products">
-        ${[['pop', 'Popular'], ['low', 'Lowest price'], ['save', 'Biggest saving'], ['stores', 'Most stores']].map(([v, t]) => `<option value="${v}"${state.listSort === v ? ' selected' : ''}>${t}</option>`).join('')}
+      <div><strong>${groups.length} store${groups.length === 1 ? '' : 's'}</strong> <span class="sub">· ${nDeals.toLocaleString('en-IN')} deal${nDeals === 1 ? '' : 's'} ${label}</span> ${clear}</div>
+      ${groups.length > 1 ? `<label class="r-sort"><span class="sub">Sort</span><select id="listSort" aria-label="Sort stores">
+        ${[['best', 'Biggest discount'], ['most', 'Most deals'], ['codes', 'Most coupon codes'], ['az', 'Store A to Z']].map(([v, t]) => `<option value="${v}"${state.listSort === v ? ' selected' : ''}>${t}</option>`).join('')}
       </select></label>` : ''}
     </div>` +
-    (list.length ? `<div class="plist">${list.map(p => `<button class="pcard" data-id="${p.id}" aria-current="${p.id === state.sel}">
-        ${thumb(p.category, p.image)}
+    (groups.length ? `<div class="plist">${groups.map(g => `<button class="pcard" data-store="${esc(g.store)}" aria-current="${g.store === state.sel}">
+        ${storeTile(g.store)}
         <span class="pc-body">
-          <span class="t">${esc(p.name)}</span>
-          ${p.lowest != null ? `<span class="pc-price"><span class="num">${inr(p.lowest)}</span>${p.cheapestStore ? `<span class="sub">at ${esc(p.cheapestStore)}</span>` : ''}</span>` : '<span class="sub">No price yet</span>'}
-          <span class="pc-meta"><span>${p.storeCount} store${p.storeCount === 1 ? '' : 's'}</span>${p.savings > 0 ? `<span class="pc-save">Save up to ${inr(p.savings)}</span>` : ''}</span>
+          <span class="t">${esc(g.store)}</span>
+          <span class="pc-price">${g.pct ? `<span class="num">Up to ${g.pct}% off</span>` : offLabel(g.best) ? `<span class="num">${esc(offLabel(g.best))}</span>` : ''}<span class="sub pc-best">${esc(g.best.title)}</span></span>
+          <span class="pc-meta"><span>${g.deals.length} deal${g.deals.length === 1 ? '' : 's'}</span>${g.codes ? `<span class="pc-save">${g.codes} coupon code${g.codes === 1 ? '' : 's'}</span>` : ''}</span>
         </span>
         <span class="pc-go" aria-hidden="true">›</span>
       </button>`).join('')}</div>`
-      : `<div class="panel empty">${state.q || state.cat ? 'No products match. Try another word or category.' : 'No products yet.'}</div>`);
+      : `<div class="panel empty">${!dealsLoaded ? 'Loading deals…' : state.q || state.cat ? 'No deals match. Try another word or category.' : 'No deals right now. Check back soon.'}</div>`);
+  renderStore();
+  window.czOpenGate?.();   // first load: open the shutter as soon as the list is on screen (gate.js)
 }
-async function loadDetail() {
-  if (!state.sel) { $('detail').innerHTML = '<div class="empty">Pick a product to see prices.</div>'; return; }
-  state.detail = await api(`/api/products/${state.sel}?extras=${state.extras ? 1 : 0}`);
-  renderDetail();
+function getBtn(d, cls) {
+  return `<a class="btn ${cls} go" href="${esc(goHref(d.url))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(d.store)}">Get deal ↗</a>`;
 }
-function buyBtn(r, cls) {
-  return r.buyUrl
-    ? `<a class="btn ${cls} go" href="${esc(goHref(r.buyUrl))}" target="_blank" rel="noopener noreferrer sponsored" data-buy-offer="${r.id}" data-store="${esc(r.store)}">Buy on ${esc(r.store)} ↗</a>`
-    : '<span class="sub">No link yet</span>';
+function dealRow(d, isBest) {
+  const img = d.image ? `<img src="${esc(d.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : dealTileHtml(d.store || d.title);
+  const ends = d.endsAt ? `Ends ${esc(fmtDay(d.endsAt.slice(0, 10)))}` : '';
+  const off = offLabel(d);
+  return `<li class="offer deal-offer${isBest ? ' best' : ''}">
+    <div class="do-img deal-img${d.image && d.imageKind === 'logo' ? ' logo' : ''}" data-name="${esc(d.store || d.title)}">${img}</div>
+    <div class="do-body">
+      <div class="o-tags">${isBest ? '<span class="tag tag-best">Best deal</span>' : ''}${off ? `<span class="o-off">${esc(off)}</span>` : ''}${d.category === WHOLE ? '<span class="tag tag-fast">Whole store</span>' : ''}</div>
+      <div class="do-t">${esc(d.title)}</div>
+      <div class="sub">${[d.category && d.category !== WHOLE ? esc(catLabel(d.category, d.subCategory)) : '', ends].filter(Boolean).join(' · ')}</div>
+    </div>
+    <div class="do-code">${d.code ? `<button type="button" class="code-chip" data-copy="${esc(d.code)}" title="Copy coupon code">${esc(d.code)} <span aria-hidden="true">⧉</span></button>` : '<span class="sub">No code needed</span>'}</div>
+    <div class="o-buy">${getBtn(d, isBest ? 'btn-brand' : 'btn-ghost')}</div>
+  </li>`;
 }
-function renderDetail() {
-  const d = state.detail, p = d.product, best = d.cheapest;
-  if (!best) { $('detail').innerHTML = `<div class="d-bar"><button type="button" class="d-back" data-close-detail>‹ Back</button></div><div class="empty">No store prices for ${esc(p.name)} yet.</div>`; return; }
-  // Only offer sorts that change something: delivery days and ratings are often the same everywhere.
-  const mixedDays = new Set(d.offers.map(o => o.delivery_days)).size > 1;
-  const rated = d.offers.some(o => o.rating);
-  const sorts = [['eff', 'Lowest price'], mixedDays && ['fast', 'Fastest delivery'], rated && ['rating', 'Top rated']].filter(Boolean);
-  if (!sorts.some(([k]) => k === state.sort)) state.sort = 'eff';
-  const rows = d.offers.slice().sort((a, b) =>
-    state.sort === 'fast' ? a.delivery_days - b.delivery_days || a.effective - b.effective :
-    state.sort === 'rating' ? (b.rating || 0) - (a.rating || 0) : a.effective - b.effective);
-  const more = d.offers.length - 1;
+function renderStore() {
+  const g = groups.find(x => x.store === state.sel);
+  if (!g) { $('detail').innerHTML = `<div class="d-bar"><button type="button" class="d-back" data-close-detail>‹ Back</button></div><div class="empty">${dealsLoaded ? 'Pick a store to see its deals.' : 'Loading deals…'}</div>`; return; }
+  const b = g.best, where = state.cat ? catLabel(state.cat, state.sub) : '';
   $('detail').innerHTML = `
-    <div class="d-bar"><button type="button" class="d-back" data-close-detail aria-label="Back to products">‹ Back</button><span class="d-bar-t">${esc(p.name)}</span></div>
-    <div class="dhead">${thumb(p.category, p.image)}<div class="info"><div class="eyebrow">${esc(catLabel(p.category, p.sub_category, p.type))}</div><h2>${esc(p.name)}</h2>${p.spec ? `<div class="sub">${esc(p.spec)}</div>` : ''}</div></div>
+    <div class="d-bar"><button type="button" class="d-back" data-close-detail aria-label="Back to stores">‹ Back</button><span class="d-bar-t">${esc(g.store)} deals</span></div>
+    <div class="dhead">${storeTile(g.store)}<div class="info"><div class="eyebrow">${esc(where || (state.q ? 'Search: ' + state.q : 'All categories'))}</div><h2>${esc(g.store)}</h2><div class="sub">${g.deals.length} deal${g.deals.length === 1 ? '' : 's'}${g.codes ? ` · ${g.codes} with a coupon code` : ''}</div></div></div>
     <div class="verdict">
       <div class="v-main">
-        <div class="eyebrow">Cheapest price</div>
-        <div class="v-price"><span class="big num">${inr(best.effective)}</span><span class="v-store">${sdot(best.store)}${esc(best.store)}</span></div>
-        <div class="sub">${d.savings > 0 ? `<strong class="v-save">You save ${inr(d.savings)}</strong> vs the costliest store. ` : more ? 'Same price at every store. ' : ''}${d.includeExtras ? 'Includes delivery and coupons.' : 'Listed price, before delivery and coupons.'} Arrives ${best.delivery_days === 1 ? 'tomorrow' : 'in ' + best.delivery_days + ' days'}.</div>
+        <div class="eyebrow">Best deal at ${esc(g.store)}</div>
+        <div class="v-price">${offLabel(b) ? `<span class="big num">${esc(offLabel(b))}</span>` : ''}<span class="v-store">${esc(b.title)}</span></div>
+        <div class="sub">${b.code ? `Use code <button type="button" class="code-chip" data-copy="${esc(b.code)}">${esc(b.code)} ⧉</button> at checkout.` : 'No code needed, the price drops on the store.'}${b.endsAt ? ` Ends ${esc(fmtDay(b.endsAt.slice(0, 10)))}.` : ''}</div>
       </div>
-      ${buyBtn(best, 'btn-brand v-buy')}
+      ${getBtn(b, 'btn-brand v-buy')}
     </div>
-    <div class="toolbar">
-      <h3 class="o-title">${d.offers.length === 1 ? 'Only store with this product' : `All ${d.offers.length} stores`}</h3>
-      ${sorts.length > 1 ? `<div class="seg" role="group" aria-label="Sort offers">${sorts.map(([k, t]) => `<button data-sort="${k}" aria-pressed="${state.sort === k}">${t}</button>`).join('')}</div>` : ''}
-      <label class="toggle"><input type="checkbox" id="extras" ${state.extras ? 'checked' : ''}> Include delivery and coupons</label>
-    </div>
-    <ul class="olist">${rows.map(r => {
-      const isBest = r.id === best.id;
-      const extras = [r.delivery_fee ? `+${inr(r.delivery_fee)} delivery` : 'Free delivery', r.coupon ? `<span class="minus">−${inr(r.coupon)} coupon</span>` : ''].filter(Boolean).join(' · ');
-      const off = r.mrp && r.mrp > r.price ? Math.round((1 - r.price / r.mrp) * 100) : 0;
-      return `<li class="offer${isBest ? ' best' : ''}">
-        <div class="o-store"><span class="store">${sdot(r.store)}${esc(r.store)}</span>
-          <span class="o-tags">${isBest ? '<span class="tag tag-best">Cheapest</span>' : (r.effective > best.effective ? `<span class="o-more"><span class="num">${inr(r.effective - best.effective)}</span> more</span>` : '<span class="tag tag-best">Same price</span>')}${mixedDays && r.delivery_days === d.fastestDays ? '<span class="tag tag-fast">Fastest</span>' : ''}</span></div>
-        <div class="o-calc"><span class="num">${inr(r.price)}</span>${r.mrp && r.mrp > r.price ? ` <span class="strike num">${inr(r.mrp)}</span> <span class="o-off">${off}% off</span>` : ''}<div class="sub">${extras}</div></div>
-        <div class="o-eta"><span class="sub">Arrives</span> ${days(r.delivery_days)}${r.rating ? ` · <span class="num">★ ${Number(r.rating).toFixed(1)}</span>` : ''}</div>
-        <div class="o-pay"><span class="sub">You pay</span><span class="eff num">${inr(r.effective)}</span></div>
-        <div class="o-buy">${buyBtn(r, isBest ? 'btn-brand' : 'btn-ghost')}</div>
-      </li>`; }).join('')}
-    </ul>
-    <p class="foot-note">“You pay” = listed price + delivery − coupon. Prices can change on the store; check the final price there.</p>
-    ${adminKey() ? `<p class="admin-row"><button type="button" class="btn btn-ghost small danger" data-del-product="${p.id}">Delete this product</button> <span class="sub">Only you see this, because this browser has the admin key.</span></p>` : ''}`;
+    <div class="toolbar"><h3 class="o-title">${g.deals.length === 1 ? 'The only deal here' : `All ${g.deals.length} deals at ${esc(g.store)}`}</h3></div>
+    <ul class="olist">${g.deals.map((d, i) => dealRow(d, i === 0)).join('')}</ul>
+    ${g.whole.length ? `<div class="toolbar"><h3 class="o-title">Also on: whole-store sales at ${esc(g.store)}</h3></div><ul class="olist">${g.whole.map(d => dealRow(d, false)).join('')}</ul>` : ''}
+    <p class="foot-note">Deals and codes are set by the store and can change. Check the final price on the store before you pay.</p>`;
 }
 
-/* On phones the prices open full screen over the list. The browser's Back button closes them. */
+/* On phones the deals open full screen over the store list. The browser's Back button closes them. */
 function openDetail() {
   if (!narrow() || document.body.classList.contains('detail-open')) return;
   document.body.classList.add('detail-open');
@@ -203,7 +215,7 @@ function closeDetail(fromPop) {
   document.body.classList.remove('detail-open');
   if (!fromPop && history.state && history.state.czDetail) history.back();
 }
-// The laptop prices panel sticks just under the header, whatever height the header wraps to.
+// The laptop deals panel sticks just under the header, whatever height the header wraps to.
 const setTopH = () => document.documentElement.style.setProperty('--top-h', (document.querySelector('header.top')?.offsetHeight || 64) + 'px');
 setTopH(); window.addEventListener('resize', setTopH);
 window.addEventListener('resize', () => { if (!narrow()) closeDetail(); });
@@ -211,58 +223,39 @@ window.addEventListener('popstate', () => closeDetail(true));
 window.addEventListener('hashchange', () => closeDetail(true));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
 
-$('searchForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(qTimer); state.q = $('q').value.trim(); $('q').blur(); loadProducts().then(() => $('results').scrollIntoView({ behavior: 'smooth', block: 'start' })); });
-// The shopping assistant's "All prices" button (assistant-widget.js): open that product on the Comparezo tab.
-window.czShowProduct = (id, name) => {
-  state.q = name || ''; $('q').value = state.q; state.cat = state.sub = state.type = null; state.sel = id;
+$('searchForm').addEventListener('submit', e => { e.preventDefault(); clearTimeout(qTimer); state.q = $('q').value.trim(); $('q').blur(); renderCompare(); $('results').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+// The shopping assistant's "All prices" button (assistant-widget.js): show deals for that product's name.
+window.czShowProduct = (_id, name) => {
+  state.q = name || ''; $('q').value = state.q; state.cat = state.sub = null;
   if (location.hash.slice(1).split('/')[0] !== 'compare') location.hash = '#compare';
-  loadProducts().then(() => { if (narrow()) openDetail(); else $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  renderCompare(); $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 let qTimer;
-$('q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value.trim(); loadProducts(); }, 250); });
+$('q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value.trim(); renderCompare(); }, 200); });
 $('results').addEventListener('click', e => {
   if (e.target.closest('[data-clear]')) {
     state.q = ''; $('q').value = '';
-    if (!state.cat) { e.preventDefault(); loadProducts(); }   // the link clears the category through #compare
+    if (!state.cat) { e.preventDefault(); renderCompare(); }   // the link clears the category through #compare
     return;
   }
-  const b = e.target.closest('[data-id]'); if (!b) return;
-  const id = Number(b.dataset.id);
-  const same = id === state.sel && state.detail && state.detail.product.id === id;
-  state.sel = id; renderResults();
-  if (narrow()) { if (!same) $('detail').innerHTML = '<div class="d-bar"><button type="button" class="d-back" data-close-detail>‹ Back</button></div><div class="empty">Loading prices…</div>'; openDetail(); }
-  if (!same) loadDetail();
+  const b = e.target.closest('[data-store]'); if (!b) return;
+  state.sel = b.dataset.store;
+  $('results').querySelectorAll('.pcard').forEach(x => x.setAttribute('aria-current', x === b));
+  renderStore();
+  if (narrow()) openDetail(); else $('detail').scrollTop = 0;
 });
-$('results').addEventListener('change', e => { if (e.target.id === 'listSort') { state.listSort = e.target.value; renderResults(); } });
-$('detail').addEventListener('click', async e => {
+$('results').addEventListener('change', e => { if (e.target.id === 'listSort') { state.listSort = e.target.value; renderCompare(); } });
+$('detail').addEventListener('click', e => {
   if (e.target.closest('[data-close-detail]')) { closeDetail(); return; }
-  const s = e.target.closest('[data-sort]');
-  if (s) { state.sort = s.dataset.sort; renderDetail(); return; }
-  // "Buy on <store>" is a real link, so the browser opens the store in a new tab.
-  // We record the click for Linezo in the background without blocking it.
-  const del = e.target.closest('[data-del-product]');
-  if (del) {
-    if (del.dataset.confirm !== '1') { del.dataset.confirm = '1'; del.textContent = 'Click again to delete'; return; }
-    try {
-      await api(`/api/admin/products/${del.dataset.delProduct}`, { method: 'DELETE', headers: { 'X-Admin-Key': adminKey() } });
-      toast(`Deleted ${state.detail.product.name}.`);
-      closeDetail();
-      state.sel = null; loadProducts();
-    } catch (err) { toast(err.message === 'Request failed' ? 'Could not delete. Check the admin key on the Add products page.' : err.message); }
+  const c = e.target.closest('[data-copy]');
+  if (c) {
+    const code = c.dataset.copy;
+    (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toast(`Copied code ${code}.`), () => toast(`Code: ${code}`));
     return;
   }
-  const a = e.target.closest('a[data-buy-offer]');
-  if (a) {
-    recordPurchase({ offerId: Number(a.dataset.buyOffer) });
-    toast(`Opening ${a.dataset.store} in a new tab.`);
-    return;
-  }
+  const a = e.target.closest('a[data-get-deal]');
+  if (a) toast(`Opening ${a.dataset.getDeal} in a new tab.`);   // the click is counted on the server (/api/go)
 });
-function recordPurchase(body) {
-  fetch('/api/purchases', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), keepalive: true })
-    .then(r => { if (r.ok) linezoLoaded = false; }).catch(() => {});
-}
-$('detail').addEventListener('change', e => { if (e.target.id === 'extras') { state.extras = e.target.checked; loadDetail(); } });
 
 /* ---------- Comparezo: new arrivals from store feeds ---------- */
 async function loadNewArrivals() {
@@ -418,6 +411,7 @@ async function loadDeals() {
   allDeals = data.deals;
   dealsLoaded = data.deals;
   renderDeals();
+  loadCompareCounts(); renderCompare();
   if (location.hash.startsWith('#deals')) offerSpin();
 }
 
@@ -512,7 +506,7 @@ function compareMenu(close = false) {
   const total = Object.values(compareCounts).reduce((a, o) => a + o.n, 0);
   return CzCat.drawer({ title: 'Category', close, open: menuOpen.compare,
     current: state.cat ? { cat: state.cat, sub: state.sub } : { top: 'all' },
-    top: [{ id: 'all', label: 'All products', icon: 'all', count: total }], cats: catRows(compareCounts) });
+    top: [{ id: 'all', label: 'All deals', icon: 'all', count: total }], cats: catRows(compareCounts) });
 }
 function renderStrip() {
   $('catStrip').innerHTML = `<button type="button" class="cs-btn" data-open-menu="compare">${CzCat.icon('all')}<span>All categories</span></button>`
@@ -525,11 +519,11 @@ function setCompareCategory([a, b] = []) {
   if (cat === state.cat && sub === state.sub) { renderStrip(); return; }
   Object.assign(state, { cat, sub, type: null });
   renderStrip();
-  if (booted) loadProducts();
+  if (booted) renderCompare();
 }
 let booted = false;
-async function loadCompareCounts() {
-  compareCounts = countByCat(await api('/api/products'), p => p.category, p => p.sub_category);
+function loadCompareCounts() {
+  compareCounts = countByCat(allDeals);
   renderStrip();
 }
 /* ---------- Linezo: trends ---------- */
@@ -541,7 +535,7 @@ async function loadTrends() {
   let t;
   try { t = await api('/api/trends?' + p, { headers: { 'X-Admin-Key': adminKey() } }); }
   catch (err) {
-    $('lzKpis').innerHTML = `<div class="empty">Linezo is only for the owner. ${esc(err.message)} Enter the admin key again on the <a href="/products.html">Add products</a> page.</div>`;
+    $('lzKpis').innerHTML = `<div class="empty">Linezo is only for the owner. ${esc(err.message)} Enter the admin key again on the <a href="/products.html">Add deals</a> page.</div>`;
     linezoLoaded = false;
     return;
   }
@@ -685,7 +679,7 @@ async function loadCategories(preloaded) {
   return true;
 }
 // Pick up category changes made elsewhere without a page reload.
-window.addEventListener('focus', () => loadCategories().then(changed => { if (changed) loadProducts(); }).catch(() => {}));
+window.addEventListener('focus', () => loadCategories().then(changed => { if (changed) { loadCompareCounts(); renderCompare(); } }).catch(() => {}));
 
 /* ---------- Boot ---------- */
 (async () => {
@@ -693,7 +687,8 @@ window.addEventListener('focus', () => loadCategories().then(changed => { if (ch
   await loadCategories(await window.czReady);
   route();
   booted = true;
-  await Promise.all([loadProducts(), loadCompareCounts().catch(() => {}), loadNewArrivals().catch(() => {}), loadDeals().catch(() => {})]);
+  renderCompare();
+  await Promise.all([loadDeals(), loadNewArrivals().catch(() => {})]);
   window.czOpenGate();
 })().catch(err => {
   $('detail').innerHTML = `<div class="empty">Could not load data: ${esc(err.message)}. Is the server running?</div>`;

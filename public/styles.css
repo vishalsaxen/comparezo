@@ -760,3 +760,29 @@ body.sheet-open{overflow:hidden}
   .offer{padding:12px}
   .foot-note{padding:4px 12px 16px}
 }
+
+/* Comparezo tab built from deals (store tiles, deal rows, copyable codes) */
+.st-tile{flex:none; width:60px; height:60px; border-radius:10px; display:grid; place-items:center; color:#fff; font:800 26px var(--f-display)}
+.dhead .st-tile{width:72px; height:72px; font-size:32px}
+.pc-best{display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; min-width:0}
+.pc-price .num{white-space:nowrap}
+.v-price .v-store{font-size:16px; line-height:1.3}
+.code-chip{display:inline-flex; align-items:center; gap:6px; border:1.5px dashed var(--brand); background:var(--brand-soft); color:var(--brand); border-radius:6px; padding:4px 9px; font:600 13px var(--f-num); cursor:pointer; white-space:nowrap}
+.code-chip:hover{background:var(--surface)}
+.deal-offer{grid-template-columns:64px minmax(0,1fr) auto auto; grid-template-areas:none}
+.deal-offer > *{grid-area:auto}
+.do-img{width:64px; height:64px; border-radius:8px; overflow:hidden; background:var(--bg); display:grid; place-items:center; position:relative}
+.do-img img{width:100%; height:100%; object-fit:cover}
+.do-img.logo img{object-fit:contain; padding:6px; background:#fff}
+.do-img .deal-tile{position:absolute; inset:0; display:grid; place-items:center; color:#fff; font-weight:800; font-size:11px; text-align:center; padding:4px; line-height:1.15}
+.do-body{min-width:0; display:flex; flex-direction:column; gap:3px}
+.do-t{font-weight:700; line-height:1.3}
+@container (max-width:860px){
+  .deal-offer{grid-template-columns:64px minmax(0,1fr) auto; grid-template-areas:"img body buy" "img code buy"}
+  .deal-offer .do-img{grid-area:img; align-self:start} .deal-offer .do-body{grid-area:body} .deal-offer .do-code{grid-area:code} .deal-offer .o-buy{grid-area:buy}
+}
+@container (max-width:520px){
+  .deal-offer{grid-template-columns:56px minmax(0,1fr); grid-template-areas:"img body" "code code" "buy buy"}
+  .deal-offer .do-img{width:56px; height:56px}
+}
+@media (max-width:600px){ .st-tile{width:52px; height:52px; font-size:22px} .dhead .st-tile{width:56px; height:56px; font-size:24px} }
