@@ -7,7 +7,7 @@
 <title>Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-11-29a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-02a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body>
@@ -47,21 +47,28 @@
 <main>
   <!-- Comparezo tab -->
   <div id="view-compare" role="tabpanel" aria-labelledby="tab-compare">
-    <section class="hero wrap">
+    <section class="hero wrap cz-hero">
       <div class="eyebrow">One search, every store</div>
       <h1>Find the <em>cheapest price</em> before you buy.</h1>
       <p class="lede">We check Meesho, Amazon.in, Flipkart and other stores side by side, add delivery and coupons, and show you the price you will actually pay.</p>
       <form class="search" id="searchForm" role="search">
-        <input id="q" type="search" aria-label="Search products" placeholder="Search a product, e.g. earbuds, kurta, pressure cooker" autocomplete="off">
+        <svg class="search-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" type="search" aria-label="Search products" placeholder="Search earbuds, kurta, pressure cooker…" autocomplete="off" enterkeyhint="search">
         <button class="btn btn-brand" type="submit">Compare</button>
       </form>
+      <ol class="how" aria-label="How it works">
+        <li><span>1</span>Search or pick a category</li>
+        <li><span>2</span>See every store's final price</li>
+        <li><span>3</span>Buy where it's cheapest</li>
+      </ol>
       <!-- Category icons: tap one to see its products without typing. "All categories" opens the full menu. -->
       <div class="cat-strip" id="catStrip" aria-label="Browse by category"></div>
     </section>
 
+    <!-- Laptop: product list on the left, prices on the right (sticky). Phone: product cards; tapping one opens the prices full screen. -->
     <section class="compare wrap" aria-label="Comparison">
-      <div class="panel results" id="results"></div>
-      <div class="panel detail" id="detail"></div>
+      <div class="results" id="results"></div>
+      <div class="panel detail" id="detail" role="region" aria-label="Prices"></div>
     </section>
 
     <section class="community wrap" id="new" hidden>
@@ -185,7 +192,7 @@
 <script src="/cat-icons.js?v=2026-11-26a"></script>
 <script src="/spin.js?v=2026-11-15d"></script>
 <script src="/sheet.js?v=2026-11-30a"></script>
-<script src="/app.js?v=2026-11-30a"></script>
+<script src="/app.js?v=2026-12-02a"></script>
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
 </body>
 </html>

@@ -172,7 +172,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     if (type) { sql += ' AND type = ?'; args.push(type); }
     const rows = db.prepare(sql + ' ORDER BY id').all(...args).map(p => {
       const c = compareOffers(offersFor.all(p.id));
-      return { ...p, storeCount: c.offers.length, lowest: c.cheapest ? c.cheapest.effective : null };
+      return { ...p, storeCount: c.offers.length, lowest: c.cheapest ? c.cheapest.effective : null, cheapestStore: c.cheapest ? c.cheapest.store : null, savings: c.savings };
     });
     res.json(rows);
   });

@@ -61,7 +61,6 @@ button,input,select,textarea{font:inherit; color:inherit}
 .compare{display:grid; grid-template-columns:320px 1fr; gap:20px; padding-block:8px 48px; align-items:start}
 .panel{background:var(--surface); border:1px solid var(--line); border-radius:var(--r)}
 .pad{padding:20px; min-width:0}
-.results{max-height:640px; overflow:auto}
 .results-head{padding:14px 16px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; gap:8px}
 .ritem{display:flex; gap:12px; padding:12px 16px; border:0; border-bottom:1px solid var(--line); width:100%; text-align:left; background:transparent; cursor:pointer}
 .ritem:hover{background:var(--brand-soft)}
@@ -203,11 +202,10 @@ select:disabled{opacity:.6}
 footer{border-top:1px solid var(--line); color:var(--muted); font-size:13px}
 .foot a{color:var(--brand); font-weight:600}
 .foot{padding-block:22px}
-.toast-pop{position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); background:var(--ink); color:var(--surface); padding:10px 16px; border-radius:8px; font-weight:600; z-index:20; max-width:calc(100% - 32px)}
+.toast-pop{position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); background:var(--ink); color:var(--surface); padding:10px 16px; border-radius:8px; font-weight:600; z-index:80; max-width:calc(100% - 32px)}
 
 @media (max-width:900px){
   .compare,.sell-grid,.lz-grid{grid-template-columns:1fr}
-  .results{max-height:320px}
   .kpis{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-width:600px){
@@ -648,3 +646,117 @@ body.sheet-open{overflow:hidden}
 .lcard .deal-img .deal-tile.m{font-size:27px}
 .lcard .deal-img .deal-tile.s{font-size:21px}
 @media (max-width:600px){.lcard .deal-img .deal-tile{font-size:22px; padding:10%} .lcard .deal-img .deal-tile.m{font-size:18px} .lcard .deal-img .deal-tile.s{font-size:15px}}
+
+/* ---------- Comparezo tab (2026-12 redesign): laptop = list + sticky prices; phone = cards + full-screen prices ---------- */
+.cz-hero{padding-block:32px 8px}
+.search{align-items:center}
+.search-ic{width:20px; height:20px; color:var(--muted); margin-left:10px; flex:none}
+.search input{padding-left:4px}
+.search input::-webkit-search-cancel-button{cursor:pointer}
+.how{list-style:none; display:flex; flex-wrap:wrap; gap:6px 20px; padding:0; margin:14px 0 0; font-size:13px; color:var(--muted); font-weight:600}
+.how li{display:flex; align-items:center; gap:7px}
+.how span{display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--marigold-soft); color:var(--warn); font-size:11px; font-weight:800}
+.compare{grid-template-columns:minmax(300px, 380px) 1fr; gap:24px; padding-block:20px 56px}
+.results{min-width:0}
+.results-head{padding:0 2px 10px; border:0; align-items:center; flex-wrap:wrap}
+.results-head strong{font-size:16px}
+.r-clear{font-size:13px; font-weight:600; color:var(--brand); margin-left:4px}
+.r-sort{display:flex; align-items:center; gap:6px}
+.r-sort select{border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:6px 8px; font-size:13px; font-weight:600}
+.plist{display:flex; flex-direction:column; gap:8px}
+.pcard{display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:12px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); cursor:pointer; color:var(--ink)}
+.pcard:hover{border-color:var(--brand)}
+.pcard[aria-current="true"]{border-color:var(--brand); box-shadow:inset 3px 0 0 var(--brand); background:var(--brand-soft)}
+.pcard .thumb{width:60px; height:60px}
+.pc-body{flex:1; min-width:0; display:flex; flex-direction:column; gap:3px}
+.pc-body .t{font-weight:700; font-size:14px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.pc-price{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap}
+.pc-price .num{font-size:17px; font-weight:600; color:var(--good)}
+.pc-meta{display:flex; gap:6px 10px; flex-wrap:wrap; font-size:12px; color:var(--muted)}
+.pc-save{color:var(--warn); font-weight:700}
+.pc-go{font-size:22px; color:var(--muted); line-height:1}
+.detail{container-type:inline-size; position:sticky; top:calc(var(--top-h, 64px) + 12px); max-height:calc(100vh - var(--top-h, 64px) - 24px); overflow:auto; overscroll-behavior:contain}
+.d-bar{display:none}
+.dhead{padding:18px 20px; align-items:center}
+.dhead .thumb{width:72px; height:72px}
+.dhead h2{font-size:22px}
+.verdict{margin:16px 20px 0; padding:16px 18px; gap:14px 20px; justify-content:space-between}
+.v-main{min-width:0; flex:1 1 260px}
+.v-price{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin:2px 0 4px}
+.verdict .big{font-size:32px; line-height:1.1}
+.v-store{font-weight:700; font-size:17px; display:inline-flex; align-items:center}
+.v-save{color:var(--good)}
+.v-buy{padding:12px 20px; font-size:15px; flex:none}
+.toolbar{padding:18px 20px 6px; gap:10px 14px}
+.o-title{font-size:16px; margin-right:auto}
+.toolbar .toggle{margin-left:0; flex-basis:100%}
+.olist{list-style:none; margin:0; padding:6px 20px 8px; display:flex; flex-direction:column; gap:8px}
+.offer{display:grid; grid-template-columns:minmax(120px,1.1fr) minmax(130px,1.3fr) minmax(90px,.9fr) minmax(90px,.8fr) auto; gap:6px 16px; align-items:center; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--surface)}
+.offer.best{background:var(--good-soft); border-color:var(--good)}
+.o-store{display:flex; flex-direction:column; gap:4px; min-width:0}
+.o-tags{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.o-tags .tag{margin-top:0}
+.o-more{font-size:12px; color:var(--muted)}
+.o-calc .sub{font-size:12px}
+.o-off{font-size:12px; font-weight:700; color:var(--good)}
+.o-eta{font-size:13px}
+.o-eta .sub{display:block; font-size:11px; text-transform:uppercase; letter-spacing:.05em}
+.o-pay{display:flex; flex-direction:column; text-align:right}
+.o-pay .sub{font-size:11px; text-transform:uppercase; letter-spacing:.05em}
+.o-pay .eff{font-size:18px}
+.offer.best .o-pay .eff{color:var(--good)}
+.o-buy{justify-self:end}
+.o-buy .go{padding:9px 14px}
+@container (max-width:860px){
+  .offer{grid-template-columns:minmax(110px,1fr) minmax(120px,1.4fr) auto; grid-template-areas:"store calc pay" "store eta buy"; gap:4px 16px}
+  .o-store{grid-area:store} .o-calc{grid-area:calc} .o-eta{grid-area:eta} .o-pay{grid-area:pay} .o-buy{grid-area:buy}
+  .o-eta .sub{display:inline; text-transform:none; letter-spacing:0; font-size:13px}
+}
+@container (max-width:520px){
+  .offer{grid-template-columns:1fr auto; grid-template-areas:"store pay" "calc pay" "eta eta" "buy buy"; gap:6px 12px}
+  .o-pay{align-self:start}
+  .o-buy{justify-self:stretch} .o-buy .go{width:100%; padding:11px 14px}
+}
+@media (max-width:899px){
+  .compare{grid-template-columns:1fr; padding-block:12px 40px}
+  .plist{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:10px}
+  .pcard[aria-current="true"]{border-color:var(--line); box-shadow:none; background:var(--surface)}
+  /* Prices open full screen over the list (body.detail-open), with a Back bar on top. */
+  .detail{position:fixed; inset:0; top:0; max-height:none; z-index:70; border:0; border-radius:0; overflow:auto; display:none; padding-bottom:env(safe-area-inset-bottom,0px)}
+  body.detail-open{overflow:hidden}
+  body.detail-open .detail{display:block}
+  .d-bar{display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:2; background:var(--surface); border-bottom:1px solid var(--line); padding:8px max(12px, env(safe-area-inset-left,0px)); padding-top:max(8px, env(safe-area-inset-top,0px))}
+  .d-back{border:1px solid var(--line); background:var(--bg); border-radius:999px; padding:8px 14px; font-weight:700; cursor:pointer; flex:none}
+  .d-bar-t{font-weight:700; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+}
+@media (prefers-reduced-motion:no-preference) and (max-width:899px){
+  body.detail-open .detail{animation:cz-up .2s ease-out}
+  @keyframes cz-up{from{transform:translateY(24px); opacity:.4} to{transform:none; opacity:1}}
+}
+@media (max-width:600px){
+  .cz-hero{padding-block:16px 4px}
+  .cz-hero .eyebrow,.cz-hero .lede{display:none}
+  .cz-hero h1{font-size:25px; margin-top:0}
+  .search{margin-top:12px; padding:4px; border-radius:12px}
+  .search input{font-size:16px; padding:10px 4px}
+  .search .btn{padding:10px 14px}
+  .how{display:none}
+  /* Category strip: compact pills that scroll sideways */
+  .cat-strip{margin-top:12px; gap:6px; margin-inline:-16px; padding-inline:16px; max-width:none}
+  .cs-btn{width:auto; flex-direction:row; gap:6px; padding:7px 12px; border-radius:999px; font-size:13px; white-space:nowrap}
+  .cs-btn svg.ci{width:18px; height:18px}
+  .plist{grid-template-columns:1fr; gap:8px}
+  .pcard{padding:10px}
+  .pcard .thumb{width:56px; height:56px}
+  .dhead{padding:14px 16px; gap:12px; flex-wrap:nowrap}
+  .dhead .thumb{width:60px; height:60px}
+  .dhead .info{min-width:0}
+  .dhead h2{font-size:19px}
+  .verdict{margin:12px 12px 0; padding:14px}
+  .v-buy{width:100%}
+  .toolbar{padding:16px 12px 4px}
+  .toolbar .seg{width:100%} .toolbar .seg button{flex:1}
+  .olist{padding:6px 12px 8px}
+  .offer{padding:12px}
+  .foot-note{padding:4px 12px 16px}
+}
