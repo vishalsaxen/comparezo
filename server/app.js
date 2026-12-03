@@ -540,9 +540,13 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   });
 
   // Linezo is the owner's sales tracker, so it needs the admin key too.
-  app.get('/api/trends', requireAdmin, (req, res) => {
+  app.get('/api/trends', requireAdmin, async (req, res) => {
     const category = cats.findTop(db, req.query.category) ? req.query.category : null;
-    res.json(getTrends(db, { days: req.query.days, category }));
+    // The live deal list gives each clicked deal its category and current title.
+    let live = [];
+    try { live = (await allDeals()).deals; } catch (e) { console.error('Linezo: could not read deals:', e.message); }
+    // Days follow India time, like the deal click counts (older Buy clicks are stored in UTC, a few hours apart).
+    res.json(getTrends(db, { days: req.query.days, category, live, now: new Date(Date.now() + 5.5 * 3600 * 1000) }));
   });
 
   return app;
