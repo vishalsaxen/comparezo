@@ -68,6 +68,9 @@ function route() {
     $('tab-' + t).setAttribute('aria-selected', t === tab);
   }
   document.title = tab === 'compare' ? 'Comparezo' : `${TABS[tab]} · Comparezo`;
+  // Phones: the open tab's short description shows under the tabs (laptops show it inside each tab).
+  const desc = $('tab-' + tab).querySelector('small');
+  $('tabDesc').textContent = desc ? desc.textContent : '';
   closeSheet();
   if (tab === 'linezo' && !linezoLoaded) { linezoLoaded = true; loadTrends(); loadDealChanges(true); }
   if (tab === 'deals') { pick.deals = rest; if (dealsLoaded) renderDeals(); }
