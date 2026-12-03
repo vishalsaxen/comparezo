@@ -7,7 +7,7 @@
 <title>Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-03a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-03b">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body>
@@ -30,20 +30,20 @@
 <header class="top">
   <div class="wrap top-row">
     <a class="logo" href="#compare" aria-label="Comparezo home">
+      <img class="logo-pic" src="/zoe.jpg" alt="" width="44" height="44">
       <span class="wm" aria-hidden="true"><span class="wm-c">Compare</span><span class="wm-st"><span class="wm-z">zo</span><span class="wm-e">E</span></span></span>
     </a>
-    <!-- Everyone sees Super Saver Deals, Comparezo and Seller Catalog (each with a short description; on phones the
-         open tab's description shows under the tabs). The rest show only in a browser with the admin key. -->
+    <!-- Everyone sees Super Saver Deals, Comparezo and Seller Catalog (each tab's short description is under its page title).
+         The rest show only in a browser with the admin key. -->
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
-      <a role="tab" id="tab-deals" href="#deals" aria-controls="view-deals"><b>Super Saver Deals</b><small>Today's coupons and offers from top stores, all in one place.</small></a>
-      <a role="tab" id="tab-compare" href="#compare" aria-controls="view-compare"><b>Comparezo</b><small>Compare the deals listed in Super Saver Deals, store by store. See which store gives you the biggest discount.</small></a>
-      <a role="tab" id="tab-seller" href="#seller" aria-controls="view-seller"><b>Seller Catalog</b><small>Sellers list their products with photos and descriptions, and sell directly to you.</small></a>
+      <a role="tab" id="tab-deals" href="#deals" aria-controls="view-deals">Super Saver Deals</a>
+      <a role="tab" id="tab-compare" href="#compare" aria-controls="view-compare">Comparezo</a>
+      <a role="tab" id="tab-seller" href="#seller" aria-controls="view-seller">Seller Catalog</a>
       <a role="tab" id="tab-linezo" href="#linezo" aria-controls="view-linezo" data-owner hidden>Linezo</a>
       <a href="/earnings.html" data-owner hidden>Earnings</a>
       <a href="/spin-players.html" data-owner hidden>Spin players</a>
     </nav>
   </div>
-  <p class="tab-desc wrap" id="tabDesc"></p>
 </header>
 
 <main>
@@ -52,6 +52,7 @@
     <section class="hero wrap cz-hero">
       <div class="eyebrow">Every store's deals, side by side</div>
       <h1>Compare <em>store deals</em> before you buy.</h1>
+      <p class="tab-intro">Compare the deals listed in Super Saver Deals, store by store. See which store gives you the biggest discount.</p>
       <p class="lede">We gather coupons and offers from Myntra, Ajio, Flipkart and many more stores. Search or pick a category to see which store gives you the biggest discount.</p>
       <form class="search" id="searchForm" role="search">
         <svg class="search-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -87,6 +88,7 @@
     <section class="hero wrap deals-hero">
       <div class="eyebrow">Super Saver Deals</div>
       <h1>Today's <em>best deals</em>, all in one place.</h1>
+      <p class="tab-intro">Today&#39;s coupons and offers from top stores, all in one place.</p>
       <p class="lede">Coupons and offers from the stores. Codes and prices are set by the store and can change.</p>
     </section>
     <section class="community wrap browse" id="dealList">
@@ -113,6 +115,7 @@
     <section class="hero wrap deals-hero">
       <div class="eyebrow">Seller Catalog · shop local</div>
       <h1>Local sellers from <em>GiaZoNest</em></h1>
+      <p class="tab-intro">Sellers list their products with photos and descriptions, and sell directly to you.</p>
       <p class="lede">Live, approved products from KYC-verified local sellers on the GiaZoNest shop. Prices and stock refresh every 30 minutes. Tap a product to see it and buy it on GiaZoNest.</p>
       <div class="sync-row" id="scSync"></div>
     </section>
@@ -194,7 +197,7 @@
 <script src="/cat-icons.js?v=2026-11-26a"></script>
 <script src="/spin.js?v=2026-11-15d"></script>
 <script src="/sheet.js?v=2026-11-30a"></script>
-<script src="/app.js?v=2026-12-03a"></script>
+<script src="/app.js?v=2026-12-03b"></script>
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
 </body>
 </html>
