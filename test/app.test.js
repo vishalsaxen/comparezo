@@ -68,6 +68,22 @@ test('search, compare, click Buy, and see it in Linezo', () => withServer(async 
   assert.equal((await fetch(`${base}/api/listings`)).status, 404);
 }, { adminKey: 'k' }));
 
+test('Linezo counts Get deal clicks by day, store, category and deal', () => withServer(async base => {
+  const A = { headers: { 'X-Admin-Key': 'k' } };
+  const made = await (await post(`${base}/api/admin/my-deals`, { title: 'Up to 60% off shoes', store: 'Myntra', category: 'Fashion & Clothing', subCategory: 'Footwear', url: 'https://www.myntra.com/shoes' }, A.headers)).json();
+  const ua = { headers: { 'User-Agent': 'Mozilla/5.0 (test shopper)' }, redirect: 'manual' };
+  assert.equal((await fetch(`${base}/api/go/deal/${made.id}`, ua)).status, 302);
+  const t = await (await fetch(`${base}/api/trends?days=7`, A)).json();
+  assert.equal(t.totals.units, 1);
+  assert.equal(t.totals.dealsClicked, 1);
+  assert.equal(t.daily.reduce((a, d) => a + d.units, 0), 1);
+  assert.deepEqual(t.byStore.map(s => s.store), ['Myntra']);
+  assert.deepEqual(t.byCategory.map(c => c.category), ['Fashion & Clothing']);
+  assert.equal(t.topProducts[0].name, 'Up to 60% off shoes');
+  const other = await (await fetch(`${base}/api/trends?days=7&category=Home`, A)).json();
+  assert.equal(other.totals.units, 0);
+}, { adminKey: 'k' }));
+
 test('Fashion & Clothing has the giazonest sub-categories, and products must pick one', () => withServer(async base => {
   const tree = await (await fetch(`${base}/api/categories`)).json();
   const fashion = tree.find(c => c.name === 'Fashion & Clothing');

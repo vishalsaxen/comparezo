@@ -547,12 +547,12 @@ function delta(v) {
   return `<span class="delta ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(v)}%</span> <span class="sub">vs previous ${lz.days} days</span>`;
 }
 function renderKpis(t) {
-  const best = t.byStore[0];
+  const best = t.byStore[0], cat = t.byCategory[0], share = r => r && t.totals.units ? Math.round(r.units / t.totals.units * 100) + '% of clicks' : '';
   $('lzKpis').innerHTML = `
-    <div class="kpi"><div class="eyebrow">Buy clicks</div><div class="v num">${t.totals.units.toLocaleString('en-IN')}</div>${delta(t.totals.unitsChangePct)}</div>
-    <div class="kpi"><div class="eyebrow">Value of clicked items</div><div class="v num">${inr(t.totals.revenue)}</div>${delta(t.totals.revenueChangePct)}</div>
-    <div class="kpi"><div class="eyebrow">Average item</div><div class="v num">${inr(t.totals.avgOrder)}</div><span class="sub">per click</span></div>
-    <div class="kpi"><div class="eyebrow">Top store</div><div class="v" style="font-size:22px;display:flex;align-items:center">${best ? sdot(best.store) + esc(best.store) : '–'}</div><span class="sub">${best && t.totals.units ? Math.round(best.units / t.totals.units * 100) + '% of clicks' : ''}</span></div>`;
+    <div class="kpi"><div class="eyebrow">Clicks</div><div class="v num">${t.totals.units.toLocaleString('en-IN')}</div>${delta(t.totals.unitsChangePct)}</div>
+    <div class="kpi"><div class="eyebrow">Deals clicked</div><div class="v num">${(t.totals.dealsClicked || 0).toLocaleString('en-IN')}</div><span class="sub">different deals</span></div>
+    <div class="kpi"><div class="eyebrow">Top store</div><div class="v" style="font-size:22px;display:flex;align-items:center">${best ? sdot(best.store) + esc(best.store) : '–'}</div><span class="sub">${share(best)}</span></div>
+    <div class="kpi"><div class="eyebrow">Top category</div><div class="v" style="font-size:22px">${cat ? esc(cat.category) : '–'}</div><span class="sub">${share(cat)}</span></div>`;
   $('lzRangeLbl').textContent = `${fmtDay(t.from)} to ${fmtDay(t.to)}${t.category ? ' · ' + t.category : ''}`;
 }
 function fmtDay(s) { return new Date(s + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
@@ -568,7 +568,7 @@ function renderChart(t) {
   const units = data.map(d => d.units);
   const ticks = [0, 1, 2, 3, 4, 5].map(k => (k * max) / 5);
   const step = Math.ceil(data.length / 6);
-  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Buy clicks per day, ${fmtDay(t.from)} to ${fmtDay(t.to)}">
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Get deal clicks per day, ${fmtDay(t.from)} to ${fmtDay(t.to)}">
     ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join('')}
     ${data.map((d, i) => i % step === 0 || i === data.length - 1 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${fmtDay(d.day)}</text>` : '').join('')}
     <path d="${line(units)} L${x(data.length - 1)} ${y(0)} L${x(0)} ${y(0)}Z" fill="var(--brand-soft)"/>
@@ -584,21 +584,21 @@ function renderChart(t) {
     const rect = el.getBoundingClientRect(), sx = (e.clientX - rect.left) * W / rect.width;
     const i = Math.max(0, Math.min(data.length - 1, Math.round((sx - L) / ((W - L - R) / Math.max(1, data.length - 1)))));
     tip.hidden = false; tip.style.left = (x(i) * rect.width / W) + 'px'; tip.style.top = (y(units[i]) * rect.height / H) + 'px';
-    tip.textContent = `${fmtDay(data[i].day)}: ${units[i]} clicks · ${inr(data[i].revenue)}`;
+    tip.textContent = `${fmtDay(data[i].day)}: ${units[i]} click${units[i] === 1 ? '' : 's'}`;
   });
   hit.addEventListener('mouseleave', () => (tip.hidden = true));
 }
 function bars(rows, key, label) {
   const total = rows.reduce((a, r) => a + r.units, 0) || 1, max = Math.max(1, ...rows.map(r => r.units));
-  return rows.map(r => `<div class="bar-row"><div class="name">${label(r)}</div><div class="bar"><span style="width:${(r.units / max * 100).toFixed(1)}%"></span></div><div class="num r">${Math.round(r.units / total * 100)}%</div></div>`).join('') || '<p class="sub">No Buy clicks in this range yet.</p>';
+  return rows.map(r => `<div class="bar-row"><div class="name">${label(r)}</div><div class="bar"><span style="width:${(r.units / max * 100).toFixed(1)}%"></span></div><div class="num r">${Math.round(r.units / total * 100)}%</div></div>`).join('') || '<p class="sub">No clicks in this range yet.</p>';
 }
 function renderBars(t) {
   $('lzStores').innerHTML = bars(t.byStore, 'store', r => sdot(r.store) + esc(r.store));
   $('lzCats').innerHTML = bars(t.byCategory, 'category', r => esc(r.category));
 }
 function renderTop(t) {
-  $('lzTop').innerHTML = t.topProducts.map((p, i) => `<tr><td class="num">${i + 1}</td><td><strong>${esc(p.name)}</strong></td><td>${esc(p.category)}</td><td class="r num">${p.units.toLocaleString('en-IN')}</td><td class="r num">${inr(p.revenue)}</td></tr>`).join('')
-    || '<tr><td colspan="5" class="sub">No Buy clicks in this range yet.</td></tr>';
+  $('lzTop').innerHTML = t.topProducts.map((p, i) => `<tr><td class="num">${i + 1}</td><td><strong>${esc(p.name)}</strong>${p.deal ? '' : ' <span class="sub">(old product Buy click)</span>'}</td><td>${p.store ? sdot(p.store) + esc(p.store) : '<span class="sub">–</span>'}</td><td>${esc(p.category || '')}</td><td class="r num">${p.units.toLocaleString('en-IN')}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="sub">No clicks in this range yet.</td></tr>';
 }
 $('lzRange').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (b) { lz.days = Number(b.dataset.days); loadTrends(); } });
 $('lzCat').addEventListener('change', e => { lz.category = e.target.value; loadTrends(); });
