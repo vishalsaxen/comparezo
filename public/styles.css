@@ -795,3 +795,12 @@ body.sheet-open{overflow:hidden}
   .tab-intro{font-size:15px; margin-top:8px}
   .logo-pic{width:36px; height:36px}
 }
+
+/* Arrange your own deals on /products.html (drag a card onto another to swap; Save order) */
+.order-bar{position:sticky; top:calc(var(--top-h, 72px) + 8px); z-index:3; display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0 14px; padding:10px 12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow)}
+.deal-move{cursor:grab}
+.deal-move .cat-row{align-items:flex-start}
+.deal-move .pos{flex:none; display:inline-grid; place-items:center; min-width:30px; height:30px; padding:0 6px; border-radius:8px; background:var(--marigold-soft); color:var(--warn); font:700 14px var(--f-num); margin-right:4px}
+.deal-move.dragging{opacity:.45}
+.deal-move.over{outline:2px dashed var(--brand); outline-offset:2px; background:var(--brand-soft)}
+.deal-move.picked{outline:2px solid var(--marigold); outline-offset:2px}

@@ -351,7 +351,9 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   // Expired own deals are hidden. Every deal link goes through our server (/api/go/deal|admitad|cuelinks/<id>),
   // which counts the click (deal-clicks.js) and sends the shopper on with the commission link.
   const today = () => new Date().toISOString().slice(0, 10);
-  const myDealRows = () => db.prepare('SELECT * FROM my_deals ORDER BY id DESC').all();
+  // Your own deals, in the order you arranged them on /products.html (drag cards, Save). Deals added since
+  // then have no position yet and come first, newest first, like before.
+  const myDealRows = () => db.prepare('SELECT * FROM my_deals ORDER BY sort_order IS NOT NULL, sort_order, id DESC').all();
   const myDeal = d => ({ id: `my-${d.id}`, title: d.title, description: d.description, store: d.store, code: d.code || null,
     image: d.image || null, url: `/api/go/deal/${d.id}`, endsAt: d.ends_at || null, own: true,
     category: d.category || null, subCategory: d.sub_category || null });
@@ -503,6 +505,18 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     db.prepare('UPDATE my_deals SET title = ?, store = ?, code = ?, url = ?, description = ?, image = ?, ends_at = ?, category = ?, sub_category = ? WHERE id = ?')
       .run(d.title, d.store, d.code, d.url, d.description, d.image, d.endsAt, d.category, d.subCategory, id);
     res.json(db.prepare('SELECT * FROM my_deals WHERE id = ?').get(id));
+  });
+  // Save the order of your own deals: { ids: [3, 1, 2, ...] } top to bottom. Deals left out keep no position.
+  app.post('/api/admin/my-deals/order', requireAdmin, (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Number.isInteger) : null;
+    if (!ids || !ids.length || new Set(ids).size !== ids.length) return res.status(400).json({ error: 'Send the deal ids in their new order.' });
+    const known = new Set(db.prepare('SELECT id FROM my_deals').all().map(r => r.id));
+    if (ids.some(id => !known.has(id))) return res.status(400).json({ error: 'Some of these deals no longer exist. Reload the page and try again.' });
+    const set = db.prepare('UPDATE my_deals SET sort_order = ? WHERE id = ?');
+    db.exec('BEGIN');
+    try { db.prepare('UPDATE my_deals SET sort_order = NULL').run(); ids.forEach((id, i) => set.run(i + 1, id)); db.exec('COMMIT'); }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+    res.json(myDealRows());
   });
   app.delete('/api/admin/my-deals/:id', requireAdmin, (req, res) => {
     const r = db.prepare('DELETE FROM my_deals WHERE id = ?').run(Number(req.params.id));

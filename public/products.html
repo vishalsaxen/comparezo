@@ -6,7 +6,7 @@
 <title>Add deals · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-11-26b">
+<link rel="stylesheet" href="/styles.css?v=2026-12-04a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body>
@@ -216,7 +216,12 @@
       <div class="field full" id="dealProblems" hidden></div>
     </form>
     <h2>My deals</h2>
-    <p class="sub"><strong>Edit</strong> changes a deal's title, category, store, code, link, details, photo or end date.</p>
+    <p class="sub"><strong>Edit</strong> changes a deal's title, category, store, code, link, details, photo or end date. The number on each card is its place on Super Saver Deals: <strong>drag a card onto another to swap them</strong> (on a phone, tap <strong>⇅ Swap</strong> on one card, then on the other), then press <strong>Save order</strong>.</p>
+    <div class="order-bar" id="orderBar" hidden>
+      <button type="button" class="btn btn-brand small" id="saveOrder" disabled>Save order</button>
+      <button type="button" class="btn btn-ghost small" id="undoOrder" disabled>Undo changes</button>
+      <span id="orderStatus" role="status"></span>
+    </div>
     <div id="myDeals" class="cat-tree"></div>
     <h2 id="needsTitle">Needs a category</h2>
     <p class="sub">Deals from Admitad and Cuelinks come with the network's own category name, like "Women Ethnic Wear". Pick the Comparezo category for each name once and it is remembered for every deal with that name. Names that match a Comparezo category exactly are used straight away. Until a name is mapped, its deals still show under "Today's best deals". Your own deals saved before categories were required are listed here too.</p>
@@ -232,6 +237,6 @@
 <div class="toast-pop" id="toast" role="status" hidden></div>
 <script src="/sheet.js"></script>
 <script src="/cat-icons.js?v=2026-11-26a"></script>
-<script src="/products-admin.js?v=2026-11-26a"></script>
+<script src="/products-admin.js?v=2026-12-04a"></script>
 </body>
 </html>
