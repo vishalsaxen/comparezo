@@ -320,16 +320,83 @@ $('d-url').addEventListener('change', e => {
 });
 const today = () => new Date().toISOString().slice(0, 10);
 let myDeals = [];
+// Order of the cards on screen (deal ids). Drag one card onto another to swap them, then Save order:
+// Super Saver Deals then shows your deals in this order.
+let dealOrder = [], savedOrder = [], pickedDeal = null;
 async function loadMyDeals() {
-  const list = myDeals = await call('GET', '/api/admin/my-deals');
-  $('myDeals').innerHTML = list.length ? list.map(d => `<div class="panel cat-card" data-deal-card="${d.id}"><div class="cat-row">
+  myDeals = await call('GET', '/api/admin/my-deals');
+  dealOrder = myDeals.map(d => d.id); savedOrder = dealOrder.slice(); pickedDeal = null;
+  renderMyDeals();
+}
+function renderMyDeals() {
+  const byId = new Map(myDeals.map(d => [d.id, d]));
+  const changed = dealOrder.join() !== savedOrder.join();
+  $('orderBar').hidden = myDeals.length < 2;
+  $('saveOrder').disabled = !changed; $('undoOrder').disabled = !changed;
+  if (!changed && !$('orderStatus').dataset.keep) $('orderStatus').textContent = '';
+  delete $('orderStatus').dataset.keep;
+  $('myDeals').innerHTML = myDeals.length ? dealOrder.map((id, i) => byId.get(id)).map((d, i) => `<div class="panel cat-card deal-move${pickedDeal === d.id ? ' picked' : ''}" data-deal-card="${d.id}" draggable="true"><div class="cat-row">
+      <span class="pos" title="Position on Super Saver Deals">${i + 1}</span>
       <span class="cat-name">${esc(d.title)} <span class="sub">${d.store ? '· ' + esc(d.store) : ''}${d.code ? ' · code ' + esc(d.code) : ''}</span>
       ${d.category ? `<span class="pill">${esc(pathLabel({ category: d.category, subCategory: d.sub_category }))}</span>` : '<span class="pill warn">Needs a category</span>'}<br>
       <span class="sub">${d.ends_at ? (d.ends_at < today() ? 'Ended ' : 'Ends ') + esc(d.ends_at) : 'No end date'} · <a href="${esc(d.url)}" target="_blank" rel="noopener">link</a></span></span>
-      <span class="cat-actions"><button type="button" class="btn btn-ghost small" data-edit-deal="${d.id}">Edit</button>
+      <span class="cat-actions"><button type="button" class="btn btn-ghost small" data-swap-deal="${d.id}" aria-pressed="${pickedDeal === d.id}" title="Swap: tap here, then on the card to swap with">${pickedDeal === d.id ? 'Swap with…' : '⇅ Swap'}</button>
+        <button type="button" class="btn btn-ghost small" data-edit-deal="${d.id}">Edit</button>
         <button type="button" class="btn btn-ghost small danger" data-del-deal="${d.id}" data-name="${esc(d.title)}">Delete</button></span>
     </div></div>`).join('') : '<p class="sub">No deals added yet.</p>';
 }
+function swapDeals(a, b) {
+  if (a === b) return;
+  const i = dealOrder.indexOf(a), j = dealOrder.indexOf(b);
+  if (i < 0 || j < 0) return;
+  [dealOrder[i], dealOrder[j]] = [dealOrder[j], dealOrder[i]];
+  pickedDeal = null;
+  $('orderStatus').className = ''; $('orderStatus').textContent = `Swapped ${i + 1} and ${j + 1}. Press Save order to show it on Super Saver Deals.`; $('orderStatus').dataset.keep = '1';
+  renderMyDeals();
+}
+// Laptop: drag a card and drop it on another card.
+let dragId = null;
+$('myDeals').addEventListener('dragstart', e => {
+  const c = e.target.closest('[data-deal-card]');
+  if (!c || c.querySelector('.edit-form')) { e.preventDefault(); return; }
+  dragId = Number(c.dataset.dealCard); c.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragId));
+});
+$('myDeals').addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.deal-move.dragging,.deal-move.over').forEach(x => x.classList.remove('dragging', 'over')); });
+$('myDeals').addEventListener('dragover', e => {
+  const c = e.target.closest('[data-deal-card]'); if (!c || dragId === null) return;
+  e.preventDefault();
+  document.querySelectorAll('.deal-move.over').forEach(x => x !== c && x.classList.remove('over'));
+  if (Number(c.dataset.dealCard) !== dragId) c.classList.add('over');
+});
+$('myDeals').addEventListener('drop', e => {
+  const c = e.target.closest('[data-deal-card]'); if (!c || dragId === null) return;
+  e.preventDefault(); swapDeals(dragId, Number(c.dataset.dealCard));
+});
+// Phone (and keyboard): tap Swap on one card, then Swap (or anywhere) on the other.
+$('myDeals').addEventListener('click', e => {
+  const b = e.target.closest('[data-swap-deal]');
+  const card = e.target.closest('[data-deal-card]');
+  if (b) {
+    const id = Number(b.dataset.swapDeal);
+    if (pickedDeal === null) { pickedDeal = id; $('orderStatus').className = ''; $('orderStatus').textContent = 'Now tap the card to swap it with.'; $('orderStatus').dataset.keep = '1'; renderMyDeals(); }
+    else if (pickedDeal === id) { pickedDeal = null; renderMyDeals(); }
+    else swapDeals(pickedDeal, id);
+    return;
+  }
+  if (pickedDeal !== null && card && !e.target.closest('button,a,input,select,textarea,form')) swapDeals(pickedDeal, Number(card.dataset.dealCard));
+});
+$('undoOrder').addEventListener('click', () => { dealOrder = savedOrder.slice(); pickedDeal = null; renderMyDeals(); });
+$('saveOrder').addEventListener('click', async () => {
+  const st = $('orderStatus');
+  $('saveOrder').disabled = true; st.className = ''; st.textContent = 'Saving…'; st.dataset.keep = '1';
+  try {
+    myDeals = await call('POST', '/api/admin/my-deals/order', { ids: dealOrder });
+    dealOrder = myDeals.map(d => d.id); savedOrder = dealOrder.slice();
+    st.className = 'ok'; st.textContent = 'Saved. Super Saver Deals now shows your deals in this order.'; st.dataset.keep = '1';
+  } catch (err) { st.className = 'err'; st.textContent = err.message; st.dataset.keep = '1'; }
+  renderMyDeals();
+});
 $('dealForm').addEventListener('submit', async e => {
   e.preventDefault();
   const v = id => $(id).value.trim();
@@ -960,3 +1027,5 @@ $('keyForm').addEventListener('submit', e => { e.preventDefault(); key = $('admi
   if (key) unlock();
 })();
 })();
+// Keep the Save order bar just under the sticky header.
+{ const setTopH = () => document.documentElement.style.setProperty('--top-h', (document.querySelector('header')?.offsetHeight || 72) + 'px'); setTopH(); addEventListener('resize', setTopH); }

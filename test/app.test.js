@@ -84,6 +84,23 @@ test('Linezo counts Get deal clicks by day, store, category and deal', () => wit
   assert.equal(other.totals.units, 0);
 }, { adminKey: 'k' }));
 
+test('own deals keep the order saved on the admin page, on Super Saver Deals too', () => withServer(async base => {
+  const H = { 'X-Admin-Key': 'k' };
+  const ids = [];
+  for (const t of ['One', 'Two', 'Three']) ids.push((await (await post(`${base}/api/admin/my-deals`, { title: t, store: 'Myntra', category: 'Whole store', url: 'https://www.myntra.com/' + t }, H)).json()).id);
+  const titles = async () => (await (await fetch(`${base}/api/deals`)).json()).deals.filter(d => d.own).map(d => d.title);
+  assert.deepEqual(await titles(), ['Three', 'Two', 'One']);   // newest first until arranged
+  const r = await post(`${base}/api/admin/my-deals/order`, { ids: [ids[0], ids[2], ids[1]] }, H);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await titles(), ['One', 'Three', 'Two']);
+  assert.equal((await post(`${base}/api/admin/my-deals/order`, { ids: [ids[0], 999] }, H)).status, 400);
+  assert.equal((await post(`${base}/api/admin/my-deals/order`, { ids: [ids[0], ids[0]] }, H)).status, 400);
+  assert.equal((await post(`${base}/api/admin/my-deals/order`, { ids })).status, 401);
+  const four = (await (await post(`${base}/api/admin/my-deals`, { title: 'Four', store: 'Ajio', category: 'Whole store', url: 'https://www.ajio.com/' }, H)).json()).id;
+  assert.ok(four);
+  assert.deepEqual(await titles(), ['Four', 'One', 'Three', 'Two']);   // a new deal comes first
+}, { adminKey: 'k' }));
+
 test('Fashion & Clothing has the giazonest sub-categories, and products must pick one', () => withServer(async base => {
   const tree = await (await fetch(`${base}/api/categories`)).json();
   const fashion = tree.find(c => c.name === 'Fashion & Clothing');
