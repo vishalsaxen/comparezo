@@ -34,7 +34,7 @@ test('builds pages only where there are enough live deals', () => {
 test('every page has its own title, description, canonical, one h1 and real content', () => {
   const titles = new Set();
   for (const [rel, html] of Object.entries(r.files)) {
-    const title = ((html.match(/<title>([^<]+)<\/title>/) || [])[1] || '').replace(/&amp;/g, '&');
+    const title = ((html.match(/<title>([^<]+)<\/title>/) || [])[1] || '').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
     assert.ok(title.length >= 20 && title.length <= 65, `${rel}: title length ${title.length}`);
     assert.ok(!titles.has(title), `${rel}: duplicate title`); titles.add(title);
     const desc = (html.match(/<meta name="description" content="([^"]+)"/) || [])[1] || '';
@@ -44,7 +44,8 @@ test('every page has its own title, description, canonical, one h1 and real cont
     JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
   }
   const myntra = r.files['stores/myntra/index.html'];
-  assert.match(myntra, /<h1>Myntra coupons and deals<\/h1>/);
+  assert.match(myntra, /<h1>Myntra coupon codes and offers today<\/h1>/);
+  assert.match(myntra, /<title>Myntra Coupon Code Today: Up to 50% Off, December 2026<\/title>/);
   assert.match(myntra, /MYN200/);
   assert.match(myntra, /href="https:\/\/comparezo\.onrender\.com\/api\/go\/admitad\/m5" target="_blank" rel="sponsored nofollow noopener"/);
   assert.match(myntra, /href="\/compare\/myntra-vs-ajio\/"/);
@@ -64,6 +65,29 @@ test('Amazon.in gets /stores/amazon/, while the app link keeps its own route', (
   const html = r2.files['stores/amazon/index.html'];
   assert.ok(html, 'page at /stores/amazon/');
   assert.match(html, /href="\/#deals\/store\/amazon-in"/);
+});
+
+test('titles use the words shoppers search for', () => {
+  assert.match(r.files['compare/myntra-vs-ajio/index.html'], /<title>Myntra vs Ajio: Which Is Better for Deals\? December 2026<\/title>/);
+  assert.match(r.files['deals/fashion-and-clothing/index.html'], /<title>Fashion &amp; Clothing Offers Today: Up to 70% Off, December 2026<\/title>/);
+  const r2 = buildPages({ deals: [1, 2, 3].map(i => deal(`n${i}`, 'Gonoise', { title: i === 1 ? 'Extra 10% off on your first order' : `Noise sale ${i}` })), names: { Gonoise: 'Noise' }, now });
+  const html = r2.files['stores/gonoise/index.html'];
+  assert.ok(html, 'the address keeps the feed name');
+  assert.match(html, /<title>Noise Offers Today: Up to 10% Off, December 2026 \| Comparezo<\/title>/);
+  assert.match(html, /href="\/#deals\/store\/gonoise"/);
+  assert.match(html, /coupon code for the first order or new users/);
+});
+
+test('compare pairs can use the searched name', () => {
+  const ds = [...[1, 2, 3].map(i => deal(`b${i}`, 'Boat')), ...[1, 2, 3].map(i => deal(`n${i}`, 'Gonoise'))];
+  const r2 = buildPages({ deals: ds, pairs: [['boAt', 'Noise']], names: { Gonoise: 'Noise', Boat: 'boAt' }, now });
+  assert.match(r2.files['compare/boat-vs-gonoise/index.html'], /<h1>boAt vs Noise: which is better for deals today\?<\/h1>/);
+});
+
+test('every pair in compare-pairs.json is listed once', () => {
+  const { pairs } = require('../scripts/compare-pairs.json');
+  const keys = pairs.map(p => p.map(n => n.toLowerCase()).sort().join('|'));
+  assert.strictEqual(new Set(keys).size, keys.length);
 });
 
 test('home page block links popular stores, comparisons and categories', () => {
