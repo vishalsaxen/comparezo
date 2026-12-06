@@ -65,3 +65,17 @@ test('Amazon.in gets /stores/amazon/, while the app link keeps its own route', (
   assert.ok(html, 'page at /stores/amazon/');
   assert.match(html, /href="\/#deals\/store\/amazon-in"/);
 });
+
+test('home page block links popular stores, comparisons and categories', () => {
+  assert.match(r.home, /href="\/stores\/myntra\/"/);
+  assert.match(r.home, /href="\/compare\/myntra-vs-ajio\/"/);
+  assert.match(r.home, /href="\/deals\/fashion-and-clothing\/"/);
+  const fs = require('node:fs');
+  const index = fs.readFileSync(require('node:path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.ok(/<!-- seo-links:start -->[\s\S]*<!-- seo-links:end -->/.test(index), 'index.html keeps the markers the build fills in');
+});
+
+test('a store with no category still links to other stores', () => {
+  const r3 = buildPages({ deals: [...[1, 2, 3].map(i => deal(`p${i}`, 'Plain')), ...[1, 2, 3, 4].map(i => deal(`q${i}`, 'Big'))], now });
+  assert.match(r3.files['stores/plain/index.html'], /<h2>Popular stores<\/h2>[\s\S]*href="\/stores\/big\/"/);
+});

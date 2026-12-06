@@ -111,7 +111,7 @@ function page({ urlPath, title, description, crumb, body, appLink }) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/styles.css?v=2026-12-06b">
+<link rel="stylesheet" href="/styles.css?v=2026-12-06c">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -160,6 +160,7 @@ function buildPages({ deals, categories = [], pairs = [], now = new Date() }) {
   for (const d of live) if (d.store) { const k = storeSlug(d.store); if (!storeDeals.has(k)) storeDeals.set(k, { name: d.store, deals: [] }); storeDeals.get(k).deals.push(d); }
   const stores = [...storeDeals].map(([key, s]) => ({ key, ...s, deals: s.deals.sort(byScore) })).filter(s => s.key && s.deals.length >= MIN_DEALS);
   const storeByKey = new Map(stores.map(s => [s.key, s]));
+  const popular = [...stores].sort((x, y) => y.deals.length - x.deals.length || x.name.localeCompare(y.name));
   const storeCats = s => tally(s.deals.map(d => (d.category && d.category !== WHOLE ? d.category : null))).map(([c]) => c);
 
   /* comparisons (both stores need their own page) */
@@ -214,7 +215,9 @@ function buildPages({ deals, categories = [], pairs = [], now = new Date() }) {
       + (f.codes.length ? `, ${f.codes.length === s.deals.length ? 'all' : f.codes.length} with a coupon code` : ', none of which need a coupon code')
       + (f.pct ? `. The biggest discount right now is <b>up to ${f.pct}% off</b>` : '')
       + (sc.length ? `, across ${esc(listWords(sc.slice(0, 3)))}` : '') + '.';
+    // Stores sharing this store's main category, topped up with the biggest stores when there are few.
     const related = stores.filter(o => o !== s && sc.length && storeCats(o).includes(sc[0])).sort((x, y) => y.deals.length - x.deals.length).slice(0, 8);
+    for (const o of popular) { if (related.length >= 8) break; if (o !== s && !related.includes(o)) related.push(o); }
     const faq = [
       [`Does ${s.name} have a coupon code today?`, f.codes.length
         ? `Yes. ${plural(f.codes.length, 'deal')} on this page ${f.codes.length === 1 ? 'has a code' : 'have codes'}, for example ${f.codes[0].code} for “${clip(f.codes[0].title, 80)}”. Copy the code and enter it at ${s.name}'s checkout.`
@@ -228,7 +231,7 @@ function buildPages({ deals, categories = [], pairs = [], now = new Date() }) {
 <p><a class="btn btn-ghost" href="/#deals/store/${slug(s.name)}">See ${esc(s.name)} in Comparezo</a></p></section>
 ${grid(s.deals)}
 ${compsOf(s).length ? `<section class="sp-sec"><h2>Compare ${esc(s.name)} with other stores</h2>${linkList(compsOf(s).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]))}</section>` : ''}
-${related.length ? `<section class="sp-sec"><h2>Stores like ${esc(s.name)}</h2>${linkList(related.map(o => [o.name, `/stores/${o.key}/`, plural(o.deals.length, 'deal')]))}</section>` : ''}
+${related.length ? `<section class="sp-sec"><h2>${sc.length ? `Stores like ${esc(s.name)}` : 'Popular stores'}</h2>${linkList(related.map(o => [o.name, `/stores/${o.key}/`, plural(o.deals.length, 'deal')]))}</section>` : ''}
 ${sc.filter(c => catByName.has(c)).length ? `<section class="sp-sec"><h2>Browse by category</h2>${linkList(sc.filter(c => catByName.has(c)).map(c => [`${c} deals`, `/deals/${catByName.get(c).key}/`]))}</section>` : ''}
 <section class="sp-sec sp-faq"><h2>${esc(s.name)} offers: common questions</h2>${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}</section>`;
     add(urlPath, page({ urlPath, title, description, body, appLink: `/#deals/store/${slug(s.name)}`,
@@ -330,7 +333,14 @@ ${cats.map(c => `<section class="sp-sec"><h2><a href="/deals/${c.key}/">${esc(c.
 <p class="lede">Which store gives you more today? Each comparison puts two stores' live deals, coupon codes and top discounts side by side.</p></section>
 <section class="sp-sec">${linkList(comps.map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]))}</section>` }), 0.8);
 
-  return { files, urls, day, counts: { stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
+  /* the block on the home page (public/index.html, between the seo-links markers) */
+  const home = `<section class="wrap sp-home" aria-label="Browse Comparezo">
+  <h2>Browse coupons and deals</h2>
+  <h3>Popular stores</h3>
+  ${linkList([...popular.slice(0, 12).map(o => [`${o.name} coupons`, `/stores/${o.key}/`]), ['All stores', '/stores/']])}
+${comps.length ? `  <h3>Compare stores</h3>\n  ${linkList([...comps.slice(0, 6).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]), ['All comparisons', '/compare/']])}\n` : ''}${cats.length ? `  <h3>Deals by category</h3>\n  ${linkList([...[...cats].sort((x, y) => y.deals.length - x.deals.length).slice(0, 8).map(c => [`${c.name} deals`, `/deals/${c.key}/`]), ['All categories', '/deals/']])}\n` : ''}</section>`;
+
+  return { files, urls, day, home, counts: { stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
 }
 
 function sitemap(urls, today) {
@@ -383,6 +393,12 @@ async function main(argv) {
     fs.writeFileSync(path.join(out, rel), html);
   }
   fs.writeFileSync(path.join(out, 'sitemap.xml'), sitemap(r.urls, r.day.iso));
+  // Today's popular stores, comparisons and categories go on the home page too (only in the deployed copy).
+  const indexFile = path.join(out, 'index.html');
+  const index = fs.readFileSync(indexFile, 'utf8');
+  const marked = /(<!-- seo-links:start -->)[\s\S]*?(<!-- seo-links:end -->)/;
+  if (marked.test(index)) fs.writeFileSync(indexFile, index.replace(marked, (_, a, b) => `${a}\n${r.home}\n${b}`));
+  else console.log('public/index.html has no seo-links markers, so the home page links were not updated.');
   console.log(`Wrote ${Object.keys(r.files).length} pages from ${deals.length} deals: ${r.counts.stores} stores, ${r.counts.categories} categories, `
     + `${r.counts.subcategories} sub-categories, ${r.counts.comparisons} comparisons, plus the hubs and sitemap.xml.`);
 }

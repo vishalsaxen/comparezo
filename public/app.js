@@ -418,6 +418,10 @@ function renderDeals() {
   if (sheetKind === 'deals') renderSheet();
   $('dealCrumb').innerHTML = at.store ? crumbHtml([['All deals', '#deals'], ['Stores'], [at.store]])
     : at.cat ? crumbHtml([['All deals', '#deals'], [at.cat, '#deals/' + CzCat.slug(at.cat)], ...(at.sub ? [[at.sub]] : [])]) : '';
+  // Link to the store's or category's own page (made by scripts/seo-pages.js for 3+ deals), which Google can index.
+  const pageHref = list.length < 3 ? '' : at.store ? `/stores/${CzCat.slug(at.store.trim().replace(/\.in$/i, ''))}/`
+    : at.cat && at.cat !== WHOLE && at.sub !== 'Other' ? `/deals/${CzCat.slug(at.cat)}/${at.sub ? CzCat.slug(at.sub) + '/' : ''}` : '';
+  if (pageHref) $('dealCrumb').innerHTML += ` <a class="crumb-page" href="${pageHref}">All ${esc(at.store || at.sub || at.cat)} ${at.store ? 'coupons' : 'deals'} on one page →</a>`;
   $('dealHeading').textContent = at.store ? `${at.store} deals` : at.cat ? `${at.sub || at.cat} deals` : 'Number of deals now';
   // Sub-category chips under a category.
   const subs = at.cat ? Object.entries((countByCat(allDeals)[at.cat] || { subs: {} }).subs) : [];
