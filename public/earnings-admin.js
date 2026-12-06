@@ -168,7 +168,8 @@ function renderAdmitad(r) {
   const orders = r.orders.length ? `<h4>Latest orders</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Date</th><th>Store</th><th>Status</th><th class="r">Order</th><th class="r">Commission</th></tr></thead><tbody>${
     r.orders.slice(0, 20).map(o => `<tr><td class="nowrap">${shortDate(o.date)}</td><td>${esc(o.store)}</td><td>${statusPill(o.status)}</td><td class="r num">${fmt(o.amount, o.currency)}</td><td class="r num">${fmt(o.commission, o.currency)}</td></tr>`).join('')}</tbody></table></div>` : '';
   return netHead('Admitad', dash) + kpiRow([['Clicks', t.clicks.toLocaleString('en-IN')], ['Sales', t.sales], ['Conversion', pct(t.conversion)], ['Pending + approved', fmt(t.pending + t.approved, cur)]]) +
-    `<div class="tablebox"><table class="top-table"><thead><tr><th>Store</th><th class="r">Clicks</th><th class="r">Sales</th><th class="r">Conv.</th><th class="r">Pending</th><th class="r">Approved</th><th class="r">Declined</th></tr></thead><tbody>${stores}</tbody></table></div>` + orders;
+    `<div class="tablebox"><table class="top-table"><thead><tr><th>Store</th><th class="r">Clicks</th><th class="r">Sales</th><th class="r">Conv.</th><th class="r">Pending</th><th class="r">Approved</th><th class="r">Declined</th></tr></thead><tbody>${stores}</tbody></table></div>` + orders +
+    (r.ordersError ? `<p class="sub warn-text">Latest orders did not load: ${esc(r.ordersError)}</p>` : '');
 }
 function renderCuelinks(r) {
   const dash = 'https://www.cuelinks.com/dashboard';
@@ -182,6 +183,7 @@ function renderCuelinks(r) {
     r.stores.map(s => `<tr><td>${esc(s.store)}</td><td class="r num">${s.sales}</td><td class="r num">${fmt(s.amount)}</td><td class="r num">${fmt(s.commission)}</td></tr>`).join('')}</tbody></table></div>` : '';
   return netHead('Cuelinks', dash) + kpiRow([['Sales', t.sales], ['Order value', fmt(t.amount)], ['Pending', fmt(t.pending)], ['Confirmed', fmt(t.confirmed)]]) +
     (missing ? `<p class="sub warn-text">Cuelinks sent sales in a shape we don't read yet (fields: ${esc(r.fields.join(', '))}). Send this line to Claude to fix it.</p>` : '') +
+    (r.rows.length && !missing && r.rows.every(x => x.amount == null) ? `<p class="sub">Cuelinks did not send the order amount for these sales, so Order shows "—" (fields sent: ${esc((r.fields || []).join(', '))}).</p>` : '') +
     `<h4>Latest sales</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Date</th><th>Store</th><th>Status</th><th class="r">Order</th><th class="r">Commission</th></tr></thead><tbody>${rows}</tbody></table></div>` + byStore;
 }
 function renderNet() {
