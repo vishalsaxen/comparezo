@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Pages Google should index. Comparezo is a single page: its sections (#compare, #deals, #seller/…)
-     are hash links, which search engines treat as the same page, so only "/" is listed.
-     Owner pages (Add deals, categories, earnings, spin players, assistant admin) are left out on purpose. -->
+<!-- Placeholder with just "/". On every deploy, scripts/seo-pages.js rewrites this file with the
+     store, category and comparison pages too, so don't edit the live list by hand. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://comparezo.giazonest.com/</loc>

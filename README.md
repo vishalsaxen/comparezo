@@ -41,6 +41,17 @@ Render's free server sleeps when nobody visits, and waking it shows Render's own
 - `gate.js` sends every `/api/...` call to `https://comparezo.onrender.com` when the page isn't on Render or localhost. The server allows those calls from `comparezo.web.app`, `comparezo.firebaseapp.com` and the custom domain `comparezo.giazonest.com` (CORS). Add more addresses, such as a custom domain, with `CORS_ORIGINS` (comma separated).
 - `.github/workflows/firebase-hosting.yml` publishes `public/` to Firebase Hosting on every push to `main` that changes it. It needs a repository secret `FIREBASE_SERVICE_ACCOUNT` with a service account key for the `comparezo` project. That account needs the **Firebase Hosting Admin**, **Cloud Run Viewer** and **API Keys Viewer** roles.
 
+## Pages for Google (stores, categories, comparisons)
+
+The app uses `#` addresses, which Google treats as one page. So `scripts/seo-pages.js` writes plain HTML pages with real addresses from the live deals:
+
+- `/stores/<store>/` for every store with at least 3 live deals, like `/stores/myntra/`
+- `/deals/<category>/` and `/deals/<category>/<sub-category>/` for categories with at least 3 deals
+- `/compare/<a>-vs-<b>/` for the store pairs listed in `scripts/compare-pairs.json` (add pairs there)
+- hub pages `/stores/`, `/deals/`, `/compare/`, and `public/sitemap.xml`
+
+The Firebase Hosting workflow runs it before each deploy and every day at 6 AM India time. The pages are not committed. To try it locally: `node scripts/seo-pages.js` (or `--from saved-deals.json`), then open `public/stores/index.html` through `npm start`.
+
 ## How it fits together
 
 | Part | Where | What it does |

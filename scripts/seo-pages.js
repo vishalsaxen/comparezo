@@ -1,0 +1,389 @@
+#!/usr/bin/env node
+// Builds the pages Google can index: one plain HTML page per store, deal category and store-vs-store
+// comparison, plus the hub pages that link to them and sitemap.xml.
+//
+// Why: the app lives behind "#" addresses (#deals/store/myntra), and search engines treat everything
+// after "#" as the same page, so only "/" could be found on Google. These pages have real addresses
+// (/stores/myntra/, /deals/fashion-and-clothing/, /compare/myntra-vs-ajio/) and their content is in the
+// HTML itself, so Google doesn't have to run JavaScript or wait for the Render server to wake up.
+//
+// When: the "Deploy to Firebase Hosting" workflow runs this before every deploy and once a day, so the
+// pages show that day's deals. The pages are build output and are not committed (see .gitignore).
+//
+// Run it yourself:
+//   node scripts/seo-pages.js                     fetch deals from the live API and write into public/
+//   node scripts/seo-pages.js --from deals.json   use a saved /api/deals answer instead
+//   CZ_API=http://localhost:3000 node scripts/seo-pages.js
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SITE = 'https://comparezo.giazonest.com';
+const API = 'https://comparezo.onrender.com';
+const GA_ID = 'G-JG5Y8YMFB9';
+const WHOLE = 'Whole store';
+// A page needs this many live deals. Pages with one or two deals look "thin" to Google, which can
+// hurt how it sees the whole site. They come back on their own once the store or category has more.
+const MIN_DEALS = 3;
+const PAIRS_FILE = path.join(__dirname, 'compare-pairs.json');
+
+/* ---------- small helpers (slug and discount rules match public/app.js and public/cat-icons.js) ---------- */
+const slug = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
+// A page title: with " | Comparezo" when it fits in 65 characters, else without, else shortened.
+const mkTitle = t => (t.length + 12 <= 65 ? `${t} | Comparezo` : clip(t, 65));
+const clip = (s, n) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…');
+function dealPct(d) {
+  let best = 0;
+  for (const m of `${d.discount || ''} ${d.title || ''}`.matchAll(/(\d{1,2}(?:\.\d+)?)\s*%/g)) best = Math.max(best, Number(m[1]));
+  return best;
+}
+function dealRs(d) {
+  const m = `${d.discount || ''} ${d.title || ''}`.match(/(?:₹|rs\.?|inr)\s*([\d,]{2,7})\s*(?:off|cashback|discount)/i);
+  return m ? Number(m[1].replace(/,/g, '')) : 0;
+}
+const offLabel = d => (dealPct(d) ? `${dealPct(d)}% off` : dealRs(d) ? `${inr(dealRs(d))} off` : '');
+const dealScore = d => dealPct(d) * 1000 + Math.min(dealRs(d), 999) + (d.code ? 0.5 : 0);
+const byScore = (a, b) => dealScore(b) - dealScore(a);
+const tally = list => { const m = new Map(); for (const x of list) if (x) m.set(x, (m.get(x) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const listWords = a => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+
+// India date, as YYYY-MM-DD and as "6 December 2026" / "December 2026".
+function indiaDate(now = new Date()) {
+  const iso = new Date(now.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const d = new Date(iso + 'T00:00:00Z');
+  const month = d.toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' });
+  return { iso, long: `${d.getUTCDate()} ${month} ${d.getUTCFullYear()}`, month: `${month} ${d.getUTCFullYear()}` };
+}
+const fmtDay = iso => { const d = new Date(iso + 'T00:00:00Z'); return isNaN(d) ? '' : `${d.getUTCDate()} ${d.toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' })}`; };
+
+/* ---------- page shell ---------- */
+const TILE_COLORS = ['#0f766e', '#b45309', '#7c3aed', '#be123c', '#1d4ed8', '#15803d', '#a16207', '#0e7490'];
+const tileColor = name => { let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return TILE_COLORS[h % TILE_COLORS.length]; };
+function dealCard(d) {
+  const name = String(d.store || d.title || 'Deal').trim();
+  const size = name.length <= 8 ? 'l' : name.length <= 18 ? 'm' : 's';
+  // The store-name tile sits under the photo, so it shows if the photo fails to load.
+  const img = `<div class="img deal-img${d.image && d.imageKind === 'logo' ? ' logo' : ''}"><span class="deal-tile ${size}" style="background:${tileColor(name)}"><span>${esc(name)}</span></span>`
+    + (/^https:\/\//.test(d.image || '') ? `<img src="${esc(d.image)}" alt="${esc(clip(d.title || name, 90))}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '') + '</div>';
+  const path = d.category && d.category !== WHOLE ? `<div class="card-path">${esc([d.category, d.subCategory].filter(Boolean).join(' › '))}</div>` : d.category === WHOLE ? '<div class="card-path">Whole store sale</div>' : '';
+  const off = offLabel(d);
+  const ends = d.endsAt ? ` · ends ${esc(fmtDay(String(d.endsAt).slice(0, 10)))}` : '';
+  const code = d.code ? `<span class="chip" title="Coupon code">${esc(d.code)}</span>` : '<span class="sub">No code needed</span>';
+  const href = (String(d.url || '').startsWith('/api/') ? API : '') + (d.url || '');
+  const desc = d.description && d.description !== d.title ? `<p class="sub sp-desc">${esc(clip(String(d.description), 160))}</p>` : '';
+  return `<article class="lcard">${img}<div class="body">${path}<h3 class="t">${esc(d.title)}</h3>${desc}`
+    + `<div class="sub">${d.store ? esc(d.store) : ''}${off ? ` · <b>${esc(off)}</b>` : ''}${ends}</div>`
+    + `<div class="row">${code}${href ? `<a class="btn" href="${esc(href)}" target="_blank" rel="sponsored nofollow noopener">Get deal</a>` : ''}</div></div></article>`;
+}
+const crumbs = items => `<nav class="crumb" aria-label="Breadcrumb">${items.map(([name, href], i) => (i < items.length - 1 ? `<a href="${href}">${esc(name)}</a> ›` : `<b>${esc(name)}</b>`)).join(' ')}</nav>`;
+function breadcrumbLd(items) {
+  return { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + href })) };
+}
+function page({ urlPath, title, description, crumb, body, appLink }) {
+  const url = SITE + urlPath;
+  const ld = JSON.stringify(breadcrumbLd(crumb)).replace(/</g, '\\u003c');
+  return `<!doctype html>
+<html lang="en">
+<head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${url}">
+<meta name="theme-color" content="#0f5a4f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Comparezo">
+<meta property="og:locale" content="en_IN">
+<meta property="og:url" content="${url}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:image" content="${SITE}/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${ld}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/styles.css?v=2026-12-06b">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body class="sp">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="logo" href="/" aria-label="Comparezo home">
+      <img class="logo-pic" src="/zoe.jpg" alt="" width="44" height="44">
+      <span class="wm" aria-hidden="true"><span class="wm-c">Compare</span><span class="wm-st"><span class="wm-z">zo</span><span class="wm-e">E</span></span></span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="/stores/">Stores</a>
+      <a href="/deals/">Categories</a>
+      <a href="/compare/">Compare stores</a>
+      <a href="${appLink || '/#deals'}">Open Comparezo</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap sp-main">
+${crumbs(crumb)}
+${body}
+</main>
+<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. Deals are checked every day; a store can end an offer early. · <a href="/stores/">All stores</a> · <a href="/deals/">All categories</a> · <a href="/compare/">Store comparisons</a> · Contact: <a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a> · <a href="https://www.instagram.com/giazonest/" target="_blank" rel="noopener me">Instagram</a></div></footer>
+</body>
+</html>
+`;
+}
+const linkList = items => `<ul class="sp-links">${items.map(([name, href, note]) => `<li><a href="${href}">${esc(name)}</a>${note ? ` <span class="sub">${esc(note)}</span>` : ''}</li>`).join('')}</ul>`;
+const grid = list => `<div class="lgrid">${list.map(dealCard).join('')}</div>`;
+
+/* ---------- the pages ---------- */
+// deals: the /api/deals list. categories: the /api/categories tree (only used for sub-category order).
+// pairs: [["Myntra", "Ajio"], …] from compare-pairs.json. Returns { files: { "stores/myntra/index.html": html }, urls }.
+function buildPages({ deals, categories = [], pairs = [], now = new Date() }) {
+  const day = indiaDate(now);
+  // Feeds send stray spaces ("DBCLIQ20  ", " Get GPS…"), so names, titles and codes are trimmed first.
+  const live = (deals || []).filter(d => d && d.url)
+    .map(d => ({ ...d, title: String(d.title || '').trim(), store: String(d.store || '').trim(), code: String(d.code || '').trim() || null }))
+    .filter(d => d.title && !(d.endsAt && String(d.endsAt).slice(0, 10) < day.iso));
+  const files = {};
+  const urls = [];
+  const add = (urlPath, html, priority) => { files[urlPath.slice(1) + 'index.html'] = html; urls.push({ loc: SITE + urlPath, priority }); };
+
+  /* stores */
+  const storeDeals = new Map();
+  for (const d of live) if (d.store) { const k = slug(d.store); if (!storeDeals.has(k)) storeDeals.set(k, { name: d.store, deals: [] }); storeDeals.get(k).deals.push(d); }
+  const stores = [...storeDeals].map(([key, s]) => ({ key, ...s, deals: s.deals.sort(byScore) })).filter(s => s.key && s.deals.length >= MIN_DEALS);
+  const storeByKey = new Map(stores.map(s => [s.key, s]));
+  const storeCats = s => tally(s.deals.map(d => (d.category && d.category !== WHOLE ? d.category : null))).map(([c]) => c);
+
+  /* comparisons (both stores need their own page) */
+  const comps = [];
+  const seen = new Set();
+  for (const [a, b] of pairs) {
+    const A = storeByKey.get(slug(a)), B = storeByKey.get(slug(b));
+    if (!A || !B || A === B) continue;
+    const key = `${A.key}-vs-${B.key}`;
+    if (seen.has(key) || seen.has(`${B.key}-vs-${A.key}`)) continue;
+    seen.add(key);
+    comps.push({ key, A, B });
+  }
+  const compsOf = s => comps.filter(c => c.A === s || c.B === s);
+
+  /* categories and sub-categories */
+  const catOrder = new Map((categories || []).map((c, i) => [c.name, { i, subs: (c.subcategories || []).map(x => x.name) }]));
+  const catMap = new Map();
+  for (const d of live) {
+    if (!d.category || d.category === WHOLE) continue;
+    if (!catMap.has(d.category)) catMap.set(d.category, { name: d.category, key: slug(d.category), deals: [], subs: new Map() });
+    const c = catMap.get(d.category);
+    c.deals.push(d);
+    if (d.subCategory && d.subCategory !== 'Other') { if (!c.subs.has(d.subCategory)) c.subs.set(d.subCategory, []); c.subs.get(d.subCategory).push(d); }
+  }
+  const cats = [...catMap.values()].filter(c => c.key && c.deals.length >= MIN_DEALS)
+    .sort((x, y) => ((catOrder.get(x.name) || { i: 999 }).i - (catOrder.get(y.name) || { i: 999 }).i) || x.name.localeCompare(y.name));
+  for (const c of cats) {
+    c.deals.sort(byScore);
+    const order = (catOrder.get(c.name) || { subs: [] }).subs;
+    c.subList = [...c.subs].filter(([, l]) => l.length >= MIN_DEALS).map(([name, l]) => ({ name, key: slug(name), deals: l.sort(byScore) }))
+      .sort((x, y) => (order.indexOf(x.name) + 1 || 999) - (order.indexOf(y.name) + 1 || 999) || x.name.localeCompare(y.name));
+  }
+  const catByName = new Map(cats.map(c => [c.name, c]));
+
+  const facts = list => {
+    const best = list[0];
+    const codes = list.filter(d => d.code);
+    const pct = Math.max(0, ...list.map(dealPct));
+    return { best, codes, pct, bestLabel: best ? offLabel(best) : '' };
+  };
+
+  /* store pages */
+  for (const s of stores) {
+    const f = facts(s.deals);
+    const sc = storeCats(s);
+    const urlPath = `/stores/${s.key}/`;
+    const title = mkTitle(`${s.name} Coupons and Deals, ${day.month}`);
+    const description = clip(`${plural(s.deals.length, 'live deal')} and ${plural(f.codes.length, 'coupon code')} for ${s.name}, checked ${day.long}.`
+      + (f.pct ? ` Save up to ${f.pct}% today.` : '') + ` Compare ${s.name} with other Indian stores on Comparezo.`, 160);
+    const intro = `Comparezo found <b>${plural(s.deals.length, 'live deal')}</b> for ${esc(s.name)} on ${esc(day.long)}`
+      + (f.codes.length ? `, ${f.codes.length === s.deals.length ? 'all' : f.codes.length} with a coupon code` : ', none of which need a coupon code')
+      + (f.pct ? `. The biggest discount right now is <b>up to ${f.pct}% off</b>` : '')
+      + (sc.length ? `, across ${esc(listWords(sc.slice(0, 3)))}` : '') + '.';
+    const related = stores.filter(o => o !== s && sc.length && storeCats(o).includes(sc[0])).sort((x, y) => y.deals.length - x.deals.length).slice(0, 8);
+    const faq = [
+      [`Does ${s.name} have a coupon code today?`, f.codes.length
+        ? `Yes. ${plural(f.codes.length, 'deal')} on this page ${f.codes.length === 1 ? 'has a code' : 'have codes'}, for example ${f.codes[0].code} for “${clip(f.codes[0].title, 80)}”. Copy the code and enter it at ${s.name}'s checkout.`
+        : `Not today. The ${s.name} deals on this page apply without a code: the price drops when you open the deal.`],
+      [`What is the best ${s.name} deal right now?`, `“${clip(f.best.title, 110)}”${f.bestLabel ? ` (${f.bestLabel})` : ''}. Deals are sorted by the size of the discount, biggest first.`],
+      [`How often are these ${s.name} offers updated?`, `Every day. This page was last updated on ${day.long}. Stores can end an offer early, so check the final price on ${s.name} before you pay.`],
+    ];
+    const body = `<section class="hero sp-hero"><div class="eyebrow">Store coupons · updated ${esc(day.long)}</div>
+<h1>${esc(s.name)} coupons and deals</h1>
+<p class="lede">${intro}</p>
+<p><a class="btn btn-ghost" href="/#deals/store/${s.key}">See ${esc(s.name)} in Comparezo</a></p></section>
+${grid(s.deals)}
+${compsOf(s).length ? `<section class="sp-sec"><h2>Compare ${esc(s.name)} with other stores</h2>${linkList(compsOf(s).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]))}</section>` : ''}
+${related.length ? `<section class="sp-sec"><h2>Stores like ${esc(s.name)}</h2>${linkList(related.map(o => [o.name, `/stores/${o.key}/`, plural(o.deals.length, 'deal')]))}</section>` : ''}
+${sc.filter(c => catByName.has(c)).length ? `<section class="sp-sec"><h2>Browse by category</h2>${linkList(sc.filter(c => catByName.has(c)).map(c => [`${c} deals`, `/deals/${catByName.get(c).key}/`]))}</section>` : ''}
+<section class="sp-sec sp-faq"><h2>${esc(s.name)} offers: common questions</h2>${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}</section>`;
+    add(urlPath, page({ urlPath, title, description, body, appLink: `/#deals/store/${s.key}`,
+      crumb: [['Comparezo', '/'], ['Stores', '/stores/'], [s.name, urlPath]] }), 0.8);
+  }
+
+  /* category and sub-category pages */
+  const catBody = ({ name, parent, list, subs, urlPath, appLink }) => {
+    const f = facts(list);
+    const st = tally(list.map(d => d.store)).map(([n]) => storeByKey.get(slug(n))).filter(Boolean);
+    const topStores = tally(list.map(d => d.store)).slice(0, 4).map(([n]) => n);
+    const intro = `Comparezo found <b>${plural(list.length, 'live deal')}</b> on ${esc(name.toLowerCase())} on ${esc(day.long)}`
+      + (topStores.length ? ` from ${esc(listWords(topStores))}${tally(list.map(d => d.store)).length > 4 ? ' and more' : ''}` : '')
+      + (f.pct ? `, with discounts of <b>up to ${f.pct}% off</b>` : '') + (f.codes.length ? ` and ${plural(f.codes.length, 'coupon code')}` : '') + '.';
+    return `<section class="hero sp-hero"><div class="eyebrow">${parent ? esc(parent) + ' · ' : ''}updated ${esc(day.long)}</div>
+<h1>${esc(name)} deals and coupons</h1>
+<p class="lede">${intro}</p>
+<p><a class="btn btn-ghost" href="${appLink}">See ${esc(name)} in Comparezo</a></p></section>
+${subs && subs.length ? `<div class="chips sp-chips">${subs.map(x => `<a class="chip" href="${urlPath}${x.key}/">${esc(x.name)} <span class="n">${x.deals.length}</span></a>`).join('')}</div>` : ''}
+${grid(list)}
+${st.length ? `<section class="sp-sec"><h2>Stores with ${esc(name.toLowerCase())} deals</h2>${linkList(st.slice(0, 16).map(o => [o.name, `/stores/${o.key}/`, plural(o.deals.length, 'deal')]))}</section>` : ''}`;
+  };
+  for (const c of cats) {
+    const urlPath = `/deals/${c.key}/`;
+    const f = facts(c.deals);
+    const title = mkTitle(`${c.name} Deals and Coupons, ${day.month}`);
+    const description = clip(`${plural(c.deals.length, 'live deal')} on ${c.name.toLowerCase()} from Indian stores, checked ${day.long}.${f.pct ? ` Save up to ${f.pct}%.` : ''} Compare stores side by side on Comparezo.`, 160);
+    add(urlPath, page({ urlPath, title, description, appLink: `/#deals/${c.key}`,
+      body: catBody({ name: c.name, list: c.deals, subs: c.subList, urlPath, appLink: `/#deals/${c.key}` }),
+      crumb: [['Comparezo', '/'], ['Categories', '/deals/'], [c.name, urlPath]] }), 0.7);
+    for (const x of c.subList) {
+      const subPath = `${urlPath}${x.key}/`;
+      const fx = facts(x.deals);
+      add(subPath, page({ urlPath: subPath, appLink: `/#deals/${c.key}/${x.key}`,
+        title: mkTitle(`${x.name} Deals and Coupons, ${day.month}`),
+        description: clip(`${plural(x.deals.length, 'live deal')} on ${x.name.toLowerCase()} (${c.name}), checked ${day.long}.${fx.pct ? ` Save up to ${fx.pct}%.` : ''} Compare Indian stores on Comparezo.`, 160),
+        body: catBody({ name: x.name, parent: c.name, list: x.deals, urlPath: subPath, appLink: `/#deals/${c.key}/${x.key}` }),
+        crumb: [['Comparezo', '/'], ['Categories', '/deals/'], [c.name, urlPath], [x.name, subPath]] }), 0.6);
+    }
+  }
+
+  /* comparison pages */
+  for (const { key, A, B } of comps) {
+    const urlPath = `/compare/${key}/`;
+    const fa = facts(A.deals), fb = facts(B.deals);
+    const row = (label, a, b) => `<tr><th scope="row">${esc(label)}</th><td>${a}</td><td>${b}</td></tr>`;
+    const better = (x, y) => (x > y ? 'A' : y > x ? 'B' : '');
+    const lines = [];
+    const w1 = better(fa.pct, fb.pct);
+    if (w1) lines.push(`${w1 === 'A' ? A.name : B.name} has the bigger discount (up to ${Math.max(fa.pct, fb.pct)}% off)`);
+    const w2 = better(fa.codes.length, fb.codes.length);
+    if (w2) lines.push(`${w2 === 'A' ? A.name : B.name} has more coupon codes (${Math.max(fa.codes.length, fb.codes.length)})`);
+    const w3 = better(A.deals.length, B.deals.length);
+    if (w3) lines.push(`${w3 === 'A' ? A.name : B.name} has more live deals (${Math.max(A.deals.length, B.deals.length)})`);
+    const verdict = lines.length ? `Today, ${listWords(lines)}.` : `Today ${A.name} and ${B.name} are level: the same number of deals, codes and the same top discount.`;
+    const shared = storeCats(A).filter(c => storeCats(B).includes(c));
+    const title = mkTitle(`${A.name} vs ${B.name}: Which Has Better Deals Today?`);
+    const description = clip(`${A.name} vs ${B.name} on ${day.long}: ${A.deals.length} vs ${B.deals.length} live deals, top discounts of ${fa.pct || 0}% and ${fb.pct || 0}%, and every coupon code side by side.`, 160);
+    const col = (s, f) => `<section class="sp-col"><h2>${esc(s.name)} deals</h2>${grid(s.deals.slice(0, 12))}${s.deals.length > 12 ? `<p><a href="/stores/${s.key}/">All ${plural(s.deals.length, `${s.name} deal`)}</a></p>` : `<p><a href="/stores/${s.key}/">More about ${esc(s.name)} offers</a></p>`}</section>`;
+    const body = `<section class="hero sp-hero"><div class="eyebrow">Store comparison · updated ${esc(day.long)}</div>
+<h1>${esc(A.name)} vs ${esc(B.name)}: which has better deals today?</h1>
+<p class="lede"><b>${esc(verdict)}</b>${shared.length ? ` Both stores have deals on ${esc(listWords(shared.slice(0, 3)).toLowerCase())}.` : ''}</p></section>
+<div class="panel pad sp-table"><table class="top-table"><thead><tr><th></th><th scope="col"><a href="/stores/${A.key}/">${esc(A.name)}</a></th><th scope="col"><a href="/stores/${B.key}/">${esc(B.name)}</a></th></tr></thead><tbody>
+${row('Live deals', A.deals.length, B.deals.length)}
+${row('Coupon codes', fa.codes.length, fb.codes.length)}
+${row('Biggest discount', fa.pct ? `up to ${fa.pct}% off` : '–', fb.pct ? `up to ${fb.pct}% off` : '–')}
+${row('Best deal', esc(clip(fa.best.title, 70)), esc(clip(fb.best.title, 70)))}
+${row('Categories', esc(listWords(storeCats(A).slice(0, 3))) || '–', esc(listWords(storeCats(B).slice(0, 3))) || '–')}
+</tbody></table></div>
+<div class="sp-cols">${col(A, fa)}${col(B, fb)}</div>
+<section class="sp-sec"><h2>More comparisons</h2>${linkList(comps.filter(c => c.key !== key).slice(0, 10).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]))}</section>`;
+    add(urlPath, page({ urlPath, title, description, body, appLink: '/#compare',
+      crumb: [['Comparezo', '/'], ['Compare stores', '/compare/'], [`${A.name} vs ${B.name}`, urlPath]] }), 0.7);
+  }
+
+  /* hubs */
+  const letters = new Map();
+  for (const s of [...stores].sort((x, y) => x.name.localeCompare(y.name, 'en', { sensitivity: 'base' }))) {
+    const L = /^[a-z]/i.test(s.name) ? s.name[0].toUpperCase() : '#';
+    if (!letters.has(L)) letters.set(L, []);
+    letters.get(L).push(s);
+  }
+  add('/stores/', page({ urlPath: '/stores/', title: mkTitle(`All Stores: Coupons and Deals, ${day.month}`),
+    description: clip(`Coupons and deals from ${stores.length} Indian online stores, including ${listWords([...stores].sort((x, y) => y.deals.length - x.deals.length).slice(0, 4).map(s => s.name))}. Updated ${day.long}.`, 160),
+    crumb: [['Comparezo', '/'], ['Stores', '/stores/']],
+    body: `<section class="hero sp-hero"><div class="eyebrow">updated ${esc(day.long)}</div><h1>Coupons and deals by store</h1>
+<p class="lede">Pick a store to see all of its live deals and coupon codes, sorted by the biggest discount. ${plural(stores.length, 'store')} have deals today.</p></section>
+${[...letters].map(([L, list]) => `<section class="sp-sec"><h2>${esc(L)}</h2>${linkList(list.map(s => [s.name, `/stores/${s.key}/`, plural(s.deals.length, 'deal')]))}</section>`).join('')}` }), 0.9);
+  add('/deals/', page({ urlPath: '/deals/', title: mkTitle(`Deals by Category, ${day.month}`),
+    description: clip(`Today's deals and coupons from Indian stores, by category: ${listWords(cats.slice(0, 5).map(c => c.name.toLowerCase()))} and more. Updated ${day.long}.`, 160),
+    crumb: [['Comparezo', '/'], ['Categories', '/deals/']],
+    body: `<section class="hero sp-hero"><div class="eyebrow">updated ${esc(day.long)}</div><h1>Deals by category</h1>
+<p class="lede">Every category's live deals from Indian online stores, biggest discount first.</p></section>
+${cats.map(c => `<section class="sp-sec"><h2><a href="/deals/${c.key}/">${esc(c.name)}</a> <span class="sub">${plural(c.deals.length, 'deal')}</span></h2>${c.subList.length ? linkList(c.subList.map(x => [x.name, `/deals/${c.key}/${x.key}/`, plural(x.deals.length, 'deal')])) : ''}</section>`).join('')}` }), 0.9);
+  if (comps.length) add('/compare/', page({ urlPath: '/compare/', title: mkTitle(`Compare Stores: Which Has Better Deals?`),
+    description: clip(`Side-by-side deal comparisons of Indian stores, like ${listWords(comps.slice(0, 3).map(c => `${c.A.name} vs ${c.B.name}`))}. Updated ${day.long}.`, 160),
+    crumb: [['Comparezo', '/'], ['Compare stores', '/compare/']],
+    body: `<section class="hero sp-hero"><div class="eyebrow">updated ${esc(day.long)}</div><h1>Compare stores' deals</h1>
+<p class="lede">Which store gives you more today? Each comparison puts two stores' live deals, coupon codes and top discounts side by side.</p></section>
+<section class="sp-sec">${linkList(comps.map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]))}</section>` }), 0.8);
+
+  return { files, urls, day, counts: { stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
+}
+
+function sitemap(urls, today) {
+  const all = [{ loc: SITE + '/', priority: 1.0 }, ...urls];
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Made by scripts/seo-pages.js on every deploy. "/" is the app; the rest are the store, category and
+     comparison pages. Owner pages (Add deals, categories, earnings, spin players, assistant admin) are left out on purpose. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${all.map(u => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>${u.priority.toFixed(1)}</priority>\n  </url>`).join('\n')}
+</urlset>
+`;
+}
+
+/* ---------- command line ---------- */
+async function getJson(url, { tries = 12, wait = 15000 } = {}) {
+  // The free Render server can take a minute to wake up, and answers with an HTML page meanwhile.
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(60000), headers: { accept: 'application/json' } });
+      if (r.ok && (r.headers.get('content-type') || '').includes('json')) return await r.json();
+      throw new Error(`HTTP ${r.status}`);
+    } catch (e) {
+      if (i >= tries) throw new Error(`${url} did not answer after ${tries} tries: ${e.message}`);
+      console.log(`${url}: ${e.message}, trying again in ${wait / 1000}s (${i}/${tries})`);
+      await new Promise(res => setTimeout(res, wait));
+    }
+  }
+}
+
+async function main(argv) {
+  const out = path.join(__dirname, '..', 'public');
+  const from = argv.includes('--from') ? argv[argv.indexOf('--from') + 1] : null;
+  const api = process.env.CZ_API || API;
+  let deals, categories = [];
+  if (from) {
+    const j = JSON.parse(fs.readFileSync(from, 'utf8'));
+    deals = j.deals || j;
+  } else {
+    const j = await getJson(api + '/api/deals');
+    deals = j.deals;
+    categories = await getJson(api + '/api/categories').catch(() => []);
+  }
+  // Refuse to publish an empty site: a failed deal feed would otherwise wipe every page from Google.
+  if (!Array.isArray(deals) || deals.length < 10) throw new Error(`Only ${Array.isArray(deals) ? deals.length : 0} deals came back, so the pages were not rebuilt.`);
+  const pairs = JSON.parse(fs.readFileSync(PAIRS_FILE, 'utf8')).pairs;
+  const r = buildPages({ deals, categories, pairs });
+  for (const dir of ['stores', 'deals', 'compare']) fs.rmSync(path.join(out, dir), { recursive: true, force: true });
+  for (const [rel, html] of Object.entries(r.files)) {
+    fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true });
+    fs.writeFileSync(path.join(out, rel), html);
+  }
+  fs.writeFileSync(path.join(out, 'sitemap.xml'), sitemap(r.urls, r.day.iso));
+  console.log(`Wrote ${Object.keys(r.files).length} pages from ${deals.length} deals: ${r.counts.stores} stores, ${r.counts.categories} categories, `
+    + `${r.counts.subcategories} sub-categories, ${r.counts.comparisons} comparisons, plus the hubs and sitemap.xml.`);
+}
+
+if (require.main === module) main(process.argv.slice(2)).catch(e => { console.error(e.message); process.exit(1); });
+module.exports = { buildPages, sitemap, slug, dealPct, MIN_DEALS };

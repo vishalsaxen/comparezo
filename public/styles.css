@@ -815,3 +815,30 @@ body.sheet-open{overflow:hidden}
 .net-report-head h3{margin:0}
 .net-report h4{margin:6px 0 0; font-size:14px}
 .net-report .kpi .v{font-size:22px}
+
+/* Store, category and comparison pages (made by scripts/seo-pages.js) */
+.sp .tabs a{text-decoration:none}
+.sp-main{padding-block:16px 40px}
+.sp-hero{padding-block:8px 8px}
+.sp-hero h1{max-width:28ch}
+.sp-hero .btn{margin-top:6px}
+.sp .lcard h3.t{font-family:var(--f-body); font-size:15px}
+.sp-desc{margin:0}
+.sp-sec{margin-top:32px}
+.sp-sec h2{margin-bottom:10px}
+.sp-sec h2 a{color:inherit}
+.sp-links{list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); gap:6px 16px}
+.sp-links a{color:var(--brand); font-weight:600}
+.sp-chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+.sp-chips .chip{text-decoration:none}
+.sp-faq h3{font-size:16px; margin-top:16px}
+.sp-faq p{margin:4px 0 0; max-width:70ch}
+.sp-table{margin-top:18px; overflow-x:auto}
+.sp-table th{text-align:left; padding:10px 12px; font-weight:600}
+.sp-table tbody th{color:var(--muted); width:22%}
+.sp-cols{display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-top:28px}
+.sp-cols .lgrid{grid-template-columns:repeat(auto-fill, minmax(200px,1fr))}
+@media (max-width:899px){.sp-cols{grid-template-columns:1fr}}
+.sp-table thead th a{color:var(--brand); text-transform:none; font-size:15px; letter-spacing:0}
+.sp-table .top-table{min-width:0}
+@media (max-width:600px){.sp .lgrid{grid-template-columns:1fr 1fr; gap:10px} .sp-table .top-table td,.sp-table th{padding:8px 6px; font-size:13px} .sp-table tbody th{width:28%}}
