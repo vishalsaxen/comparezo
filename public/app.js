@@ -57,6 +57,8 @@ let linezoLoaded = false;
 // the owner: those tabs show only in a browser that has the admin key.
 const TABS = { compare: 'Comparezo', deals: 'Super Saver Deals', seller: 'Seller Catalog', linezo: 'Linezo' };
 const OWNER_TABS = ['linezo'];
+// The home page keeps the search-friendly <title> from index.html; other tabs get their own name in front.
+const HOME_TITLE = document.title;
 function route() {
   const owner = !!adminKey();
   document.querySelectorAll('#tabs [data-owner]').forEach(a => { a.hidden = !owner; });
@@ -67,7 +69,7 @@ function route() {
     $('view-' + t).hidden = t !== tab;
     $('tab-' + t).setAttribute('aria-selected', t === tab);
   }
-  document.title = tab === 'compare' ? 'Comparezo' : `${TABS[tab]} · Comparezo`;
+  document.title = tab === 'compare' ? HOME_TITLE : `${TABS[tab]} · Comparezo`;
   closeSheet();
   if (tab === 'linezo' && !linezoLoaded) { linezoLoaded = true; loadTrends(); loadDealChanges(true); }
   if (tab === 'deals') { pick.deals = rest; if (dealsLoaded) renderDeals(); }
@@ -379,7 +381,30 @@ const dealCard = d => {
   const path = d.category ? `<div class="card-path">${esc(d.category === WHOLE ? 'Whole store sale' : catLabel(d.category, d.subCategory))}</div>` : '';
   return `<article class="lcard">${img}<div class="body">${path}<div class="t">${esc(d.title)}</div><div class="sub">${d.store ? sdot(d.store) + esc(d.store) : ''}${ends}</div><div class="row">${code}<a class="btn" href="${esc((d.url.startsWith('/api/') ? (window.CZ_API || '') : '') + d.url)}" target="_blank" rel="noopener sponsored">Get deal</a></div></div></article>`;
 };
+// Deal cards are drawn only while Super Saver Deals is open, a page at a time: drawing all of them
+// (over a thousand) on the home page made phones freeze while it loaded. More are added as you scroll.
+const DEAL_PAGE = 48;
+let dealPager = null;
+function pagedGrid(grid, list, onDone) {
+  if (dealPager) dealPager.disconnect();
+  let shown = 0;
+  const more = () => {
+    grid.insertAdjacentHTML('beforeend', list.slice(shown, shown + DEAL_PAGE).map(dealCard).join(''));
+    shown += DEAL_PAGE;
+    if (shown >= list.length) { dealPager.disconnect(); if (onDone) onDone(); return; }
+    dealPager.observe(grid.lastElementChild);
+  };
+  dealPager = new IntersectionObserver(entries => {
+    if (!entries.some(e => e.isIntersecting)) return;
+    dealPager.disconnect();
+    more();
+  }, { rootMargin: '800px 0px' });
+  grid.innerHTML = '';
+  more();
+}
 function renderDeals() {
+  // route() calls this again when the tab opens.
+  if ($('view-deals').hidden) return;
   const at = dealPlace();
   let list = allDeals, whole = [];
   if (at.store) list = allDeals.filter(d => d.store === at.store);
@@ -399,11 +424,12 @@ function renderDeals() {
   $('dealSubs').hidden = !subs.length;
   $('dealSubs').innerHTML = subs.length ? `<a class="chip" href="#deals/${CzCat.slug(at.cat)}" aria-pressed="${!at.sub}">All ${esc(at.cat)}</a>` +
     subs.map(([n, k]) => `<a class="chip" href="#deals/${CzCat.slug(at.cat)}/${CzCat.slug(n)}" aria-pressed="${at.sub === n}">${esc(n)} <span class="n">${k}</span></a>`).join('') : '';
-  $('dealGrid').innerHTML = list.map(dealCard).join('');
+  // Whole-store sales sit under the list, so they show once the last page of deals is in.
+  $('dealWhole').hidden = true;
+  pagedGrid($('dealGrid'), list, () => { $('dealWhole').hidden = !whole.length; });
   $('dealCount').textContent = list.length.toLocaleString('en-IN');
   $('dealEmpty').hidden = list.length > 0;
   $('dealEmpty').textContent = at.cat || at.store ? 'No deals here right now. Try another category.' : 'No deals right now. Check back soon.';
-  $('dealWhole').hidden = !whole.length;
   $('dealWholeGrid').innerHTML = whole.map(dealCard).join('');
 }
 async function loadDeals() {

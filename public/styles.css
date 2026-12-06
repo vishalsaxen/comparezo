@@ -48,8 +48,8 @@ button,input,select,textarea{font:inherit; color:inherit}
 
 /* Hero + search */
 .hero{padding-block:36px 24px}
-.hero h1{font-size:clamp(28px, 4.6vw, 46px); font-weight:800; max-width:18ch; margin-top:8px}
-.hero h1 em{font-style:normal; background:linear-gradient(transparent 62%, var(--marigold-soft) 62%)}
+.hero h1,.hero .h1{font-size:clamp(28px, 4.6vw, 46px); font-weight:800; max-width:18ch; margin-top:8px}
+.hero h1 em,.hero .h1 em{font-style:normal; background:linear-gradient(transparent 62%, var(--marigold-soft) 62%)}
 .search{display:flex; gap:8px; background:var(--surface); border:2px solid var(--brand); border-radius:12px; padding:6px; max-width:760px; box-shadow:var(--shadow); margin-top:20px}
 .search input{flex:1; min-width:0; border:0; background:transparent; padding:10px 12px; font-size:17px; outline:none}
 .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; align-items:center}
@@ -199,6 +199,8 @@ th{font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--m
 .rename{margin-top:0}
 select:disabled{opacity:.6}
 
+/* main fills the screen so the footer starts below the fold and doesn't jump down as deals load (layout shift). */
+main{min-height:100vh; min-height:100dvh}
 footer{border-top:1px solid var(--line); color:var(--muted); font-size:13px}
 .foot a{color:var(--brand); font-weight:600}
 .foot{padding-block:22px}
@@ -524,7 +526,7 @@ body.sheet-open{overflow:hidden}
 }
 
 /* Comparezo tab: category icons under the search */
-.cat-strip{display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin-top:16px; padding-bottom:4px; max-width:100%}
+.cat-strip{min-height:38px; display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin-top:16px; padding-bottom:4px; max-width:100%}
 .cs-btn{flex:none; width:96px; display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 4px; border:1px solid var(--line); background:var(--surface); border-radius:10px; cursor:pointer; font-size:12px; font-weight:600; color:var(--ink); line-height:1.2; text-align:center; text-decoration:none}
 .cs-btn svg.ci{width:26px; height:26px; stroke-width:1.3; color:var(--muted)}
 .cs-btn:hover,.cs-btn[aria-pressed="true"]{border-color:var(--brand); background:var(--brand-soft); color:var(--brand)}
