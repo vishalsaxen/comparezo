@@ -1,0 +1,13 @@
+# Comparezo. Keep /api/ data calls crawlable (Google loads them to render the page);
+# only the affiliate redirects, admin calls and owner pages are kept out.
+User-agent: *
+Allow: /
+Disallow: /api/go/
+Disallow: /api/admin/
+Disallow: /products.html
+Disallow: /categories.html
+Disallow: /earnings.html
+Disallow: /spin-players.html
+Disallow: /assistant.html
+
+Sitemap: https://comparezo.giazonest.com/sitemap.xml
