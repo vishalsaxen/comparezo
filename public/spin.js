@@ -15,6 +15,60 @@
   const store = (kind, key, val) => { try { const s = window[kind]; if (val === undefined) return s.getItem(key); s.setItem(key, val); } catch { return null; } };
   const indiaDay = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CC_KEY = 'cz-spin-cc';           // localStorage: the country code this browser picked last
+
+  // Countries a shopper can get the code in: India first, then where most Indians abroad live.
+  // [code, name, dialling code, mobile number without the country code or leading 0, example].
+  // Keep this list in step with Firebase > Authentication > Settings > SMS region policy.
+  const COUNTRIES = [
+    ['IN', 'India', '91', /^[6-9]\d{9}$/, '98765 43210'],
+    ['US', 'United States', '1', /^[2-9]\d{9}$/, '201 555 0123'],
+    ['GB', 'United Kingdom', '44', /^7\d{9}$/, '7400 123456'],
+    ['CA', 'Canada', '1', /^[2-9]\d{9}$/, '506 234 5678'],
+    ['AU', 'Australia', '61', /^4\d{8}$/, '412 345 678'],
+    ['AE', 'United Arab Emirates', '971', /^5\d{8}$/, '50 123 4567'],
+    ['SA', 'Saudi Arabia', '966', /^5\d{8}$/, '51 234 5678'],
+    ['QA', 'Qatar', '974', /^[3567]\d{7}$/, '3312 3456'],
+    ['KW', 'Kuwait', '965', /^[569]\d{7}$/, '500 12345'],
+    ['OM', 'Oman', '968', /^[79]\d{7}$/, '9212 3456'],
+    ['BH', 'Bahrain', '973', /^[36]\d{7}$/, '3600 1234'],
+    ['SG', 'Singapore', '65', /^[89]\d{7}$/, '8123 4567'],
+    ['MY', 'Malaysia', '60', /^1\d{8,9}$/, '12 345 6789'],
+    ['NZ', 'New Zealand', '64', /^2\d{7,9}$/, '21 123 4567'],
+    ['DE', 'Germany', '49', /^1[5-7]\d{8,9}$/, '1512 3456789'],
+    ['IE', 'Ireland', '353', /^8\d{8}$/, '85 012 3456'],
+    ['NL', 'Netherlands', '31', /^6\d{8}$/, '6 12345678'],
+  ];
+  const country = iso => COUNTRIES.find(c => c[0] === iso) || COUNTRIES[0];
+
+  // Turns what the shopper typed into a full international (E.164) number such as +447400123456.
+  // A pasted "+44 …" or "0044 …" picks that country; a leading 0 (how numbers are dialled at home) is dropped.
+  // Returns { iso, e164, national } or { iso, error }.
+  function phoneNumber(iso, typed) {
+    let c = country(iso);
+    let raw = String(typed || '').trim().replace(/^00/, '+');
+    if (raw.startsWith('+')) {
+      const digits = raw.replace(/\D/g, '');
+      // Longest dialling code first, so +971 is not read as +97…; +1 stays with the picked US/Canada.
+      const hit = COUNTRIES.filter(x => digits.startsWith(x[2])).sort((a, b) => b[2].length - a[2].length)[0];
+      if (!hit) return { iso: c[0], error: 'We can only send the code to the countries in the list for now.' };
+      if (hit[2] !== c[2]) c = hit;
+      raw = digits.slice(c[2].length);
+    }
+    const national = raw.replace(/\D/g, '').replace(/^0+/, '');
+    if (!c[3].test(national)) {
+      return { iso: c[0], error: c[0] === 'IN' ? 'Please enter a 10-digit Indian mobile number.'
+        : `That does not look like a ${c[1]} mobile number. Example: ${c[4]}.` };
+    }
+    return { iso: c[0], e164: '+' + c[2] + national, national };
+  }
+  // "+919876543210" -> "+91 98765 43210"; other countries -> "+44 7400123456".
+  function prettyPhone(e164) {
+    const s = String(e164 || '');
+    if (/^\+91\d{10}$/.test(s)) return s.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2');
+    const c = COUNTRIES.filter(x => s.startsWith('+' + x[2])).sort((a, b) => b[2].length - a[2].length)[0];
+    return c ? `+${c[2]} ${s.slice(c[2].length + 1)}` : s;
+  }
 
   let config = null;      // { enabled, firebase }
   let auth = null;        // firebase.auth()
@@ -82,9 +136,12 @@
           <p class="spin-lede">Feeling lucky? Verify your mobile number and spin for one of today's Super Saver Deals.</p>
 
           <form class="spin-step" data-step="phone" novalidate>
-            <label class="spin-phone"><span class="spin-cc">IN +91</span>
-              <input id="spinPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="98765 43210" aria-label="Mobile number, 10 digits">
-            </label>
+            <div class="spin-phone">
+              <select id="spinCc" class="spin-cc" aria-label="Country code" autocomplete="tel-country-code">
+                ${COUNTRIES.map(c => `<option value="${c[0]}" title="${esc(c[1])}">${c[0]} +${c[2]}</option>`).join('')}
+              </select>
+              <input id="spinPhone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" aria-label="Mobile number">
+            </div>
             <label class="spin-consent"><input type="checkbox" id="spinConsent">
               <span>I agree that Comparezo may save my mobile number to verify me and send me deals. I can ask for it to be deleted any time at <a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a>.</span></label>
             <button type="submit" class="btn spin-go" id="spinSend">Send OTP</button>
@@ -125,7 +182,25 @@
         else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
       }
     });
-    $('spinPhone').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); });
+    // The country picker: India unless this browser picked another country before.
+    const cc = $('spinCc');
+    const showCountry = () => {
+      const c = country(cc.value);
+      $('spinPhone').placeholder = c[4];
+      $('spinPhone').setAttribute('aria-label', `Mobile number in ${c[1]}`);
+    };
+    cc.value = country(store('localStorage', CC_KEY))[0];
+    showCountry();
+    cc.addEventListener('change', () => { store('localStorage', CC_KEY, cc.value); showCountry(); say(''); $('spinPhone').focus(); });
+    // Digits, spaces and a leading + (for a pasted international number); a pasted +44… switches the country.
+    $('spinPhone').addEventListener('input', e => {
+      const v = e.target.value.replace(/[^\d+ ]/g, '').replace(/(?!^)\+/g, '');
+      if (v !== e.target.value) e.target.value = v;
+      if (v.startsWith('+') || v.startsWith('00')) {
+        const r = phoneNumber(cc.value, v);
+        if (r.iso !== cc.value) { cc.value = r.iso; store('localStorage', CC_KEY, r.iso); showCountry(); }
+      }
+    });
     $('spinCode').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
     el.querySelector('[data-step="phone"]').addEventListener('submit', e => { e.preventDefault(); sendCode(); });
     el.querySelector('[data-step="code"]').addEventListener('submit', e => { e.preventDefault(); verifyCode(); });
@@ -174,9 +249,14 @@
   // Plain-English messages for Firebase's error codes.
   function authError(e) {
     const code = (e && e.code) || '';
+    // A country that is not allowed in Firebase's SMS region policy comes back as operation-not-allowed
+    // with "region" in the message.
+    if (code === 'auth/operation-not-allowed' && /region/i.test((e && e.message) || '')) {
+      return 'We cannot send codes to that country yet. Please try an Indian number or another country. (Firebase SMS region policy: ' + code + ')';
+    }
     const m = {
-      'auth/invalid-phone-number': 'That mobile number does not look right. Please enter the 10 digits.',
-      'auth/missing-phone-number': 'Please enter your 10-digit mobile number.',
+      'auth/invalid-phone-number': 'That mobile number does not look right. Please check the country and the number.',
+      'auth/missing-phone-number': 'Please enter your mobile number.',
       'auth/too-many-requests': 'Too many tries from this device. Please try again later.',
       'auth/quota-exceeded': 'We have sent too many codes today. Please try again tomorrow.',
       'auth/invalid-verification-code': 'That code is not right. Please check the SMS and try again.',
@@ -198,15 +278,15 @@
   }
 
   async function sendCode() {
-    const num = q('spinPhone').value;
-    if (!/^[6-9]\d{9}$/.test(num)) return say('Please enter a 10-digit Indian mobile number.');
+    const phone = phoneNumber(q('spinCc').value, q('spinPhone').value);
+    if (phone.error) return say(phone.error);
     if (!q('spinConsent').checked) return say('Please tick the box to agree, then we can send the code.');
     const btn = q('spinSend');
     busy(btn, true, 'Sending…'); say('');
     try {
       await firebaseAuth();
-      confirmation = await auth.signInWithPhoneNumber('+91' + num, freshVerifier());
-      q('spinTo').textContent = '+91 ' + num.slice(0, 5) + ' ' + num.slice(5);
+      confirmation = await auth.signInWithPhoneNumber(phone.e164, freshVerifier());
+      q('spinTo').textContent = prettyPhone(phone.e164);
       q('spinCode').value = '';
       step('code');
     } catch (e) {
@@ -288,7 +368,7 @@
       if (spun || !el) return;
       const u = a.currentUser;
       if (u && u.phoneNumber && !el.querySelector('[data-step="code"]:not([hidden])')) {
-        q('spinAs').textContent = u.phoneNumber.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2');
+        q('spinAs').textContent = prettyPhone(u.phoneNumber);
         step('ready');
       }
     }).catch(() => { /* the phone step still works and shows the error on Send */ });
@@ -332,5 +412,5 @@
     open();
   }
 
-  window.czSpin = { offer, _wrap: wrap };
+  window.czSpin = { offer, _wrap: wrap, _phoneNumber: phoneNumber, _prettyPhone: prettyPhone };
 })();

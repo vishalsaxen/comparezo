@@ -433,6 +433,7 @@ html.spin-open{overflow:hidden}
 .spin-step{display:flex; flex-direction:column; gap:12px}
 .spin-phone{display:flex; align-items:stretch; background:#fff; border:1px solid rgba(0,0,0,.15); border-radius:8px; overflow:hidden; color:#14201d}
 .spin-cc{display:flex; align-items:center; padding:0 14px; border-right:1px solid rgba(0,0,0,.12); font-weight:600; white-space:nowrap; font-size:15px}
+select.spin-cc{border:0; border-right:1px solid rgba(0,0,0,.12); background:#f6f4ef; color:#14201d; font-family:inherit; padding:0 8px 0 12px; cursor:pointer; outline:none; flex:none}
 .spin-phone input,.spin-code{flex:1; min-width:0; border:0; padding:14px; font-size:18px; background:#fff; color:#14201d; letter-spacing:.04em; outline:none}
 .spin-code{border:1px solid rgba(0,0,0,.15); border-radius:8px; letter-spacing:.3em; font-family:var(--f-num)}
 .spin-phone:focus-within,.spin-code:focus{outline:2px solid var(--marigold); outline-offset:1px}
