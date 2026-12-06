@@ -282,7 +282,54 @@ function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch
     return result;
   }
 
-  return { list, check, deeplink, earnings, subidEarnings, findProducts, connected };
+  // Store-by-store report for the Earnings page, like the network's own dashboard: clicks, sales,
+  // conversion and money per store (GET /statistics/campaigns/), plus the latest orders
+  // (GET /statistics/actions/). Field names follow Admitad's "Publisher reports" docs
+  // (advcampaign_name, clicks, leads_sum, sales_sum, cr, payment_sum_open/approved/declined;
+  // action_date, status, cart, payment, subid); not yet checked with real keys showing money.
+  const reports = new Map();   // days -> { at, result }
+  async function statsGet(path, params) {
+    const token = await getToken(STATS_SCOPE);
+    const r = await fetch(`${API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+    const body = await r.json().catch(() => null);
+    if (r.status === 401) delete tokens[STATS_SCOPE];
+    if (!r.ok) throw new Error(`Admitad report ${r.status}: ${(body && (body.error_description || body.error || body.detail)) || 'request failed'}`);
+    return Array.isArray(body && body.results) ? body.results : [];
+  }
+  async function report({ days = 30, refresh = false } = {}) {
+    if (!connected) return { connected: false };
+    days = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+    const hit = reports.get(days);
+    if (!refresh && hit && now() - hit.at < TTL_MS) return hit.result;
+    let result;
+    try {
+      const to = new Date(now()), from = new Date(now() - (days - 1) * 86400000);
+      const range = { website: websiteId, date_start: ddmmyyyy(from), date_end: ddmmyyyy(to) };
+      const [camp, acts] = await Promise.all([
+        statsGet('/statistics/campaigns/', { ...range, limit: '500', order_by: '-clicks' }),
+        statsGet('/statistics/actions/', { ...range, limit: '50', order_by: '-datetime' }),
+      ]);
+      const n = v => Math.round((Number(v) || 0) * 100) / 100;
+      const stores = camp.map(r => {
+        const clicks = Number(r.clicks) || 0, sales = (Number(r.leads_sum) || 0) + (Number(r.sales_sum) || 0);
+        return { store: String(r.advcampaign_name || r.name || `Program ${r.advcampaign_id || ''}`).trim(), clicks, sales,
+          conversion: clicks ? Math.round(sales / clicks * 10000) / 100 : 0,
+          pending: n(r.payment_sum_open), approved: n(r.payment_sum_approved), declined: n(r.payment_sum_declined),
+          currency: String(r.currency || 'INR').toUpperCase() };
+      }).sort((a, b) => b.clicks - a.clicks || b.approved + b.pending - a.approved - a.pending);
+      const orders = acts.map(a => ({ date: String(a.action_date || a.datetime || a.click_date || ''), store: String(a.advcampaign_name || '').trim(),
+        status: String(a.status || '').replace(/_/g, ' '), amount: n(a.cart), commission: n(a.payment),
+        currency: String(a.currency || 'INR').toUpperCase(), subid: String(a.subid || '') }));
+      const sum = k => n(stores.reduce((t, s) => t + (s[k] || 0), 0));
+      const clicks = stores.reduce((t, s) => t + s.clicks, 0), sales = stores.reduce((t, s) => t + s.sales, 0);
+      result = { connected: true, days, stores, orders,
+        totals: { clicks, sales, conversion: clicks ? Math.round(sales / clicks * 10000) / 100 : 0, pending: sum('pending'), approved: sum('approved'), declined: sum('declined') } };
+    } catch (e) { result = { connected: true, days, error: e.message }; }
+    reports.set(days, { at: result.error ? now() - TTL_MS + 5 * 60 * 1000 : now(), result });
+    return result;
+  }
+
+  return { list, check, deeplink, earnings, subidEarnings, report, findProducts, connected };
 }
 
 // Reads CSV text piece by piece and gives back rows as { column: value } objects.

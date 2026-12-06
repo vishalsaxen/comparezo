@@ -542,6 +542,16 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
 
   // Earnings page: money earned per affiliate network (see earnings.js). Owner only.
   const earnings = createEarnings(db, { sources: { admitad, cuelinks: deals, partnerize }, connected: { earnkaro: !!earnkaro.connected, affalliances: !!affalliances.connected, inrdeals: !!inrdeals.connected } });
+  // Owner only: store-by-store reports from the networks with a report API (Admitad, Cuelinks).
+  app.get('/api/admin/network-reports', requireAdmin, async (req, res) => {
+    const opts = { days: req.query.days, refresh: req.query.refresh === '1' };
+    const safe = async fn => { try { return await fn(); } catch (e) { return { connected: true, error: e.message }; } };
+    const [ad, cue] = await Promise.all([
+      admitad.report ? safe(() => admitad.report(opts)) : { connected: false },
+      deals.transactions ? safe(() => deals.transactions(opts)) : { connected: false },
+    ]);
+    res.json({ admitad: ad, cuelinks: cue });
+  });
   app.get('/api/admin/earnings', requireAdmin, async (req, res) => res.json(await earnings.report({ refresh: req.query.refresh === '1' })));
   app.post('/api/admin/earnings', requireAdmin, (req, res) => {
     const r = earnings.save(req.body);

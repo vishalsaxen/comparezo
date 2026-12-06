@@ -11,7 +11,7 @@ const keyStore = {
   set(v) { try { localStorage.setItem('cz-admin-key', v); } catch { /* private mode */ } },
   clear() { try { localStorage.removeItem('cz-admin-key'); } catch { /* private mode */ } },
 };
-let key = keyStore.get(), report = null, dealDays = 30, dealStats = null, dealNewestFirst = true;
+let key = keyStore.get(), report = null, netDays = 30, netReports = null, dealDays = 30, dealStats = null, dealNewestFirst = true;
 
 let toastTimer;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3200); }
@@ -148,6 +148,59 @@ $('dealRange').addEventListener('click', ev => {
   loadDeals();
 });
 
+
+// Store reports: Admitad per store + latest orders, Cuelinks transactions. Read from /api/admin/network-reports.
+const pct = v => `${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}%`;
+const shortDate = d => { const t = Date.parse(String(d).replace(' ', 'T')); return isNaN(t) ? esc(d || '—') : new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }); };
+const statusPill = st => { const s = String(st || '').toLowerCase(); const tone = /reject|declin|cancel/.test(s) ? 'warn' : /approv|confirm|valid|payable|paid/.test(s) ? 'good' : ''; return `<span class="pill ${tone}">${esc(st || '—')}</span>`; };
+const kpiRow = items => `<div class="kpis">${items.map(([l, v]) => `<div class="kpi"><div class="sub">${l}</div><div class="v num">${v}</div></div>`).join('')}</div>`;
+function netHead(name, dash, extra = '') {
+  return `<div class="net-report-head"><h3>${name}</h3><a class="btn btn-ghost small" href="${dash}" target="_blank" rel="noopener">Open ${name} dashboard ↗</a>${extra}</div>`;
+}
+function renderAdmitad(r) {
+  const dash = 'https://store.admitad.com/';
+  if (!r || !r.connected) return netHead('Admitad', dash) + '<p class="sub">Admitad keys are not on the server, so there is no report.</p>';
+  if (r.error) return netHead('Admitad', dash) + `<p class="sub warn-text">Admitad did not send the report: ${esc(r.error)}</p>`;
+  const t = r.totals, cur = (r.stores[0] && r.stores[0].currency) || 'INR';
+  const stores = r.stores.length ? r.stores.map(s => `<tr><td>${esc(s.store)}</td><td class="r num">${s.clicks.toLocaleString('en-IN')}</td><td class="r num">${s.sales}</td><td class="r num">${pct(s.conversion)}</td>
+      <td class="r num">${fmt(s.pending, s.currency)}</td><td class="r num">${fmt(s.approved, s.currency)}</td><td class="r num">${fmt(s.declined, s.currency)}</td></tr>`).join('')
+    : `<tr><td colspan="7" class="sub">No clicks or sales in the last ${r.days} days.</td></tr>`;
+  const orders = r.orders.length ? `<h4>Latest orders</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Date</th><th>Store</th><th>Status</th><th class="r">Order</th><th class="r">Commission</th></tr></thead><tbody>${
+    r.orders.slice(0, 20).map(o => `<tr><td class="nowrap">${shortDate(o.date)}</td><td>${esc(o.store)}</td><td>${statusPill(o.status)}</td><td class="r num">${fmt(o.amount, o.currency)}</td><td class="r num">${fmt(o.commission, o.currency)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  return netHead('Admitad', dash) + kpiRow([['Clicks', t.clicks.toLocaleString('en-IN')], ['Sales', t.sales], ['Conversion', pct(t.conversion)], ['Pending + approved', fmt(t.pending + t.approved, cur)]]) +
+    `<div class="tablebox"><table class="top-table"><thead><tr><th>Store</th><th class="r">Clicks</th><th class="r">Sales</th><th class="r">Conv.</th><th class="r">Pending</th><th class="r">Approved</th><th class="r">Declined</th></tr></thead><tbody>${stores}</tbody></table></div>` + orders;
+}
+function renderCuelinks(r) {
+  const dash = 'https://www.cuelinks.com/dashboard';
+  if (!r || !r.connected) return netHead('Cuelinks', dash) + '<p class="sub">The Cuelinks key is not on the server, so there is no report.</p>';
+  if (r.error) return netHead('Cuelinks', dash) + `<p class="sub warn-text">Cuelinks did not send transactions: ${esc(r.error)}</p>`;
+  const t = r.totals;
+  const missing = r.rows.length && r.rows.every(x => !x.store && !x.commission);
+  const rows = r.rows.length ? r.rows.slice(0, 30).map(x => `<tr><td class="nowrap">${shortDate(x.date)}</td><td>${esc(x.store || '—')}</td><td>${statusPill(x.status)}</td><td class="r num">${fmt(x.amount)}</td><td class="r num">${fmt(x.commission)}</td></tr>`).join('')
+    : `<tr><td colspan="5" class="sub">No sales in the last ${r.days} days. Clicks are only on the Cuelinks dashboard.</td></tr>`;
+  const byStore = r.stores.length > 1 ? `<h4>By store</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Store</th><th class="r">Sales</th><th class="r">Order value</th><th class="r">Commission</th></tr></thead><tbody>${
+    r.stores.map(s => `<tr><td>${esc(s.store)}</td><td class="r num">${s.sales}</td><td class="r num">${fmt(s.amount)}</td><td class="r num">${fmt(s.commission)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  return netHead('Cuelinks', dash) + kpiRow([['Sales', t.sales], ['Order value', fmt(t.amount)], ['Pending', fmt(t.pending)], ['Confirmed', fmt(t.confirmed)]]) +
+    (missing ? `<p class="sub warn-text">Cuelinks sent sales in a shape we don't read yet (fields: ${esc(r.fields.join(', '))}). Send this line to Claude to fix it.</p>` : '') +
+    `<h4>Latest sales</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Date</th><th>Store</th><th>Status</th><th class="r">Order</th><th class="r">Commission</th></tr></thead><tbody>${rows}</tbody></table></div>` + byStore;
+}
+function renderNet() {
+  $('netRange').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.days) === netDays)));
+  if (!netReports) { $('adReport').innerHTML = '<p class="sub">Loading…</p>'; $('cueReport').innerHTML = ''; return; }
+  $('adReport').innerHTML = renderAdmitad(netReports.admitad);
+  $('cueReport').innerHTML = renderCuelinks(netReports.cuelinks);
+}
+async function loadNet(refresh = false) {
+  netReports = null; renderNet();
+  try { netReports = await call('GET', `/api/admin/network-reports?days=${netDays}${refresh ? '&refresh=1' : ''}`); }
+  catch (e) { netReports = { admitad: { connected: true, error: e.message }, cuelinks: { connected: true, error: e.message } }; }
+  renderNet();
+}
+$('netRange').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-days]');
+  if (b && Number(b.dataset.days) !== netDays) { netDays = Number(b.dataset.days); loadNet(); }
+});
+
 async function load(refresh = false) {
   if (!key) return locked();
   $('refresh').disabled = true;
@@ -157,6 +210,7 @@ async function load(refresh = false) {
     await deals;
     $('keyForm').hidden = true; $('board').hidden = false; $('controls').hidden = false;
     render();
+    loadNet(refresh);
     if (refresh) toast('Earnings refreshed.');
   } catch (e) {
     if (e.status === 401 || e.status === 403) { keyStore.clear(); key = ''; return locked(e.message); }
