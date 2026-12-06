@@ -87,7 +87,7 @@ test('Earnings: Admitad statistics and Cuelinks earnings report are read and map
     assert.ok(calls.some(c => /\/statistics\/campaigns\/\?website=42&date_start=01\.11\.2026&date_end=14\.11\.2026/.test(c.url)));
     assert.ok(calls.some(c => /\/reports\/earnings\?start_date=2024-12-01&end_date=2026-11-14/.test(c.url)));
     assert.ok(!JSON.stringify(r.body).includes('sec'));
-  }, { admitad, deals });
+  }, { admitad, deals, clock: () => NOW });
 });
 
 test('Earnings: a failing API falls back to typed-in numbers and shows the error', async () => {
@@ -123,7 +123,7 @@ test('Earnings: Partnerize conversions are summed by status, following next page
     assert.equal(calls[0].auth, 'Basic ' + Buffer.from('app:usr').toString('base64'));
     assert.ok(calls.some(c => c.url.startsWith('https://api.partnerize.com/reporting/report_publisher/publisher/p1/conversion.json?start_date=2026-11-01+00%3A00%3A00')));
     assert.ok(calls.some(c => c.url.includes('cursor_id=2')));
-  }, { partnerize });
+  }, { partnerize, clock: () => NOW });
   assert.deepEqual(await createPartnerize().earnings(), { connected: false });
 });
 
@@ -172,4 +172,25 @@ test('Store reports: Admitad per store + latest orders, Cuelinks transactions by
     const r = (await call('GET', '/api/admin/network-reports')).body;
     assert.match(r.cuelinks.error, /Cuelinks 404/);
   }, { deals: broken });
+});
+
+test('Store reports: Admitad 400 shows the field error, no order_by is sent, and a missing Cuelinks order amount is null', async () => {
+  const urls = [];
+  const admitad = createAdmitad({ clientId: 'id', clientSecret: 'sec', websiteId: '42', now: () => NOW, fetch: async url => {
+    urls.push(url);
+    if (url.endsWith('/token/')) return { ok: true, status: 200, json: async () => ({ access_token: 'tok', expires_in: 3600 }) };
+    if (url.includes('/statistics/actions/')) return { ok: false, status: 400, json: async () => ({ date_start: ['Enter a valid date.'] }) };
+    return { ok: true, status: 200, json: async () => ({ results: [{ advcampaign_name: 'Nykaa', clicks: 4, currency: 'INR' }] }) };
+  } });
+  const r = await admitad.report({ days: 7 });
+  assert.equal(r.stores[0].store, 'Nykaa');
+  assert.deepEqual(r.orders, []);
+  assert.equal(r.ordersError, 'Admitad report 400: date_start: Enter a valid date.');
+  assert.ok(urls.every(u => !u.includes('order_by')));
+  const deals = createDeals({ apiKey: 'ck', now: () => NOW, fetch: async () => ({ ok: true, status: 200, json: async () => ({ data: [
+    { transaction_date: '2026-11-12', store_name: 'Namecheap - US', user_commission: '0.24', status: 'pending' }] }) }) });
+  const c = await deals.transactions({ days: 7 });
+  assert.equal(c.rows[0].amount, null);
+  assert.equal(c.totals.amount, null);
+  assert.equal(c.totals.pending, 0.24);
 });

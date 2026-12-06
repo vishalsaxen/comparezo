@@ -160,7 +160,8 @@ function createDeals({ apiKey = '', fetch = globalThis.fetch, now = () => Date.n
       const rows = raw.map(t => ({
         date: String(pick(t, ['transaction_date', 'sale_date', 'order_date', 'created_at', 'date']) || ''),
         store: store(t),
-        amount: n(pick(t, ['sale_amount', 'order_amount', 'amount', 'transaction_amount'])),
+        // null when Cuelinks sends no order amount (common for international stores), so it shows as "—" not ₹0.
+        amount: (v => v == null ? null : n(v))(pick(t, ['sale_amount', 'order_amount', 'amount', 'transaction_amount', 'order_value', 'sale_value', 'cart_value'])),
         commission: n(pick(t, ['user_commission', 'commission', 'earning', 'earnings', 'payout'])),
         status: String(pick(t, ['status', 'state']) || '').toLowerCase(),
         subid: String(pick(t, ['subid', 'sub_id', 'aff_sub', 'subid1']) || ''),
@@ -168,11 +169,11 @@ function createDeals({ apiKey = '', fetch = globalThis.fetch, now = () => Date.n
       const byStore = {};
       for (const r of rows) {
         const s = byStore[r.store || 'Unknown store'] || (byStore[r.store || 'Unknown store'] = { store: r.store || 'Unknown store', sales: 0, amount: 0, commission: 0 });
-        s.sales++; s.amount = n(s.amount + r.amount); s.commission = n(s.commission + r.commission);
+        s.sales++; s.amount = n(s.amount + (r.amount || 0)); s.commission = n(s.commission + r.commission);
       }
       const statusSum = re => n(rows.filter(r => re.test(r.status)).reduce((t, r) => t + r.commission, 0));
       result = { connected: true, days, rows: rows.slice(0, 100), stores: Object.values(byStore).sort((a, b) => b.commission - a.commission),
-        totals: { sales: rows.length, amount: n(rows.reduce((t, r) => t + r.amount, 0)), commission: n(rows.reduce((t, r) => t + r.commission, 0)),
+        totals: { sales: rows.length, amount: rows.some(r => r.amount != null) ? n(rows.reduce((t, r) => t + (r.amount || 0), 0)) : null, commission: n(rows.reduce((t, r) => t + r.commission, 0)),
           pending: statusSum(/pend/), confirmed: statusSum(/valid|approv|payable|confirm/), rejected: statusSum(/reject|declin|cancel/) },
         fields: raw[0] ? Object.keys(raw[0]) : [] };
     } catch (e) { result = { connected: true, days, error: e.message }; }

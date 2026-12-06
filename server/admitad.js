@@ -58,6 +58,17 @@ function toDeal(c) {
   };
 }
 
+// Admitad's error text: OAuth errors use error/error_description, bad request parameters come back as
+// { field: ["message"] } (or non_field_errors), which used to show only as "request failed".
+function apiError(body) {
+  if (!body || typeof body !== 'object') return 'request failed';
+  const direct = body.error_description || body.error || body.detail;
+  if (direct) return String(typeof direct === 'object' ? JSON.stringify(direct) : direct);
+  const parts = Object.entries(body).filter(([k]) => k !== 'status_code')
+    .map(([k, v]) => `${k === 'non_field_errors' ? '' : k + ': '}${Array.isArray(v) ? v.join(' ') : typeof v === 'object' ? JSON.stringify(v) : v}`);
+  return parts.length ? parts.join('; ').slice(0, 300) : 'request failed';
+}
+
 function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch = globalThis.fetch, now = () => Date.now(), perPage = 500, maxPages = 10,
   feedMaxBytes = 40 * 1024 * 1024, feedTimeoutMs = 12000 } = {}) {
   const connected = !!(clientId && clientSecret && websiteId);
@@ -82,7 +93,7 @@ function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch
     const r = await fetch(`${API}/coupons/website/${encodeURIComponent(websiteId)}/?limit=${limit}&offset=${offset}`, { headers: { Authorization: `Bearer ${await getToken()}`, Accept: 'application/json' } });
     const body = await r.json().catch(() => null);
     if (r.status === 401) delete tokens.coupons_for_website;   // sign in again next time
-    if (!r.ok) throw new Error(`Admitad ${r.status}: ${(body && (body.error_description || body.error || body.detail)) || 'request failed'}`);
+    if (!r.ok) throw new Error(`Admitad ${r.status}: ${apiError(body)}`);
     return body || {};
   }
 
@@ -129,7 +140,7 @@ function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch
     const r = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${await getToken(LINK_SCOPE)}`, Accept: 'application/json' } });
     const body = await r.json().catch(() => null);
     if (r.status === 401) delete tokens[LINK_SCOPE];
-    if (!r.ok) throw new Error(`Admitad ${r.status}: ${(body && (body.error_description || body.error || body.detail)) || 'request failed'}`);
+    if (!r.ok) throw new Error(`Admitad ${r.status}: ${apiError(body)}`);
     return body;
   }
   async function joinedStores() {
@@ -219,7 +230,7 @@ function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch
     const r = await fetch(`${API}/statistics/campaigns/?${q}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
     const body = await r.json().catch(() => null);
     if (r.status === 401) delete tokens[STATS_SCOPE];
-    if (!r.ok) throw new Error(`Admitad statistics ${r.status}: ${(body && (body.error_description || body.error || body.detail)) || 'request failed'}`);
+    if (!r.ok) throw new Error(`Admitad statistics ${r.status}: ${apiError(body)}`);
     const byCurrency = {};
     for (const row of Array.isArray(body && body.results) ? body.results : []) {
       const c = String(row.currency || 'INR').toUpperCase();
@@ -265,7 +276,7 @@ function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch
         const r = await fetch(`${API}/statistics/sub_ids/?${q}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
         const body = await r.json().catch(() => null);
         if (r.status === 401) delete tokens[STATS_SCOPE];
-        if (!r.ok) throw new Error(`Admitad sub-ID report ${r.status}: ${(body && (body.error_description || body.error || body.detail)) || 'request failed'}`);
+        if (!r.ok) throw new Error(`Admitad sub-ID report ${r.status}: ${apiError(body)}`);
         const rows = Array.isArray(body && body.results) ? body.results : [];
         for (const row of rows) {
           const id = String(row.subid || row.sub_id || '');
@@ -293,7 +304,7 @@ function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch
     const r = await fetch(`${API}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
     const body = await r.json().catch(() => null);
     if (r.status === 401) delete tokens[STATS_SCOPE];
-    if (!r.ok) throw new Error(`Admitad report ${r.status}: ${(body && (body.error_description || body.error || body.detail)) || 'request failed'}`);
+    if (!r.ok) throw new Error(`Admitad report ${r.status}: ${apiError(body)}`);
     return Array.isArray(body && body.results) ? body.results : [];
   }
   async function report({ days = 30, refresh = false } = {}) {
@@ -305,10 +316,13 @@ function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch
     try {
       const to = new Date(now()), from = new Date(now() - (days - 1) * 86400000);
       const range = { website: websiteId, date_start: ddmmyyyy(from), date_end: ddmmyyyy(to) };
-      const [camp, acts] = await Promise.all([
-        statsGet('/statistics/campaigns/', { ...range, limit: '500', order_by: '-clicks' }),
-        statsGet('/statistics/actions/', { ...range, limit: '50', order_by: '-datetime' }),
+      // No order_by: Admitad answers 400 to some sort values, and both lists are sorted here anyway.
+      // The latest-orders list is optional, so its failure is shown without hiding the store table.
+      const [camp, actsOrErr] = await Promise.all([
+        statsGet('/statistics/campaigns/', { ...range, limit: '500' }),
+        statsGet('/statistics/actions/', { ...range, limit: '100' }).catch(e => e),
       ]);
+      const acts = actsOrErr instanceof Error ? [] : actsOrErr;
       const n = v => Math.round((Number(v) || 0) * 100) / 100;
       const stores = camp.map(r => {
         const clicks = Number(r.clicks) || 0, sales = (Number(r.leads_sum) || 0) + (Number(r.sales_sum) || 0);
@@ -319,10 +333,11 @@ function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch
       }).sort((a, b) => b.clicks - a.clicks || b.approved + b.pending - a.approved - a.pending);
       const orders = acts.map(a => ({ date: String(a.action_date || a.datetime || a.click_date || ''), store: String(a.advcampaign_name || '').trim(),
         status: String(a.status || '').replace(/_/g, ' '), amount: n(a.cart), commission: n(a.payment),
-        currency: String(a.currency || 'INR').toUpperCase(), subid: String(a.subid || '') }));
+        currency: String(a.currency || 'INR').toUpperCase(), subid: String(a.subid || '') }))
+        .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 50);
       const sum = k => n(stores.reduce((t, s) => t + (s[k] || 0), 0));
       const clicks = stores.reduce((t, s) => t + s.clicks, 0), sales = stores.reduce((t, s) => t + s.sales, 0);
-      result = { connected: true, days, stores, orders,
+      result = { connected: true, days, stores, orders, ...(actsOrErr instanceof Error ? { ordersError: actsOrErr.message } : {}),
         totals: { clicks, sales, conversion: clicks ? Math.round(sales / clicks * 10000) / 100 : 0, pending: sum('pending'), approved: sum('approved'), declined: sum('declined') } };
     } catch (e) { result = { connected: true, days, error: e.message }; }
     reports.set(days, { at: result.error ? now() - TTL_MS + 5 * 60 * 1000 : now(), result });
