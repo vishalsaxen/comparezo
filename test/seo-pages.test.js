@@ -58,3 +58,10 @@ test('sitemap lists the home page and every new page', () => {
   assert.strictEqual(locs.length, Object.keys(r.files).length + 1);
   for (const loc of locs) assert.ok(loc.endsWith('/') && !loc.includes('#'), loc);
 });
+
+test('Amazon.in gets /stores/amazon/, while the app link keeps its own route', () => {
+  const r2 = buildPages({ deals: [1, 2, 3].map(i => deal(`z${i}`, 'Amazon.in')), now });
+  const html = r2.files['stores/amazon/index.html'];
+  assert.ok(html, 'page at /stores/amazon/');
+  assert.match(html, /href="\/#deals\/store\/amazon-in"/);
+});
