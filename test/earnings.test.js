@@ -126,3 +126,50 @@ test('Earnings: Partnerize conversions are summed by status, following next page
   }, { partnerize });
   assert.deepEqual(await createPartnerize().earnings(), { connected: false });
 });
+
+test('Store reports: Admitad per store + latest orders, Cuelinks transactions by store, owner only', async () => {
+  const calls = [];
+  const admitadFetch = async (url, opts = {}) => {
+    calls.push(url);
+    if (url.endsWith('/token/')) return { ok: true, status: 200, json: async () => ({ access_token: 'tok', expires_in: 3600 }) };
+    if (url.includes('/statistics/actions/')) return { ok: true, status: 200, json: async () => ({ results: [
+      { action_date: '2026-11-13 10:20:00', advcampaign_name: 'Nykaa', status: 'pending', cart: '1200', payment: '84', currency: 'INR', subid: 'deals-admitad-5' }] }) };
+    return { ok: true, status: 200, json: async () => ({ results: [
+      { advcampaign_name: 'Myntra', clicks: 10, leads_sum: 0, sales_sum: 0, payment_sum_open: 0, payment_sum_approved: 0, payment_sum_declined: 0, currency: 'INR' },
+      { advcampaign_name: 'Nykaa', clicks: 40, leads_sum: 0, sales_sum: 2, payment_sum_open: '84', payment_sum_approved: '30.5', payment_sum_declined: 0, currency: 'INR' }] }) };
+  };
+  const cueFetch = async url => {
+    calls.push(url);
+    return { ok: true, status: 200, json: async () => ({ data: [
+      { transaction_date: '2026-11-12', store_name: 'Ajio', sale_amount: '999', user_commission: '50', status: 'Pending' },
+      { transaction_date: '2026-11-13', store_name: 'Ajio', sale_amount: '500', user_commission: '25', status: 'Validated' },
+      { transaction_date: '2026-11-10', store_name: 'Croma', sale_amount: '2000', user_commission: '20', status: 'Rejected' }] }) };
+  };
+  const admitad = createAdmitad({ clientId: 'id', clientSecret: 'sec', websiteId: '42', fetch: admitadFetch, now: () => NOW });
+  const deals = createDeals({ apiKey: 'ck', fetch: cueFetch, now: () => NOW });
+  await withServer(async (call, base) => {
+    assert.equal((await fetch(`${base}/api/admin/network-reports`)).status, 401);
+    const r = (await call('GET', '/api/admin/network-reports?days=7')).body;
+    assert.deepEqual(r.admitad.stores.map(s => s.store), ['Nykaa', 'Myntra']);
+    assert.deepEqual(r.admitad.stores[0], { store: 'Nykaa', clicks: 40, sales: 2, conversion: 5, pending: 84, approved: 30.5, declined: 0, currency: 'INR' });
+    assert.deepEqual(r.admitad.totals, { clicks: 50, sales: 2, conversion: 4, pending: 84, approved: 30.5, declined: 0 });
+    assert.equal(r.admitad.orders[0].store, 'Nykaa');
+    assert.equal(r.admitad.orders[0].commission, 84);
+    assert.ok(calls.some(u => /\/statistics\/campaigns\/\?website=42&date_start=08\.11\.2026&date_end=14\.11\.2026/.test(u)));
+    assert.ok(calls.some(u => /\/statistics\/actions\/\?website=42&date_start=08\.11\.2026/.test(u)));
+    assert.equal(r.cuelinks.rows[0].date, '2026-11-13');
+    assert.deepEqual(r.cuelinks.totals, { sales: 3, amount: 3499, commission: 95, pending: 50, confirmed: 25, rejected: 20 });
+    assert.deepEqual(r.cuelinks.stores[0], { store: 'Ajio', sales: 2, amount: 1499, commission: 75 });
+    assert.ok(calls.some(u => /\/transactions\?start_date=2026-11-08&end_date=2026-11-14&page=1&per_page=100/.test(u)));
+  }, { admitad, deals });
+  // Without keys each network says so; an API error is shown, not thrown.
+  await withServer(async call => {
+    const r = (await call('GET', '/api/admin/network-reports')).body;
+    assert.deepEqual(r, { admitad: { connected: false }, cuelinks: { connected: false } });
+  });
+  const broken = createDeals({ apiKey: 'ck', now: () => NOW, fetch: async () => ({ ok: false, status: 404, json: async () => ({ error: 'Not found' }) }) });
+  await withServer(async call => {
+    const r = (await call('GET', '/api/admin/network-reports')).body;
+    assert.match(r.cuelinks.error, /Cuelinks 404/);
+  }, { deals: broken });
+});

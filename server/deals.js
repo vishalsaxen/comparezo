@@ -133,7 +133,54 @@ function createDeals({ apiKey = '', fetch = globalThis.fetch, now = () => Date.n
     return result;
   }
 
-  return { list, check, earnings, connected: !!apiKey };
+  // Recent sales for the Earnings page, from Cuelinks' transactions API. Cuelinks documents that
+  // the API has transactions, but its reference (an Apiary page) could not be read, so the path
+  // and field names below are our best reading of their v3 API: GET /transactions with
+  // start_date / end_date / page / per_page. Several likely field names are accepted, and the
+  // field names Cuelinks actually sent are passed back so the mapping can be fixed in one go.
+  const txCache = new Map();   // days -> { at, result }
+  const pick = (o, keys) => { for (const k of keys) if (o && o[k] != null && o[k] !== '') return o[k]; return null; };
+  async function transactions({ days = 30, refresh = false } = {}) {
+    if (!apiKey) return { connected: false };
+    days = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+    const hit = txCache.get(days);
+    if (!refresh && hit && now() - hit.at < TTL_MS) return hit.result;
+    let result;
+    try {
+      const end = new Date(now()), start = new Date(now() - (days - 1) * 86400000);
+      const raw = [];
+      for (let page = 1; page <= 5; page++) {
+        const body = await get(`/transactions?start_date=${start.toISOString().slice(0, 10)}&end_date=${end.toISOString().slice(0, 10)}&page=${page}&per_page=100`);
+        const rows = listOf(body).length ? listOf(body) : (Array.isArray(body && body.transactions) ? body.transactions : []);
+        raw.push(...rows);
+        if (rows.length < 100) break;
+      }
+      const n = v => Math.round((Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0) * 100) / 100;
+      const store = t => { const s = pick(t, ['store_name', 'campaign_name', 'store', 'campaign', 'merchant', 'advertiser']); return String(s && typeof s === 'object' ? (s.name || '') : s || '').trim(); };
+      const rows = raw.map(t => ({
+        date: String(pick(t, ['transaction_date', 'sale_date', 'order_date', 'created_at', 'date']) || ''),
+        store: store(t),
+        amount: n(pick(t, ['sale_amount', 'order_amount', 'amount', 'transaction_amount'])),
+        commission: n(pick(t, ['user_commission', 'commission', 'earning', 'earnings', 'payout'])),
+        status: String(pick(t, ['status', 'state']) || '').toLowerCase(),
+        subid: String(pick(t, ['subid', 'sub_id', 'aff_sub', 'subid1']) || ''),
+      })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const byStore = {};
+      for (const r of rows) {
+        const s = byStore[r.store || 'Unknown store'] || (byStore[r.store || 'Unknown store'] = { store: r.store || 'Unknown store', sales: 0, amount: 0, commission: 0 });
+        s.sales++; s.amount = n(s.amount + r.amount); s.commission = n(s.commission + r.commission);
+      }
+      const statusSum = re => n(rows.filter(r => re.test(r.status)).reduce((t, r) => t + r.commission, 0));
+      result = { connected: true, days, rows: rows.slice(0, 100), stores: Object.values(byStore).sort((a, b) => b.commission - a.commission),
+        totals: { sales: rows.length, amount: n(rows.reduce((t, r) => t + r.amount, 0)), commission: n(rows.reduce((t, r) => t + r.commission, 0)),
+          pending: statusSum(/pend/), confirmed: statusSum(/valid|approv|payable|confirm/), rejected: statusSum(/reject|declin|cancel/) },
+        fields: raw[0] ? Object.keys(raw[0]) : [] };
+    } catch (e) { result = { connected: true, days, error: e.message }; }
+    txCache.set(days, { at: result.error ? now() - TTL_MS + 5 * 60 * 1000 : now(), result });
+    return result;
+  }
+
+  return { list, check, earnings, transactions, connected: !!apiKey };
 }
 
 module.exports = { createDeals, toDeal, listOf };

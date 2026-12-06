@@ -804,3 +804,12 @@ body.sheet-open{overflow:hidden}
 .deal-move.dragging{opacity:.45}
 .deal-move.over{outline:2px dashed var(--brand); outline-offset:2px; background:var(--brand-soft)}
 .deal-move.picked{outline:2px solid var(--marigold); outline-offset:2px}
+
+/* Earnings page: store reports from Admitad and Cuelinks */
+.net-reports{margin:28px 0; display:flex; flex-direction:column; gap:16px}
+.net-report{display:flex; flex-direction:column; gap:12px}
+.net-report + .net-report{border-top:1px solid var(--line); padding-top:18px}
+.net-report-head{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+.net-report-head h3{margin:0}
+.net-report h4{margin:6px 0 0; font-size:14px}
+.net-report .kpi .v{font-size:22px}
