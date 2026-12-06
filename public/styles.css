@@ -842,3 +842,7 @@ body.sheet-open{overflow:hidden}
 .sp-table thead th a{color:var(--brand); text-transform:none; font-size:15px; letter-spacing:0}
 .sp-table .top-table{min-width:0}
 @media (max-width:600px){.sp .lgrid{grid-template-columns:1fr 1fr; gap:10px} .sp-table .top-table td,.sp-table th{padding:8px 6px; font-size:13px} .sp-table tbody th{width:28%}}
+.crumb .crumb-page{color:var(--brand); font-weight:600; margin-left:auto}
+.sp-home{padding-block:28px 32px; border-top:1px solid var(--line); margin-top:24px}
+.sp-home h2{margin-bottom:12px}
+.sp-home h3{font-size:15px; margin:18px 0 8px; color:var(--muted)}
