@@ -29,6 +29,8 @@ const PAIRS_FILE = path.join(__dirname, 'compare-pairs.json');
 
 /* ---------- small helpers (slug and discount rules match public/app.js and public/cat-icons.js) ---------- */
 const slug = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// A store's page address drops an Indian domain ending, so "Amazon.in" gets /stores/amazon/ (what people search for).
+const storeSlug = name => slug(String(name || '').replace(/\.in$/i, ''));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
 // A page title: with " | Comparezo" when it fits in 65 characters, else without, else shortened.
@@ -155,7 +157,7 @@ function buildPages({ deals, categories = [], pairs = [], now = new Date() }) {
 
   /* stores */
   const storeDeals = new Map();
-  for (const d of live) if (d.store) { const k = slug(d.store); if (!storeDeals.has(k)) storeDeals.set(k, { name: d.store, deals: [] }); storeDeals.get(k).deals.push(d); }
+  for (const d of live) if (d.store) { const k = storeSlug(d.store); if (!storeDeals.has(k)) storeDeals.set(k, { name: d.store, deals: [] }); storeDeals.get(k).deals.push(d); }
   const stores = [...storeDeals].map(([key, s]) => ({ key, ...s, deals: s.deals.sort(byScore) })).filter(s => s.key && s.deals.length >= MIN_DEALS);
   const storeByKey = new Map(stores.map(s => [s.key, s]));
   const storeCats = s => tally(s.deals.map(d => (d.category && d.category !== WHOLE ? d.category : null))).map(([c]) => c);
@@ -164,7 +166,7 @@ function buildPages({ deals, categories = [], pairs = [], now = new Date() }) {
   const comps = [];
   const seen = new Set();
   for (const [a, b] of pairs) {
-    const A = storeByKey.get(slug(a)), B = storeByKey.get(slug(b));
+    const A = storeByKey.get(storeSlug(a)), B = storeByKey.get(storeSlug(b));
     if (!A || !B || A === B) continue;
     const key = `${A.key}-vs-${B.key}`;
     if (seen.has(key) || seen.has(`${B.key}-vs-${A.key}`)) continue;
@@ -223,20 +225,20 @@ function buildPages({ deals, categories = [], pairs = [], now = new Date() }) {
     const body = `<section class="hero sp-hero"><div class="eyebrow">Store coupons · updated ${esc(day.long)}</div>
 <h1>${esc(s.name)} coupons and deals</h1>
 <p class="lede">${intro}</p>
-<p><a class="btn btn-ghost" href="/#deals/store/${s.key}">See ${esc(s.name)} in Comparezo</a></p></section>
+<p><a class="btn btn-ghost" href="/#deals/store/${slug(s.name)}">See ${esc(s.name)} in Comparezo</a></p></section>
 ${grid(s.deals)}
 ${compsOf(s).length ? `<section class="sp-sec"><h2>Compare ${esc(s.name)} with other stores</h2>${linkList(compsOf(s).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]))}</section>` : ''}
 ${related.length ? `<section class="sp-sec"><h2>Stores like ${esc(s.name)}</h2>${linkList(related.map(o => [o.name, `/stores/${o.key}/`, plural(o.deals.length, 'deal')]))}</section>` : ''}
 ${sc.filter(c => catByName.has(c)).length ? `<section class="sp-sec"><h2>Browse by category</h2>${linkList(sc.filter(c => catByName.has(c)).map(c => [`${c} deals`, `/deals/${catByName.get(c).key}/`]))}</section>` : ''}
 <section class="sp-sec sp-faq"><h2>${esc(s.name)} offers: common questions</h2>${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}</section>`;
-    add(urlPath, page({ urlPath, title, description, body, appLink: `/#deals/store/${s.key}`,
+    add(urlPath, page({ urlPath, title, description, body, appLink: `/#deals/store/${slug(s.name)}`,
       crumb: [['Comparezo', '/'], ['Stores', '/stores/'], [s.name, urlPath]] }), 0.8);
   }
 
   /* category and sub-category pages */
   const catBody = ({ name, parent, list, subs, urlPath, appLink }) => {
     const f = facts(list);
-    const st = tally(list.map(d => d.store)).map(([n]) => storeByKey.get(slug(n))).filter(Boolean);
+    const st = tally(list.map(d => d.store)).map(([n]) => storeByKey.get(storeSlug(n))).filter(Boolean);
     const topStores = tally(list.map(d => d.store)).slice(0, 4).map(([n]) => n);
     const intro = `Comparezo found <b>${plural(list.length, 'live deal')}</b> on ${esc(name.toLowerCase())} on ${esc(day.long)}`
       + (topStores.length ? ` from ${esc(listWords(topStores))}${tally(list.map(d => d.store)).length > 4 ? ' and more' : ''}` : '')
