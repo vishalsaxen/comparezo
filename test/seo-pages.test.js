@@ -1,0 +1,60 @@
+// scripts/seo-pages.js builds the indexable store, category and comparison pages at deploy time.
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { buildPages, sitemap, slug } = require('../scripts/seo-pages');
+
+const SITE = 'https://comparezo.giazonest.com';
+const deal = (id, store, extra = {}) => ({ id, title: `${store} deal ${id}`, store, url: `/api/go/admitad/${id}`, ...extra });
+const deals = [
+  ...[1, 2, 3, 4].map(i => deal(`m${i}`, 'Myntra', { category: 'Fashion & Clothing', subCategory: "Men's Wear", discount: `${i * 10}%` })),
+  deal('m5', 'Myntra', { code: 'MYN200', title: 'Flat 50% off on shoes', category: 'Fashion & Clothing', subCategory: "Men's Wear" }),
+  ...[1, 2, 3].map(i => deal(`a${i}`, 'Ajio', { category: 'Fashion & Clothing', code: i === 1 ? 'AJ1' : null, title: `Up to 70% off sale ${i}` })),
+  deal('t1', 'Tiny Store'), deal('t2', 'Tiny Store'),
+  ...[1, 2, 3].map(i => deal(`x${i}`, 'Old Store', { endsAt: '2020-01-01' })),
+  deal('w1', 'Myntra', { category: 'Whole store' }),
+];
+const now = new Date('2026-12-06T10:00:00Z');
+const r = buildPages({ deals, pairs: [['Myntra', 'Ajio'], ['Myntra', 'Tiny Store']], now });
+
+test('slug matches the app\'s hash routes', () => {
+  assert.strictEqual(slug('Fashion & Clothing'), 'fashion-and-clothing');
+  assert.strictEqual(slug("Men's Wear"), 'mens-wear');
+});
+
+test('builds pages only where there are enough live deals', () => {
+  const f = Object.keys(r.files).sort();
+  for (const p of ['stores/myntra/index.html', 'stores/ajio/index.html', 'deals/fashion-and-clothing/index.html',
+    'deals/fashion-and-clothing/mens-wear/index.html', 'compare/myntra-vs-ajio/index.html', 'stores/index.html', 'deals/index.html', 'compare/index.html']) assert.ok(f.includes(p), p);
+  assert.ok(!f.includes('stores/tiny-store/index.html'), 'two deals is too thin');
+  assert.ok(!f.includes('stores/old-store/index.html'), 'expired deals do not count');
+  assert.ok(!f.some(p => p.startsWith('deals/whole-store')), 'whole-store sales are not a category');
+  assert.ok(!f.includes('compare/myntra-vs-tiny-store/index.html'));
+});
+
+test('every page has its own title, description, canonical, one h1 and real content', () => {
+  const titles = new Set();
+  for (const [rel, html] of Object.entries(r.files)) {
+    const title = ((html.match(/<title>([^<]+)<\/title>/) || [])[1] || '').replace(/&amp;/g, '&');
+    assert.ok(title.length >= 20 && title.length <= 65, `${rel}: title length ${title.length}`);
+    assert.ok(!titles.has(title), `${rel}: duplicate title`); titles.add(title);
+    const desc = (html.match(/<meta name="description" content="([^"]+)"/) || [])[1] || '';
+    assert.ok(desc.length >= 70 && desc.length <= 160, `${rel}: description length ${desc.length}`);
+    assert.ok(html.includes(`<link rel="canonical" href="${SITE}/${rel.replace(/index\.html$/, '')}">`), `${rel}: canonical`);
+    assert.strictEqual((html.match(/<h1[\s>]/g) || []).length, 1, `${rel}: one h1`);
+    JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+  }
+  const myntra = r.files['stores/myntra/index.html'];
+  assert.match(myntra, /<h1>Myntra coupons and deals<\/h1>/);
+  assert.match(myntra, /MYN200/);
+  assert.match(myntra, /href="https:\/\/comparezo\.onrender\.com\/api\/go\/admitad\/m5" target="_blank" rel="sponsored nofollow noopener"/);
+  assert.match(myntra, /href="\/compare\/myntra-vs-ajio\/"/);
+  assert.match(r.files['compare/myntra-vs-ajio/index.html'], /Ajio has the bigger discount \(up to 70% off\)/);
+});
+
+test('sitemap lists the home page and every new page', () => {
+  const xml = sitemap(r.urls, '2026-12-06');
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+  assert.ok(locs.includes(`${SITE}/`) && locs.includes(`${SITE}/stores/myntra/`) && locs.includes(`${SITE}/compare/myntra-vs-ajio/`));
+  assert.strictEqual(locs.length, Object.keys(r.files).length + 1);
+  for (const loc of locs) assert.ok(loc.endsWith('/') && !loc.includes('#'), loc);
+});

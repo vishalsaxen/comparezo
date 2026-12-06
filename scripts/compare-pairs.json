@@ -1,0 +1,27 @@
+{
+  "_about": "Store pairs that get a /compare/<a>-vs-<b>/ page. Use the store names exactly as they show on Comparezo. A pair is skipped while either store has fewer than 3 live deals. Add pairs people search for (Search Console > Performance shows the searches).",
+  "pairs": [
+    ["Myntra", "Ajio"],
+    ["Myntra", "Nykaa Fashion"],
+    ["Ajio", "Tata Cliq"],
+    ["Myntra", "Tata Cliq"],
+    ["Flipkart", "Amazon.in"],
+    ["Flipkart", "Vijay Sales"],
+    ["Bewakoof", "Uniqlo"],
+    ["Uniqlo", "Pantaloons"],
+    ["Biba", "Libas"],
+    ["Boat", "Gonoise"],
+    ["RealMe", "Oppo India"],
+    ["Pepperfry", "Godrej Interio"],
+    ["Sleepycat", "Sleepwell"],
+    ["Nykaa Beauty", "Sugar Cosmetics"],
+    ["Plum Goodness", "Dot & Key"],
+    ["Bella Vita", "Kenaz Perfumes"],
+    ["HealthKart", "Muscleblaze"],
+    ["Wellbeing Nutrition", "Hkvitals"],
+    ["Firstcry", "R for Rabbit"],
+    ["Campus Shoes", "Neemans"],
+    ["Klook", "Thrillophilia"],
+    ["Airindia", "Akasa Air"]
+  ]
+}

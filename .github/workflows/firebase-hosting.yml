@@ -1,18 +1,28 @@
 # Publishes the front end (public/) to Firebase Hosting at https://comparezo.web.app
-# whenever main changes. Needs a repository secret FIREBASE_SERVICE_ACCOUNT holding a
+# whenever main changes, and once a day so the store, category and comparison pages show that day's deals.
+# Needs a repository secret FIREBASE_SERVICE_ACCOUNT holding a
 # service account key for the "comparezo" Firebase project (the same JSON as on Render works
 # if that account has the Firebase Hosting Admin role).
 name: Deploy to Firebase Hosting
 on:
   push:
     branches: [main]
-    paths: ['public/**', 'firebase.json', '.firebaserc', '.github/workflows/firebase-hosting.yml']
+    paths: ['public/**', 'scripts/**', 'firebase.json', '.firebaserc', '.github/workflows/firebase-hosting.yml']
+  schedule:
+    - cron: '30 0 * * *'   # 6:00 AM India time, every day
   workflow_dispatch:
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Writes public/stores/, public/deals/, public/compare/ and public/sitemap.xml from the live deals.
+      # If the API can't be reached the job stops here, and the pages from the last deploy stay online.
+      - name: Build the store, category and comparison pages
+        run: node scripts/seo-pages.js
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

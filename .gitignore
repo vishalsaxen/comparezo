@@ -1,3 +1,7 @@
 node_modules/
 data/
 .DS_Store
+# Made by scripts/seo-pages.js at deploy time
+public/stores/
+public/deals/
+public/compare/
