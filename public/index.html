@@ -12,11 +12,59 @@
 <meta charset="utf-8">
 <meta name="mitgo-verification" content="a243eab1-5ae4-46bb-8d45-d02b7c3fcecb" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Comparezo</title>
+<title>Comparezo: Compare Coupons and Deals from Myntra, Ajio, Flipkart</title>
+<meta name="description" content="Compare today's coupons and deals from Myntra, Ajio, Flipkart and more Indian stores side by side, and see which store gives you the biggest discount.">
+<link rel="canonical" href="https://comparezo.giazonest.com/">
+<meta name="theme-color" content="#0f5a4f">
+<!-- Link previews (WhatsApp, Instagram, Facebook, X). og-image.png is 1200x630. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Comparezo">
+<meta property="og:locale" content="en_IN">
+<meta property="og:url" content="https://comparezo.giazonest.com/">
+<meta property="og:title" content="Comparezo: Compare Coupons and Deals from Myntra, Ajio, Flipkart">
+<meta property="og:description" content="Every store's deals side by side. See which store gives you the biggest discount before you buy.">
+<meta property="og:image" content="https://comparezo.giazonest.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Comparezo: compare store deals before you buy">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Comparezo: Compare Coupons and Deals from Myntra, Ajio, Flipkart">
+<meta name="twitter:description" content="Every store's deals side by side. See which store gives you the biggest discount before you buy.">
+<meta name="twitter:image" content="https://comparezo.giazonest.com/og-image.png">
+<!-- Tells Google who runs the site and links it to the Instagram profile. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://comparezo.giazonest.com/#organization",
+      "name": "Comparezo",
+      "url": "https://comparezo.giazonest.com/",
+      "logo": "https://comparezo.giazonest.com/icon-512.png",
+      "email": "gizee@giazonest.com",
+      "sameAs": ["https://www.instagram.com/giazonest/"]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://comparezo.giazonest.com/#website",
+      "name": "Comparezo",
+      "url": "https://comparezo.giazonest.com/",
+      "description": "Compare coupons and deals from Indian online stores side by side.",
+      "inLanguage": "en-IN",
+      "publisher": { "@id": "https://comparezo.giazonest.com/#organization" }
+    }
+  ]
+}
+</script>
+<!-- Fonts load without holding up the first paint (display=swap shows system text until they arrive). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-03b">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
+<link rel="stylesheet" href="/styles.css?v=2026-12-06a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body>
 <!-- Shop-shutter gate: shows while the server wakes up, then the two doors slide apart (see gate.js). -->
@@ -38,7 +86,7 @@
 <header class="top">
   <div class="wrap top-row">
     <a class="logo" href="#compare" aria-label="Comparezo home">
-      <img class="logo-pic" src="/zoe.jpg" alt="" width="44" height="44">
+      <img class="logo-pic" src="/zoe.jpg" alt="" width="44" height="44" fetchpriority="high">
       <span class="wm" aria-hidden="true"><span class="wm-c">Compare</span><span class="wm-st"><span class="wm-z">zo</span><span class="wm-e">E</span></span></span>
     </a>
     <!-- Everyone sees Super Saver Deals, Comparezo and Seller Catalog (each tab's short description is under its page title).
@@ -74,7 +122,7 @@
         <li><span>3</span>Get the biggest discount</li>
       </ol>
       <!-- Category icons: tap one to see its products without typing. "All categories" opens the full menu. -->
-      <div class="cat-strip" id="catStrip" aria-label="Browse by category"></div>
+      <div class="cat-strip" id="catStrip" role="group" aria-label="Browse by category"></div>
     </section>
 
     <!-- Deals from Super Saver Deals, grouped by store. Laptop: stores on the left, that store's deals on the right (sticky). Phone: store cards; tapping one opens its deals full screen. -->
@@ -96,7 +144,7 @@
   <div id="view-deals" role="tabpanel" aria-labelledby="tab-deals" hidden>
     <section class="hero wrap deals-hero">
       <div class="eyebrow">Super Saver Deals</div>
-      <h1>Today's <em>best deals</em>, all in one place.</h1>
+      <h2 class="h1">Today's <em>best deals</em>, all in one place.</h2>
       <p class="tab-intro">Today&#39;s coupons and offers from top stores, all in one place.</p>
       <p class="lede">Coupons and offers from the stores. Codes and prices are set by the store and can change.</p>
     </section>
@@ -123,7 +171,7 @@
   <div id="view-seller" role="tabpanel" aria-labelledby="tab-seller" hidden>
     <section class="hero wrap deals-hero">
       <div class="eyebrow">Seller Catalog · shop local</div>
-      <h1>Local sellers from <em>GiaZoNest</em></h1>
+      <h2 class="h1">Local sellers from <em>GiaZoNest</em></h2>
       <p class="tab-intro">Sellers list their products with photos and descriptions, and sell directly to you.</p>
       <p class="lede">Live, approved products from KYC-verified local sellers on the GiaZoNest shop. Prices and stock refresh every 30 minutes. Tap a product to see it and buy it on GiaZoNest.</p>
       <div class="sync-row" id="scSync"></div>
@@ -150,7 +198,7 @@
       <div class="lz-head">
         <div>
           <div class="eyebrow">Linezo</div>
-          <h1 class="lz-title">Your clicks tracker</h1>
+          <h2 class="lz-title">Your clicks tracker</h2>
           <p class="lede">Every time a shopper clicks “Get deal” on Super Saver Deals or the Comparezo tab, it's counted here: which deals, which stores and which categories. Older “Buy” clicks on hand-added products are included too. Your confirmed orders and commission are in your <a data-open="https://www.cuelinks.com/dashboard" role="link" tabindex="0">Cuelinks dashboard</a>. Which deals were added or paused each day is in <a href="#linezo" id="dcJump">Deal changes</a> below.</p>
         </div>
         <div class="lz-controls">
@@ -199,14 +247,14 @@
     </section>
   </div>
 </main>
-<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. · Contact: <a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a> · <a href="/categories.html">Manage categories</a> · <a href="/products.html">Add deals</a> · <a href="/assistant.html">Assistant</a></div></footer>
+<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. · Contact: <a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a> · <a href="https://www.instagram.com/giazonest/" target="_blank" rel="noopener me">Follow us on Instagram</a> · <a href="/categories.html" rel="nofollow">Manage categories</a> · <a href="/products.html" rel="nofollow">Add deals</a> · <a href="/assistant.html" rel="nofollow">Assistant</a></div></footer>
 <div class="toast-pop" id="toast" role="status" hidden></div>
 <!-- The category menu slides in here on phones (and from "All categories" on the Comparezo tab). -->
 <div class="cm-sheet" id="catSheet" hidden><div class="cm-sheet-panel" id="catSheetPanel"></div></div>
 <script src="/cat-icons.js?v=2026-11-26a"></script>
 <script src="/spin.js?v=2026-11-15d"></script>
 <script src="/sheet.js?v=2026-11-30a"></script>
-<script src="/app.js?v=2026-12-04a"></script>
+<script src="/app.js?v=2026-12-06a"></script>
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
 </body>
 </html>
