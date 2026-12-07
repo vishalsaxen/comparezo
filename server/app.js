@@ -23,6 +23,7 @@ const { createSerpApi } = require('./serpapi');
 const { createBrightData, createShoppingSearch } = require('./brightdata');
 const { createQuickCommerce } = require('./quickcommerce');
 const { createAssistant } = require('./assistant');
+const { createAnalytics, createVisitorChart } = require('./analytics');
 const { createPhoneAuth, createSpins } = require('./spin');
 const { createDealClicks, subidFor } = require('./deal-clicks');
 const { createLinkRouting } = require('./link-routing');
@@ -38,7 +39,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), assistantOptions = {}, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), assistantOptions = {}, analytics = createAnalytics(), phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -321,6 +322,39 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     if (r.errors) return res.status(400).json({ errors: r.errors });
     res.json(r.settings);
   });
+  // ---------- Visitors by country (Google Analytics), chart on the home page; managed on /assistant.html ----------
+  const visitorChart = createVisitorChart(db);
+  const chartState = () => ({ connected: analytics.configured, serviceAccount: analytics.email, published: visitorChart.published(), hidden: visitorChart.hidden() });
+  app.get('/api/visitors', (_req, res) => {
+    const p = visitorChart.published();
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json(p && !visitorChart.hidden() ? { show: true, chart: p } : { show: false });
+  });
+  app.get('/api/admin/visitors', requireAdmin, (_req, res) => res.json(chartState()));
+  app.get('/api/admin/visitors/report', requireAdmin, async (req, res) => {
+    try {
+      const r = await analytics.report(String(req.query.start || ''), String(req.query.end || ''));
+      if (r.error) return res.status(r.status || 400).json({ error: r.error });
+      res.json(r.report);
+    } catch (e) { console.error('Analytics:', e.message); res.status(502).json({ error: e.message }); }
+  });
+  // Publishing fetches the report again on the server, so only Google's numbers reach the home page.
+  app.post('/api/admin/visitors/publish', requireAdmin, async (req, res) => {
+    const { start, end } = req.body || {};
+    try {
+      const r = await analytics.report(String(start || ''), String(end || ''));
+      if (r.error) return res.status(r.status || 400).json({ error: r.error });
+      visitorChart.publish(r.report, new Date(clock()).toISOString());
+      res.json(chartState());
+    } catch (e) { console.error('Analytics:', e.message); res.status(502).json({ error: e.message }); }
+  });
+  app.patch('/api/admin/visitors', requireAdmin, (req, res) => {
+    const { hidden } = req.body || {};
+    if (typeof hidden !== 'boolean') return res.status(400).json({ error: 'Send hidden: true or false.' });
+    visitorChart.setHidden(hidden);
+    res.json(chartState());
+  });
+
   // Edit a product: send only the fields to change, or all of them (see updateProduct in catalog.js).
   app.patch('/api/admin/products/:id', requireAdmin, (req, res) => {
     const r = updateProduct(db, Number(req.params.id), req.body || {});

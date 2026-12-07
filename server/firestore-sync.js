@@ -27,6 +27,7 @@ const TABLES = [
   ['deal_images', ['key']],
   ['assistant_settings', ['key']],
   ['assistant_usage', ['day']],
+  ['visitor_chart', ['key']],
 ];
 
 const docId = (key, row) => key.length === 1 && Number.isInteger(row[key[0]])

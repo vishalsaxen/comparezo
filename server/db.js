@@ -126,6 +126,8 @@ CREATE TABLE IF NOT EXISTS deal_category_map (
 );
 -- Shopping assistant (Admin → Assistant): its settings, and messages and costs per day.
 CREATE TABLE IF NOT EXISTS assistant_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- Visitors-by-country chart on the home page (Admin → Assistant): the published report and the Hide switch.
+CREATE TABLE IF NOT EXISTS visitor_chart (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS assistant_usage (
   day TEXT PRIMARY KEY,           -- YYYY-MM-DD, India time
   messages INTEGER NOT NULL DEFAULT 0,

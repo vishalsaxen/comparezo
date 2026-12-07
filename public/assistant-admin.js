@@ -45,11 +45,61 @@ async function load(quiet) {
     const d = await call('GET', '/api/admin/assistant');
     $('keyForm').hidden = true; $('board').hidden = false; $('controls').hidden = false;
     render(d);
+    if (!quiet) loadVc();
   } catch (e) {
     if (e.status === 401 || e.status === 403) { keyStore.clear(); key = ''; return locked(e.message); }
     if (!quiet) toast(e.message);
   }
 }
+
+
+// ---------- Visitors chart (Google Analytics → home page) ----------
+let vc = null, vcLoaded = null;
+const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+(() => { const t = new Date(); const end = new Date(t); end.setDate(t.getDate() - 1); const start = new Date(end); start.setDate(end.getDate() - 6);
+  $('vcStart').value = iso(start); $('vcEnd').value = iso(end); $('vcEnd').max = iso(t); $('vcStart').max = iso(t); })();
+function renderVc() {
+  const p = vc.published;
+  $('vcSetup').hidden = vc.connected;
+  $('vcAccount').textContent = vc.connected ? `Reading Google Analytics as ${vc.serviceAccount}.` : '';
+  $('vcLoad').disabled = !vc.connected;
+  $('vcToggle').hidden = !p;
+  $('vcToggle').textContent = vc.hidden ? 'Unhide' : 'Hide';
+  const on = p && !vc.hidden;
+  $('vcBadge').textContent = !p ? 'Not published' : on ? `On home page: ${p.start} to ${p.end}` : `Hidden: ${p.start} to ${p.end}`;
+  $('vcBadge').classList.toggle('off', !on);
+  if (!vcLoaded && p) window.czVisitorsChart($('vcPreview'), p);
+}
+async function loadVc() { try { vc = await call('GET', '/api/admin/visitors'); renderVc(); } catch (e) { /* the main load shows key errors */ } }
+$('vcForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const start = $('vcStart').value, end = $('vcEnd').value;
+  $('vcLoad').disabled = true; $('vcStatus').textContent = 'Loading from Google Analytics…';
+  try {
+    vcLoaded = await call('GET', `/api/admin/visitors/report?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
+    window.czVisitorsChart($('vcPreview'), vcLoaded);
+    $('vcPublish').disabled = false;
+    $('vcStatus').textContent = 'Preview below. Publish to show it on the home page.';
+  } catch (err) { $('vcStatus').textContent = ''; toast(err.message); }
+  finally { $('vcLoad').disabled = !vc || !vc.connected; }
+});
+$('vcPublish').addEventListener('click', async () => {
+  if (!vcLoaded) return;
+  $('vcPublish').disabled = true; $('vcStatus').textContent = 'Publishing…';
+  try {
+    vc = await call('POST', '/api/admin/visitors/publish', { start: vcLoaded.start, end: vcLoaded.end });
+    renderVc();
+    $('vcStatus').textContent = vc.hidden ? 'Published, but hidden. Press Unhide to show it.' : 'Published. It\'s on the home page now.';
+    toast(vc.hidden ? 'Published (still hidden).' : 'Published to the home page.');
+  } catch (err) { $('vcStatus').textContent = ''; toast(err.message); $('vcPublish').disabled = false; }
+});
+$('vcToggle').addEventListener('click', async () => {
+  try {
+    vc = await call('PATCH', '/api/admin/visitors', { hidden: !vc.hidden });
+    renderVc();
+    toast(vc.hidden ? 'Hidden from the home page.' : 'Showing on the home page.');
+  } catch (err) { toast(err.message); }
+});
 
 $('keyForm').addEventListener('submit', e => { e.preventDefault(); key = $('adminKey').value.trim(); keyStore.set(key); load(); });
 $('logout').addEventListener('click', () => { keyStore.clear(); key = ''; locked('Logged out.'); });
