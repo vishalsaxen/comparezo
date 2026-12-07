@@ -349,7 +349,7 @@ function dealPlace() {
 }
 function dealMenu(close = false) {
   const at = dealPlace();
-  const stores = Object.entries(allDeals.reduce((m, d) => { if (d.store) m[d.store] = (m[d.store] || 0) + 1; return m; }, {})).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  const stores = Object.entries(allDeals.reduce((m, d) => { if (d.store) m[d.store] = (m[d.store] || 0) + 1; return m; }, {})).sort((x, y) => x[0].localeCompare(y[0], 'en', { sensitivity: 'base', numeric: true }));   // A to Z
   if (at.store) menuOpen.deals.add('top:stores');
   if (at.cat) menuOpen.deals.add('cat:' + at.cat);
   return CzCat.drawer({ title: 'Category', close, open: menuOpen.deals,
