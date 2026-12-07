@@ -13,6 +13,7 @@ const TOP_COUNTRIES = 5;
 const TOP_ITEMS = 8;
 const MIN_CITY = 5;
 const DAY = 86_400_000;
+const TIMEOUT_MS = 15000;   // longest wait for one answer from Google
 
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !Number.isNaN(Date.parse(s + 'T00:00:00Z'));
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
@@ -90,7 +91,7 @@ function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch,
     const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: creds.email, scope: 'https://www.googleapis.com/auth/analytics.readonly', aud: creds.tokenUri, iat: now, exp: now + 3600 })}`;
     const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(creds.key).toString('base64url');
     const r = await f(creds.tokenUri, {
-      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(TIMEOUT_MS),
       body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` }).toString(),
     });
     const data = await r.json().catch(() => ({}));
@@ -103,8 +104,10 @@ function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch,
     if (!configured) return { error: 'Google Analytics is not connected. Add GA_SERVICE_ACCOUNT_JSON and GA_PROPERTY_ID on Render.', status: 503 };
     const bad = checkRange(start, end, clock());
     if (bad) return { error: bad, status: 400 };
-    const r = await f(`https://analyticsdata.googleapis.com/v1beta/properties/${property}:runReport`, {
-      method: 'POST',
+    let r;
+    try {
+      r = await f(`https://analyticsdata.googleapis.com/v1beta/properties/${property}:runReport`, {
+      method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         dateRanges: [{ startDate: start, endDate: end }],
@@ -113,6 +116,9 @@ function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch,
         limit: 10000,
       }),
     });
+    } catch (e) {
+      return { error: e.name === 'TimeoutError' || e.name === 'AbortError' ? 'Google Analytics took too long to answer. Try again in a minute.' : `Google Analytics: ${e.message}`, status: 504 };
+    }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       const msg = data.error?.message || `HTTP ${r.status}`;

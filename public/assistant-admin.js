@@ -12,8 +12,15 @@ let key = keyStore.get(), chatMounted = false;
 
 let toastTimer;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3200); }
+// Every call gives up after 90 s (a sleeping server takes up to a minute to wake), so the page never waits forever.
 async function call(method, url, body) {
-  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Admin-Key': key }, body: body ? JSON.stringify(body) : undefined });
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 90000);
+  let r;
+  try {
+    r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Admin-Key': key }, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
+  } catch (e) {
+    throw new Error(e.name === 'AbortError' ? 'The server took too long to answer. Please try again.' : 'Could not reach the server. Check your connection and try again.');
+  } finally { clearTimeout(t); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error((data.errors || []).join(' ') || data.error || 'Request failed'), { status: r.status });
   return data;
