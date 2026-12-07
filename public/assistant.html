@@ -15,7 +15,7 @@
 <title>Shopping assistant · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-07a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-07b">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body id="assistantPage">
@@ -65,23 +65,32 @@
 
     <section class="panel pad vc-admin" aria-labelledby="vcTitle">
       <div class="vc-state" style="margin-top:0; justify-content:space-between">
-        <h2 id="vcTitle" style="margin:0">Visitors chart on the home page</h2>
+        <h2 id="vcTitle" style="margin:0">Charts on the home page</h2>
         <span class="as-status off" id="vcBadge">Not published</span>
       </div>
-      <p class="sub">Visitors per day by country, from Google Analytics. Pick up to 7 days, load and check the chart, then publish it to the grey area beside the search box on the home page. Hide takes it off the home page without deleting it.</p>
+      <p class="sub">Tick the charts to show in the grey area beside the search box. Shoppers flip between them with the arrows. Preview first, then publish. Hide takes them all off the home page without deleting anything.</p>
       <div id="vcSetup" hidden>
-        <p><strong>One step to set up:</strong> on Render, open the Comparezo service → <strong>Environment</strong> and add <code>GA_SERVICE_ACCOUNT_JSON</code> (the whole service-account JSON key) and <code>GA_PROPERTY_ID</code> = <code>563502956</code>. The service account's email must be a <strong>Viewer</strong> in Google Analytics → Admin → Property access management.</p>
+        <p><strong>Country and city need Google Analytics:</strong> on Render, add <code>GA_SERVICE_ACCOUNT_JSON</code> (the whole service-account JSON key) and <code>GA_PROPERTY_ID</code> = <code>563502956</code>, and add the service account's email as a <strong>Viewer</strong> in Google Analytics. Categories and stores work without it.</p>
       </div>
-      <form class="vc-row" id="vcForm">
-        <div class="field"><label for="vcStart">From</label><input id="vcStart" type="date" required></div>
-        <div class="field"><label for="vcEnd">To</label><input id="vcEnd" type="date" required></div>
-        <button class="btn btn-ghost" type="submit" id="vcLoad">Load</button>
-        <button class="btn btn-brand" type="button" id="vcPublish" disabled>Publish to home page</button>
-        <button class="btn btn-ghost" type="button" id="vcToggle" hidden>Hide</button>
-        <span class="sub" id="vcStatus" role="status"></span>
+      <form id="vcForm">
+        <div class="vc-checks" id="vcChecks" role="group" aria-label="Charts to show"></div>
+        <div class="vc-row">
+          <label class="as-switch" style="margin:0"><input type="radio" name="vcMode" value="rolling" checked><span>Rolling: last 7 days</span></label>
+          <div class="field"><label for="vcRefresh">Refresh every</label><select id="vcRefresh"><option value="12">12 hours</option><option value="24">24 hours</option></select></div>
+          <label class="as-switch" style="margin:0"><input type="radio" name="vcMode" value="fixed"><span>Fixed dates</span></label>
+          <div class="field"><label for="vcStart">From</label><input id="vcStart" type="date"></div>
+          <div class="field"><label for="vcEnd">To</label><input id="vcEnd" type="date"></div>
+        </div>
+        <div class="vc-row">
+          <button class="btn btn-ghost" type="submit" id="vcLoad">Preview</button>
+          <button class="btn btn-brand" type="button" id="vcPublish" disabled>Publish to home page</button>
+          <button class="btn btn-ghost" type="button" id="vcToggle" hidden>Hide</button>
+          <span class="sub" id="vcStatus" role="status"></span>
+        </div>
       </form>
       <p class="sub" id="vcAccount"></p>
-      <div class="vc-preview" id="vcPreview"></div>
+      <div class="vc-errs" id="vcErrs" role="alert"></div>
+      <div class="panel vc-card vc-preview" id="vcPreview" hidden></div>
     </section>
 
     <div class="as-grid">
@@ -114,7 +123,7 @@
 </main>
 <div class="toast-pop" id="toast" role="status" hidden></div>
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
-<script src="/visitors-chart.js?v=2026-12-07a"></script>
-<script src="/assistant-admin.js?v=2026-12-07a"></script>
+<script src="/visitors-chart.js?v=2026-12-07b"></script>
+<script src="/assistant-admin.js?v=2026-12-07b"></script>
 </body>
 </html>

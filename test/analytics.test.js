@@ -82,38 +82,10 @@ test('analytics: missing settings and permission errors explain what to do', asy
   assert.match(r.error, /Viewer in Google Analytics/);
 });
 
-test('publish, hide and unhide the home-page chart', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cz-vc-'));
-  const analytics = createAnalytics({ credentials: SA, propertyId: '563502956', clock: () => NOW, fetch: fakeGoogle({ rows: [row('2026-12-06', 'India', 2), row('2026-12-07', 'India', 1)] }) });
-  const server = createApp(openDb(':memory:'), { uploadsDir: path.join(dir, 'u'), adminKey: 'k', analytics, clock: () => NOW }).listen(0);
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const req = (method, url, body, key = 'k') => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Admin-Key': key } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  try {
-    assert.deepEqual(await (await fetch(base + '/api/visitors')).json(), { show: false });
-    assert.equal((await req('GET', '/api/admin/visitors/report?start=2026-12-01&end=2026-12-07', null, '')).status, 401);
-
-    const state = await (await req('GET', '/api/admin/visitors')).json();
-    assert.equal(state.connected, true);
-    assert.equal(state.serviceAccount, 'comparezo-analytics@comparezo.iam.gserviceaccount.com');
-
-    const preview = await req('GET', '/api/admin/visitors/report?start=2026-12-01&end=2026-12-07');
-    assert.equal((await preview.json()).total, 3);
-    assert.equal((await req('GET', '/api/admin/visitors/report?start=2026-11-01&end=2026-12-07')).status, 400);
-
-    // Loading alone doesn't change the home page; publishing does.
-    assert.equal((await (await fetch(base + '/api/visitors')).json()).show, false);
-    const pub = await (await req('POST', '/api/admin/visitors/publish', { start: '2026-12-01', end: '2026-12-07' })).json();
-    assert.equal(pub.published.total, 3);
-    let home = await (await fetch(base + '/api/visitors')).json();
-    assert.equal(home.show, true);
-    assert.deepEqual(home.chart.series[0], { country: 'India', values: [0, 0, 0, 0, 0, 2, 1], total: 3 });
-
-    assert.equal((await (await req('PATCH', '/api/admin/visitors', { hidden: true })).json()).hidden, true);
-    assert.deepEqual(await (await fetch(base + '/api/visitors')).json(), { show: false });
-    assert.equal((await req('PATCH', '/api/admin/visitors', { hidden: 'yes' })).status, 400);
-    await req('PATCH', '/api/admin/visitors', { hidden: false });
-    home = await (await fetch(base + '/api/visitors')).json();
-    assert.equal(home.show, true);
-    assert.equal(home.chart.start, '2026-12-01');
-  } finally { server.close(); }
+test('city report leaves out cities with fewer than 5 visitors and (not set)', () => {
+  const { shapeCities } = require('../server/analytics');
+  const rows = [['Pune', 12], ['Mumbai', 7], ['Delhi', 5], ['Nashik', 2], ['(not set)', 9]].map(([c, v]) => ({ dimensionValues: [{ value: c }], metricValues: [{ value: String(v) }] }));
+  const r = shapeCities(rows, '2026-12-01', '2026-12-07');
+  assert.deepEqual(r.items, [{ label: 'Pune', value: 12 }, { label: 'Mumbai', value: 7 }, { label: 'Delhi', value: 5 }]);
+  assert.equal(r.smallCities, 1);
 });

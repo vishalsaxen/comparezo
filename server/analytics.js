@@ -10,6 +10,8 @@ const crypto = require('node:crypto');
 
 const MAX_DAYS = 7;
 const TOP_COUNTRIES = 5;
+const TOP_ITEMS = 8;
+const MIN_CITY = 5;
 const DAY = 86_400_000;
 
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !Number.isNaN(Date.parse(s + 'T00:00:00Z'));
@@ -63,6 +65,18 @@ function shapeReport(rows, start, end) {
   return { start, end, dates, series, total: sum(ranked.map(r => r.total)) };
 }
 
+function shapeCities(rows, start, end) {
+  const by = new Map();
+  for (const r of rows || []) {
+    const city = r.dimensionValues?.[0]?.value || '';
+    if (!city || city === '(not set)') continue;
+    by.set(city, (by.get(city) || 0) + Number(r.metricValues?.[0]?.value || 0));
+  }
+  const all = [...by.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+  const shown = all.filter(c => c.value >= MIN_CITY);
+  return { start, end, items: shown.slice(0, TOP_ITEMS), total: all.reduce((s, c) => s + c.value, 0), smallCities: all.length - shown.length };
+}
+
 function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch, clock = () => Date.now() } = {}) {
   const creds = parseCredentials(credentials);
   const property = String(propertyId || '').replace(/^properties\//, '').trim();
@@ -85,7 +99,7 @@ function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch,
     return token.value;
   }
 
-  async function report(start, end) {
+  async function run(start, end, dimensions) {
     if (!configured) return { error: 'Google Analytics is not connected. Add GA_SERVICE_ACCOUNT_JSON and GA_PROPERTY_ID on Render.', status: 503 };
     const bad = checkRange(start, end, clock());
     if (bad) return { error: bad, status: 400 };
@@ -94,7 +108,7 @@ function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch,
       headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         dateRanges: [{ startDate: start, endDate: end }],
-        dimensions: [{ name: 'date' }, { name: 'country' }],
+        dimensions: dimensions.map(name => ({ name })),
         metrics: [{ name: 'activeUsers' }],
         limit: 10000,
       }),
@@ -105,10 +119,22 @@ function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch,
       const hint = r.status === 403 ? ' Add the service account\'s email as a Viewer in Google Analytics → Admin → Property access management, and make sure the Google Analytics Data API is enabled.' : '';
       return { error: `Google Analytics: ${msg}.${hint}`, status: 502 };
     }
-    return { report: shapeReport(data.rows, start, end) };
+    return { rows: data.rows || [] };
   }
 
-  return { configured, email: creds ? creds.email : null, report };
+  // Visitors per day by country (line chart).
+  async function report(start, end) {
+    const r = await run(start, end, ['date', 'country']);
+    return r.error ? r : { report: shapeReport(r.rows, start, end) };
+  }
+  // Visitors by city over the range (bar chart). Cities with fewer than MIN_CITY visitors are left
+  // out so a handful of visits can't point at anyone.
+  async function cities(start, end) {
+    const r = await run(start, end, ['city']);
+    return r.error ? r : { report: shapeCities(r.rows, start, end) };
+  }
+
+  return { configured, email: creds ? creds.email : null, report, cities };
 }
 
 // The published chart and the Hide switch, kept in the visitor_chart table (synced to Firestore).
@@ -120,7 +146,9 @@ function createVisitorChart(db) {
     hidden: () => get('hidden') === true,
     publish(report, at) { put('published', { ...report, publishedAt: at }); },
     setHidden(h) { put('hidden', !!h); },
+    settings: () => get('settings'),
+    saveSettings(s) { put('settings', s); },
   };
 }
 
-module.exports = { createAnalytics, createVisitorChart, shapeReport, checkRange, parseCredentials, MAX_DAYS };
+module.exports = { createAnalytics, createVisitorChart, shapeReport, shapeCities, checkRange, parseCredentials, addDays, todayIndia, MAX_DAYS, MIN_CITY, TOP_ITEMS };

@@ -90,6 +90,7 @@ async function main() {
       pincode: (process.env.QCOM_PINCODE || '').trim(),
       cacheHours: Number(process.env.SERPAPI_CACHE_HOURS || 6),
     }),
+    homeChartsAutoRun: true,
     analytics: createAnalytics({ credentials: (process.env.GA_SERVICE_ACCOUNT_JSON || '').trim(), propertyId: (process.env.GA_PROPERTY_ID || '').trim() }),
     assistantOptions: { apiKey: (process.env.ANTHROPIC_API_KEY || '').trim(), model: (process.env.ASSISTANT_MODEL || 'claude-haiku-5-5').trim() },
     admitad: createAdmitad({ clientId: (process.env.ADMITAD_CLIENT_ID || '').trim(), clientSecret: (process.env.ADMITAD_CLIENT_SECRET || '').trim(), websiteId: (process.env.ADMITAD_WEBSITE_ID || '').trim() }),
