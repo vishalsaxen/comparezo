@@ -21,6 +21,8 @@ const IDS = CHARTS.map(c => c.id);
 const REFRESH = [12, 24];
 const DEFAULTS = { charts: IDS, mode: 'rolling', start: null, end: null, refreshHours: 12 };
 const RETRY_MS = 30 * 60_000;   // after a failed refresh, wait before trying again
+const LOOKUP_MS = 4000;         // longest wait for today's deal list when old clicks need a category
+const REUSE_MS = 10 * 60_000;   // Publish reuses a Preview of the same settings built this recently
 
 function checkSettings(s, now) {
   const charts = Array.isArray(s?.charts) ? IDS.filter(id => s.charts.includes(id)) : [];
@@ -63,14 +65,21 @@ function createHomeCharts(db, { analytics, liveDeals = async () => [], clock = (
       return rows.map(r => ({ label: r.label, value: r.value }));
     }
     const rows = db.prepare('SELECT deal, MAX(category) AS category, SUM(clicks) AS n FROM deal_clicks WHERE day BETWEEN ? AND ? GROUP BY deal').all(start, end);
-    let live = null;
+    // Clicks saved before categories were recorded: look them up in today's deal list once (at most
+    // LOOKUP_MS, since the feeds can be slow right after a restart) and save the answer on those rows.
+    if (rows.some(r => !r.category)) {
+      let timer;
+      const live = await Promise.race([liveDeals().catch(() => []), new Promise(r => { timer = setTimeout(() => r(null), LOOKUP_MS); })]);
+      clearTimeout(timer);
+      if (live) {
+        const cats = new Map(live.map(d => [d.key, d.category]));
+        const save = db.prepare('UPDATE deal_clicks SET category = ? WHERE deal = ? AND category IS NULL');
+        for (const r of rows) if (!r.category && cats.get(r.deal)) { r.category = cats.get(r.deal); save.run(r.category, r.deal); }
+      }
+    }
     const sums = new Map();
     for (const r of rows) {
-      let cat = r.category;
-      if (!cat) {
-        if (!live) live = new Map((await liveDeals()).map(d => [d.key, d.category]));
-        cat = live.get(r.deal) || null;
-      }
+      const cat = r.category;
       if (!cat || cat === 'Whole store') continue;
       sums.set(cat, (sums.get(cat) || 0) + r.n);
     }
@@ -80,36 +89,42 @@ function createHomeCharts(db, { analytics, liveDeals = async () => [], clock = (
   // Builds the ticked charts. Returns { start, end, charts, errors } — one failing chart doesn't stop the rest.
   async function build(s) {
     const { start, end } = rangeOf(s);
-    const charts = [], errors = [];
-    for (const id of s.charts) {
+    const one = async id => {
       const meta = CHARTS.find(c => c.id === id);
       try {
         if (id === 'country' || id === 'city') {
           const r = id === 'country' ? await analytics.report(start, end) : await analytics.cities(start, end);
-          if (r.error) { errors.push({ id, title: meta.title, error: r.error }); continue; }
-          charts.push(id === 'country'
+          if (r.error) return { error: { id, title: meta.title, error: r.error } };
+          return { chart: id === 'country'
             ? { id, kind: 'line', title: meta.title, unit: 'visitors', ...r.report }
             : { id, kind: 'bar', title: meta.title, unit: 'visitors', items: r.report.items, total: r.report.total,
-                note: r.report.smallCities ? `Cities with fewer than 5 visitors aren't shown.` : '' });
-        } else {
-          const items = await clickBars(start, end, id);
-          charts.push({ id, kind: 'bar', title: meta.title, unit: 'clicks', items, total: items.reduce((t, x) => t + x.value, 0), note: 'From clicks on Super Saver Deals.' });
+                note: r.report.smallCities ? `Cities with fewer than 5 visitors aren't shown.` : '' } };
         }
-      } catch (e) { errors.push({ id, title: meta.title, error: e.message }); }
-    }
+        const items = await clickBars(start, end, id);
+        return { chart: { id, kind: 'bar', title: meta.title, unit: 'clicks', items, total: items.reduce((t, x) => t + x.value, 0), note: 'From clicks on Super Saver Deals.' } };
+      } catch (e) { return { error: { id, title: meta.title, error: e.message } }; }
+    };
+    // All charts at once (Google answers each in about a second; deal clicks are local).
+    const done = await Promise.all(s.charts.map(one));
+    const charts = done.filter(d => d.chart).map(d => d.chart), errors = done.filter(d => d.error).map(d => d.error);
     return { start, end, charts, errors };
   }
 
+  let lastPreview = null;   // { key, at, result }
   async function preview(input) {
     const c = checkSettings(input, clock());
     if (c.error) return { error: c.error, status: 400 };
-    return build(c.settings);
+    const result = await build(c.settings);
+    lastPreview = { key: JSON.stringify(c.settings), at: clock(), result };
+    return result;
   }
 
   async function publish(input) {
     const c = checkSettings(input, clock());
     if (c.error) return { error: c.error, status: 400 };
-    const r = await build(c.settings);
+    const fresh = lastPreview && lastPreview.key === JSON.stringify(c.settings) && clock() - lastPreview.at < REUSE_MS;
+    const r = fresh ? lastPreview.result : await build(c.settings);
+    lastPreview = null;
     if (!r.charts.length) return { error: r.errors.map(e => `${e.title}: ${e.error}`).join(' ') || 'Nothing to publish.', status: 502 };
     store.saveSettings(c.settings);
     store.publish({ start: r.start, end: r.end, charts: r.charts }, new Date(clock()).toISOString());
