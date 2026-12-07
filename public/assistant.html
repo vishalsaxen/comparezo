@@ -15,7 +15,7 @@
 <title>Shopping assistant · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-11-29a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-07a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body id="assistantPage">
@@ -63,6 +63,27 @@
       <p>The assistant uses Claude from Anthropic. On Render, open the Comparezo service → <strong>Environment</strong> and add <code>ANTHROPIC_API_KEY</code> with a key from <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">platform.claude.com → API keys</a>. Render restarts on its own, then reload this page.</p>
     </div>
 
+    <section class="panel pad vc-admin" aria-labelledby="vcTitle">
+      <div class="vc-state" style="margin-top:0; justify-content:space-between">
+        <h2 id="vcTitle" style="margin:0">Visitors chart on the home page</h2>
+        <span class="as-status off" id="vcBadge">Not published</span>
+      </div>
+      <p class="sub">Visitors per day by country, from Google Analytics. Pick up to 7 days, load and check the chart, then publish it to the grey area beside the search box on the home page. Hide takes it off the home page without deleting it.</p>
+      <div id="vcSetup" hidden>
+        <p><strong>One step to set up:</strong> on Render, open the Comparezo service → <strong>Environment</strong> and add <code>GA_SERVICE_ACCOUNT_JSON</code> (the whole service-account JSON key) and <code>GA_PROPERTY_ID</code> = <code>563502956</code>. The service account's email must be a <strong>Viewer</strong> in Google Analytics → Admin → Property access management.</p>
+      </div>
+      <form class="vc-row" id="vcForm">
+        <div class="field"><label for="vcStart">From</label><input id="vcStart" type="date" required></div>
+        <div class="field"><label for="vcEnd">To</label><input id="vcEnd" type="date" required></div>
+        <button class="btn btn-ghost" type="submit" id="vcLoad">Load</button>
+        <button class="btn btn-brand" type="button" id="vcPublish" disabled>Publish to home page</button>
+        <button class="btn btn-ghost" type="button" id="vcToggle" hidden>Hide</button>
+        <span class="sub" id="vcStatus" role="status"></span>
+      </form>
+      <p class="sub" id="vcAccount"></p>
+      <div class="vc-preview" id="vcPreview"></div>
+    </section>
+
     <div class="as-grid">
       <section class="panel pad" aria-labelledby="setTitle">
         <h2 id="setTitle">Controls</h2>
@@ -93,6 +114,7 @@
 </main>
 <div class="toast-pop" id="toast" role="status" hidden></div>
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
-<script src="/assistant-admin.js?v=2026-11-29a"></script>
+<script src="/visitors-chart.js?v=2026-12-07a"></script>
+<script src="/assistant-admin.js?v=2026-12-07a"></script>
 </body>
 </html>
