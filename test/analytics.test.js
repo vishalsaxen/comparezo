@@ -89,3 +89,17 @@ test('city report leaves out cities with fewer than 5 visitors and (not set)', (
   assert.deepEqual(r.items, [{ label: 'Pune', value: 12 }, { label: 'Mumbai', value: 7 }, { label: 'Delhi', value: 5 }]);
   assert.equal(r.smallCities, 1);
 });
+
+test('a Google call that never answers ends with a clear error', async () => {
+  const hang = async (url, init) => {
+    if (url.includes('oauth2')) return { ok: true, status: 200, json: async () => ({ access_token: 'tok-1', expires_in: 3600 }) };
+    return new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))));
+  };
+  const a = createAnalytics({ credentials: SA, propertyId: '563502956', clock: () => NOW, fetch: (u, i) => hang(u, { ...i, signal: i.signal }) });
+  const t0 = Date.now();
+  const keepAlive = setInterval(() => {}, 1000);   // like the running server; the timeout timer alone doesn't hold the process
+  let r;
+  try { r = await a.report('2026-12-01', '2026-12-02'); } finally { clearInterval(keepAlive); }
+  assert.match(r.error, /took too long/);
+  assert.ok(Date.now() - t0 < 20000);
+});
