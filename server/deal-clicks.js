@@ -15,12 +15,12 @@ const subidFor = deal => `deals-${String(deal).replace(/[^A-Za-z0-9_-]/g, '').sl
 const networkOf = deal => (deal.startsWith('admitad-') ? 'Admitad' : deal.startsWith('cuelinks-') ? 'Cuelinks' : 'Your deal');
 
 function createDealClicks(db, { now = () => Date.now(), onClick = null } = {}) {
-  const upsert = db.prepare(`INSERT INTO deal_clicks (deal, day, clicks, title, store, last_at) VALUES (?, ?, 1, ?, ?, ?)
-    ON CONFLICT(deal, day) DO UPDATE SET clicks = clicks + 1, title = COALESCE(excluded.title, title), store = COALESCE(excluded.store, store), last_at = excluded.last_at`);
+  const upsert = db.prepare(`INSERT INTO deal_clicks (deal, day, clicks, title, store, last_at, category) VALUES (?, ?, 1, ?, ?, ?, ?)
+    ON CONFLICT(deal, day) DO UPDATE SET clicks = clicks + 1, title = COALESCE(excluded.title, title), store = COALESCE(excluded.store, store), last_at = excluded.last_at, category = COALESCE(excluded.category, category)`);
   const recent = new Map();   // "ip|deal" -> time
 
   // Count one click. Returns false when it was skipped (a bot, a link preview or a double click).
-  function record(req, { deal, title = null, store = null }) {
+  function record(req, { deal, title = null, store = null, category = null }) {
     if (req.method !== 'GET') return false;
     const ua = String(req.get('user-agent') || '');
     if (!ua || BOT.test(ua) || /prefetch|prerender/i.test(String(req.get('purpose') || req.get('sec-purpose') || ''))) return false;
@@ -31,7 +31,7 @@ function createDealClicks(db, { now = () => Date.now(), onClick = null } = {}) {
     if (t - (recent.get(who) || 0) < DEDUPE_MS) return false;
     recent.set(who, t);
     if (recent.size > 5000) for (const [k, at] of recent) if (t - at >= DEDUPE_MS) recent.delete(k);
-    upsert.run(String(deal), indiaDay(t), title ? String(title).slice(0, 160) : null, store ? String(store).slice(0, 60) : null, new Date(t).toISOString());
+    upsert.run(String(deal), indiaDay(t), title ? String(title).slice(0, 160) : null, store ? String(store).slice(0, 60) : null, new Date(t).toISOString(), category ? String(category).slice(0, 80) : null);
     if (onClick) onClick();
     return true;
   }

@@ -188,7 +188,8 @@ function openDb(file) {
   addCols('offers', [['external_id', 'TEXT']]);
   addCols('categories', [['icon', 'TEXT']]);                                     // menu icon (top-level only)
   addCols('my_deals', [['category', 'TEXT'], ['sub_category', 'TEXT']]);         // required for new deals
-  addCols('my_deals', [['sort_order', 'INTEGER']]);                              // order set by dragging cards on /products.html
+  addCols('my_deals', [['sort_order', 'INTEGER']]);
+  addCols('deal_clicks', [['category', 'TEXT']]);                               // the deal's category when clicked (home charts)                              // order set by dragging cards on /products.html
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_offers_external ON offers(store, external_id) WHERE external_id IS NOT NULL');
   db.exec('CREATE INDEX IF NOT EXISTS idx_products_first_seen ON products(first_seen_at)');
   return db;

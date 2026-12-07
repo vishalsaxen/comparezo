@@ -53,50 +53,73 @@ async function load(quiet) {
 }
 
 
-// ---------- Visitors chart (Google Analytics → home page) ----------
-let vc = null, vcLoaded = null;
+// ---------- Charts on the home page (Google Analytics + deal clicks) ----------
+let vc = null, vcPreviewed = null;
 const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-(() => { const t = new Date(); const end = new Date(t); end.setDate(t.getDate() - 1); const start = new Date(end); start.setDate(end.getDate() - 6);
-  $('vcStart').value = iso(start); $('vcEnd').value = iso(end); $('vcEnd').max = iso(t); $('vcStart').max = iso(t); })();
-function renderVc() {
-  const p = vc.published;
+(() => { const t = new Date(); const start = new Date(t); start.setDate(t.getDate() - 6);
+  $('vcStart').value = iso(start); $('vcEnd').value = iso(t); $('vcEnd').max = iso(t); $('vcStart').max = iso(t); })();
+const when = s => s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+function vcSettings() {
+  return {
+    charts: [...document.querySelectorAll('#vcChecks input:checked')].map(x => x.value),
+    mode: document.querySelector('input[name="vcMode"]:checked').value,
+    start: $('vcStart').value, end: $('vcEnd').value, refreshHours: Number($('vcRefresh').value),
+  };
+}
+function vcModeUI() {
+  const fixed = document.querySelector('input[name="vcMode"]:checked').value === 'fixed';
+  $('vcStart').disabled = $('vcEnd').disabled = !fixed; $('vcRefresh').disabled = fixed;
+}
+function showErrors(errs) { $('vcErrs').innerHTML = (errs || []).map(e => `<div>${esc(e.title)}: ${esc(e.error)}</div>`).join(''); }
+function renderVc(first) {
+  const s = vc.settings, p = vc.published;
+  if (first) {
+    $('vcChecks').innerHTML = vc.charts.map(c => `<label><input type="checkbox" value="${esc(c.id)}"${s.charts.includes(c.id) ? ' checked' : ''}> ${esc(c.title)} <small>(${esc(c.source)})</small></label>`).join('');
+    document.querySelector(`input[name="vcMode"][value="${s.mode}"]`).checked = true;
+    $('vcRefresh').value = String(s.refreshHours);
+    if (s.mode === 'fixed' && s.start) { $('vcStart').value = s.start; $('vcEnd').value = s.end; }
+    vcModeUI();
+  }
   $('vcSetup').hidden = vc.connected;
-  $('vcAccount').textContent = vc.connected ? `Reading Google Analytics as ${vc.serviceAccount}.` : '';
-  $('vcLoad').disabled = !vc.connected;
+  $('vcAccount').textContent = [vc.connected ? `Reading Google Analytics as ${vc.serviceAccount}.` : '',
+    p ? `Last updated ${when(p.publishedAt)}${vc.nextRefreshAt ? `, next refresh after ${when(vc.nextRefreshAt)}` : ' (fixed dates, not refreshed)'}.` : ''].filter(Boolean).join(' ');
   $('vcToggle').hidden = !p;
   $('vcToggle').textContent = vc.hidden ? 'Unhide' : 'Hide';
   const on = p && !vc.hidden;
-  $('vcBadge').textContent = !p ? 'Not published' : on ? `On home page: ${p.start} to ${p.end}` : `Hidden: ${p.start} to ${p.end}`;
+  const what = p ? `${p.charts.length} chart${p.charts.length === 1 ? '' : 's'}, ${p.start} to ${p.end}` : '';
+  $('vcBadge').textContent = !p ? 'Not published' : on ? `On home page: ${what}` : `Hidden: ${what}`;
   $('vcBadge').classList.toggle('off', !on);
-  if (!vcLoaded && p) window.czVisitorsChart($('vcPreview'), p);
+  if (!vcPreviewed && p) { $('vcPreview').hidden = false; window.czHomeCharts($('vcPreview'), p); }
 }
-async function loadVc() { try { vc = await call('GET', '/api/admin/visitors'); renderVc(); } catch (e) { /* the main load shows key errors */ } }
+async function loadVc() { try { vc = await call('GET', '/api/admin/visitors'); renderVc(true); } catch (e) { /* the main load shows key errors */ } }
+document.querySelectorAll('input[name="vcMode"]').forEach(r => r.addEventListener('change', vcModeUI));
 $('vcForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const start = $('vcStart').value, end = $('vcEnd').value;
-  $('vcLoad').disabled = true; $('vcStatus').textContent = 'Loading from Google Analytics…';
+  $('vcLoad').disabled = true; $('vcStatus').textContent = 'Building the charts…'; showErrors([]);
   try {
-    vcLoaded = await call('GET', `/api/admin/visitors/report?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
-    window.czVisitorsChart($('vcPreview'), vcLoaded);
-    $('vcPublish').disabled = false;
-    $('vcStatus').textContent = 'Preview below. Publish to show it on the home page.';
+    vcPreviewed = await call('POST', '/api/admin/visitors/preview', vcSettings());
+    showErrors(vcPreviewed.errors);
+    $('vcPreview').hidden = !vcPreviewed.charts.length;
+    if (vcPreviewed.charts.length) window.czHomeCharts($('vcPreview'), vcPreviewed);
+    $('vcPublish').disabled = !vcPreviewed.charts.length;
+    $('vcStatus').textContent = vcPreviewed.charts.length ? 'Preview below (use the arrows). Publish to show it on the home page.' : '';
   } catch (err) { $('vcStatus').textContent = ''; toast(err.message); }
-  finally { $('vcLoad').disabled = !vc || !vc.connected; }
+  finally { $('vcLoad').disabled = false; }
 });
 $('vcPublish').addEventListener('click', async () => {
-  if (!vcLoaded) return;
   $('vcPublish').disabled = true; $('vcStatus').textContent = 'Publishing…';
   try {
-    vc = await call('POST', '/api/admin/visitors/publish', { start: vcLoaded.start, end: vcLoaded.end });
-    renderVc();
-    $('vcStatus').textContent = vc.hidden ? 'Published, but hidden. Press Unhide to show it.' : 'Published. It\'s on the home page now.';
+    vc = await call('POST', '/api/admin/visitors/publish', vcSettings());
+    showErrors(vc.errors);
+    vcPreviewed = null; renderVc(false);
+    $('vcStatus').textContent = vc.hidden ? 'Published, but hidden. Press Unhide to show it.' : 'Published. Shoppers see it within 5 minutes.';
     toast(vc.hidden ? 'Published (still hidden).' : 'Published to the home page.');
   } catch (err) { $('vcStatus').textContent = ''; toast(err.message); $('vcPublish').disabled = false; }
 });
 $('vcToggle').addEventListener('click', async () => {
   try {
     vc = await call('PATCH', '/api/admin/visitors', { hidden: !vc.hidden });
-    renderVc();
+    renderVc(false);
     toast(vc.hidden ? 'Hidden from the home page.' : 'Showing on the home page.');
   } catch (err) { toast(err.message); }
 });
