@@ -41,11 +41,11 @@ function render(d) {
 
 async function load(quiet) {
   if (!key) return locked();
+  if (!quiet) loadVc();   // both panels load at the same time
   try {
     const d = await call('GET', '/api/admin/assistant');
     $('keyForm').hidden = true; $('board').hidden = false; $('controls').hidden = false;
     render(d);
-    if (!quiet) loadVc();
   } catch (e) {
     if (e.status === 401 || e.status === 403) { keyStore.clear(); key = ''; return locked(e.message); }
     if (!quiet) toast(e.message);
@@ -54,7 +54,14 @@ async function load(quiet) {
 
 
 // ---------- Charts on the home page (Google Analytics + deal clicks) ----------
-let vc = null, vcPreviewed = null;
+let vc = null, vcPreviewed = null, vcTimer = null;
+// A seconds counter while the charts build, so a slow answer doesn't look stuck.
+function busy(msg) {
+  clearInterval(vcTimer);
+  if (!msg) return;
+  const t0 = Date.now(), tick = () => { $('vcStatus').textContent = `${msg} ${Math.round((Date.now() - t0) / 1000)} s`; };
+  tick(); vcTimer = setInterval(tick, 1000);
+}
 const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 (() => { const t = new Date(); const start = new Date(t); start.setDate(t.getDate() - 6);
   $('vcStart').value = iso(start); $('vcEnd').value = iso(t); $('vcEnd').max = iso(t); $('vcStart').max = iso(t); })();
@@ -95,26 +102,28 @@ async function loadVc() { try { vc = await call('GET', '/api/admin/visitors'); r
 document.querySelectorAll('input[name="vcMode"]').forEach(r => r.addEventListener('change', vcModeUI));
 $('vcForm').addEventListener('submit', async e => {
   e.preventDefault();
-  $('vcLoad').disabled = true; $('vcStatus').textContent = 'Building the charts…'; showErrors([]);
+  $('vcLoad').disabled = true; busy('Building the charts…'); showErrors([]);
   try {
     vcPreviewed = await call('POST', '/api/admin/visitors/preview', vcSettings());
     showErrors(vcPreviewed.errors);
     $('vcPreview').hidden = !vcPreviewed.charts.length;
     if (vcPreviewed.charts.length) window.czHomeCharts($('vcPreview'), vcPreviewed);
     $('vcPublish').disabled = !vcPreviewed.charts.length;
+    busy();
     $('vcStatus').textContent = vcPreviewed.charts.length ? 'Preview below (use the arrows). Publish to show it on the home page.' : '';
-  } catch (err) { $('vcStatus').textContent = ''; toast(err.message); }
+  } catch (err) { busy(); $('vcStatus').textContent = ''; toast(err.message); }
   finally { $('vcLoad').disabled = false; }
 });
 $('vcPublish').addEventListener('click', async () => {
-  $('vcPublish').disabled = true; $('vcStatus').textContent = 'Publishing…';
+  $('vcPublish').disabled = true; busy('Publishing…');
   try {
     vc = await call('POST', '/api/admin/visitors/publish', vcSettings());
     showErrors(vc.errors);
     vcPreviewed = null; renderVc(false);
+    busy();
     $('vcStatus').textContent = vc.hidden ? 'Published, but hidden. Press Unhide to show it.' : 'Published. Shoppers see it within 5 minutes.';
     toast(vc.hidden ? 'Published (still hidden).' : 'Published to the home page.');
-  } catch (err) { $('vcStatus').textContent = ''; toast(err.message); $('vcPublish').disabled = false; }
+  } catch (err) { busy(); $('vcStatus').textContent = ''; toast(err.message); $('vcPublish').disabled = false; }
 });
 $('vcToggle').addEventListener('click', async () => {
   try {

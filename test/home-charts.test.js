@@ -127,3 +127,35 @@ test('an older single-chart snapshot still shows as the country chart', () => {
   assert.equal(r.charts[0].id, 'country');
   assert.equal(r.charts[0].total, 2);
 });
+
+test('publish right after a preview reuses it instead of asking Google again', async () => {
+  const db = openDb(':memory:'), asked = [];
+  const hc = createHomeCharts(db, { analytics: fakeAnalytics({ asked }), clock: () => NOW });
+  const set = { charts: ['country', 'city'], mode: 'rolling', refreshHours: 12 };
+  await hc.preview(set);
+  assert.equal(asked.length, 2);
+  await hc.publish(set);
+  assert.equal(asked.length, 2, 'no second round of Google calls');
+  await hc.publish({ ...set, refreshHours: 24 });   // different settings: built again
+  assert.equal(asked.length, 4);
+});
+
+test('old clicks get their category from the deal list once, and a slow deal list is not waited on', async () => {
+  const db = openDb(':memory:');
+  clicks(db, [{ deal: 'cuelinks-9', day: '2026-12-07', clicks: 3, store: 'Flipkart', category: null }]);
+  let lookups = 0;
+  const hc = createHomeCharts(db, { analytics: fakeAnalytics(), clock: () => NOW, liveDeals: async () => { lookups++; return [{ key: 'cuelinks-9', category: 'Electronics' }]; } });
+  const r = await hc.preview({ charts: ['categories'] });
+  assert.deepEqual(r.charts[0].items, [{ label: 'Electronics', value: 3 }]);
+  assert.equal(db.prepare("SELECT category FROM deal_clicks WHERE deal = 'cuelinks-9'").get().category, 'Electronics', 'saved on the click row');
+  await hc.preview({ charts: ['categories'] });
+  assert.equal(lookups, 1, 'not looked up again');
+
+  const db2 = openDb(':memory:');
+  clicks(db2, [{ deal: 'cuelinks-1', day: '2026-12-07', clicks: 2, store: 'Ajio', category: null }]);
+  const slow = createHomeCharts(db2, { analytics: fakeAnalytics(), clock: () => NOW, liveDeals: () => new Promise(() => {}) });
+  const t0 = Date.now();
+  const r2 = await slow.preview({ charts: ['categories', 'stores'] });
+  assert.ok(Date.now() - t0 < 6000, 'gave up on the deal list after a few seconds');
+  assert.deepEqual(r2.charts.find(c => c.id === 'stores').items, [{ label: 'Ajio', value: 2 }]);
+});
