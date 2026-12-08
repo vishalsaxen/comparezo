@@ -849,27 +849,27 @@ body.sheet-open{overflow:hidden}
 .sp-home h3{font-size:15px; margin:18px 0 8px; color:var(--muted)}
 
 /* ---------- Visitors by country chart (home hero; published from /assistant.html) ---------- */
-.vc-card{padding:14px 16px 12px; margin-top:18px; max-width:640px}
+.vc-card{padding:10px 12px 8px; margin-top:16px; max-width:480px}
 .vc-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px}
-.vc-range{font-weight:700; font-size:15px; margin-top:2px}
+.vc-range{font-weight:700; font-size:13px; margin-top:1px}
 .vc-total{text-align:right; line-height:1.1}
-.vc-total b{display:block; font-family:var(--f-display); font-size:26px; color:var(--brand)}
+.vc-total b{display:block; font-family:var(--f-display); font-size:20px; color:var(--brand)}
 .vc-total span{font-size:12px; color:var(--muted)}
 .vc-svg{width:100%; height:auto; display:block; margin-top:6px}
 .vc-grid{stroke:var(--line); stroke-width:1}
-.vc-ax{fill:var(--muted); font-size:13px; font-family:var(--f-body)}
-.vc-ax2{font-size:11px; opacity:.8}
-.vc-title-y{font-size:12px; font-weight:600}
+.vc-ax{fill:var(--muted); font-size:17px; font-family:var(--f-body)}   /* chart is drawn 520 wide and scaled down to ~340 */
+.vc-ax2{font-size:14px; opacity:.8}
+.vc-title-y{font-size:15px; font-weight:600}
 .cz-hero .vc-card .eyebrow{display:block}  /* phones hide the hero eyebrow, but the chart keeps its title */
-.vc-legend{list-style:none; display:flex; flex-wrap:wrap; gap:6px 14px; padding:0; margin:6px 0 0; font-size:13px; color:var(--muted)}
+.vc-legend{list-style:none; display:flex; flex-wrap:wrap; gap:3px 10px; padding:0; margin:4px 0 0; font-size:12px; color:var(--muted)}
 .vc-legend li{display:flex; align-items:center; gap:6px}
 .vc-legend b{color:var(--ink)}
 .vc-dot{width:10px; height:10px; border-radius:50%; display:inline-block}
 /* Wide screens: the chart sits in the empty space to the right of the hero text. */
 @media (min-width:1100px){
-  .cz-hero.has-visits{position:relative; min-height:500px}
-  .cz-hero.has-visits > :not(.vc-card):not(.cat-strip){max-width:calc(100% - 470px)}
-  .cz-hero.has-visits .vc-card{position:absolute; top:32px; right:16px; width:440px; margin-top:0}
+  .cz-hero.has-visits{position:relative; min-height:420px}
+  .cz-hero.has-visits > :not(.vc-card):not(.cat-strip){max-width:calc(100% - 390px)}
+  .cz-hero.has-visits .vc-card{position:absolute; top:32px; right:16px; width:360px; margin-top:0}
   .cz-hero.has-visits .cat-strip{margin-top:28px}
 }
 /* Admin → Assistant: visitors chart controls */
@@ -878,17 +878,17 @@ body.sheet-open{overflow:hidden}
 .vc-admin .vc-preview{margin-top:14px; max-width:640px}
 .vc-admin .vc-state{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
 /* Home charts: bar charts, flip arrows and dots */
-.vc-body{min-height:300px}
-.vc-bars{list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px}
-.vc-bars li{display:grid; grid-template-columns:minmax(90px, 34%) 1fr auto; gap:10px; align-items:center; font-size:14px}
+.vc-body{min-height:220px}
+.vc-bars{list-style:none; padding:0; margin:10px 0 0; display:grid; gap:7px}
+.vc-bars li{display:grid; grid-template-columns:minmax(80px, 34%) 1fr auto; gap:8px; align-items:center; font-size:12.5px}
 .vc-bl{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600}
-.vc-bt{height:16px; background:var(--bg); border-radius:8px; overflow:hidden}
+.vc-bt{height:12px; background:var(--bg); border-radius:6px; overflow:hidden}
 .vc-bf{display:block; height:100%; border-radius:8px}
 .vc-bars b{font-variant-numeric:tabular-nums; min-width:2ch; text-align:right}
 .vc-note{margin:10px 0 0}
 .vc-empty{margin:24px 0 0}
-.vc-nav{display:flex; align-items:center; justify-content:center; gap:12px; margin-top:10px}
-.vc-arrow{width:34px; height:34px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:22px; line-height:1; cursor:pointer; display:grid; place-items:center; padding:0 0 3px}
+.vc-nav{display:flex; align-items:center; justify-content:center; gap:10px; margin-top:6px}
+.vc-arrow{width:28px; height:28px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:18px; line-height:1; cursor:pointer; display:grid; place-items:center; padding:0 0 3px}
 .vc-arrow:hover{border-color:var(--brand); color:var(--brand)}
 .vc-dots{display:flex; gap:7px}
 .vc-pip{width:9px; height:9px; border-radius:50%; border:0; padding:0; background:var(--line); cursor:pointer}
