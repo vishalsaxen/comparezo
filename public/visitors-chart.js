@@ -20,7 +20,7 @@ function niceMax(v) {
 }
 
 function lineChart(c) {
-  const W = 520, H = 290, L = 46, R = 18, T = 14, B = 50;
+  const W = 520, H = 260, L = 50, R = 30, T = 12, B = 56;
   const series = c.series || [];
   const max = niceMax(Math.max(1, ...series.flatMap(s => s.values)));
   const nx = c.dates.length;
@@ -33,9 +33,9 @@ function lineChart(c) {
   }
   c.dates.forEach((d, i) => {
     const [wd, dm] = dayLabel(d);
-    svg += `<text class="vc-ax" x="${x(i)}" y="${H - B + 20}" text-anchor="middle">${esc(dm)}</text><text class="vc-ax vc-ax2" x="${x(i)}" y="${H - B + 37}" text-anchor="middle">${esc(wd)}</text>`;
+    svg += `<text class="vc-ax" x="${x(i)}" y="${H - B + 24}" text-anchor="middle">${esc(dm)}</text><text class="vc-ax vc-ax2" x="${x(i)}" y="${H - B + 44}" text-anchor="middle">${esc(wd)}</text>`;
   });
-  svg += `<text class="vc-ax vc-title-y" transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Visitors</text>`;
+  svg += `<text class="vc-ax vc-title-y" transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Visitors</text>`;
   series.forEach((s, k) => {
     const col = COLORS[k % COLORS.length];
     svg += `<polyline fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/>`;
