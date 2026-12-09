@@ -15,11 +15,11 @@
 <title>Earnings · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-06a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-09a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body>
-<script src="/gate.js"></script>
+<script src="/gate.js?v=2026-12-09a"></script>
 <header class="top">
   <div class="wrap top-row">
     <a class="logo" href="/" aria-label="Comparezo home">
@@ -85,7 +85,7 @@
       <div class="deal-stats-head">
         <div>
           <h2 id="netReportsTitle">Store reports from Admitad and Cuelinks</h2>
-          <p class="sub">Read from each network's report API, store by store, like their own dashboards.</p>
+          <p class="sub">Read from each network's report API, store by store, like their own dashboards. <span class="dc-key">Purple</span> = Comparezo's own "Get deal" clicks (deal_click), so you can set them beside each store's sales.</p>
         </div>
         <div class="seg" id="netRange" role="group" aria-label="Range">
           <button type="button" data-days="7" aria-pressed="false">7 days</button>
@@ -93,6 +93,7 @@
           <button type="button" data-days="90" aria-pressed="false">90 days</button>
         </div>
       </div>
+      <div class="net-report dc-purple" id="czReport"></div>
       <div class="net-report" id="adReport"></div>
       <div class="net-report" id="cueReport"></div>
     </section>
@@ -120,6 +121,6 @@
   </div>
 </main>
 <div class="toast-pop" id="toast" role="status" hidden></div>
-<script src="/earnings-admin.js?v=2026-12-06a"></script>
+<script src="/earnings-admin.js?v=2026-12-09a"></script>
 </body>
 </html>

@@ -163,6 +163,7 @@ function createDeals({ apiKey = '', fetch = globalThis.fetch, now = () => Date.n
         // null when Cuelinks sends no order amount (common for international stores), so it shows as "—" not ₹0.
         amount: (v => v == null ? null : n(v))(pick(t, ['sale_amount', 'order_amount', 'amount', 'transaction_amount', 'order_value', 'sale_value', 'cart_value'])),
         commission: n(pick(t, ['user_commission', 'commission', 'earning', 'earnings', 'payout'])),
+        country: (v => v ? String(v).trim() : null)(pick(t, ['country', 'country_code', 'user_country', 'geo', 'buyer_country'])),
         status: String(pick(t, ['status', 'state']) || '').toLowerCase(),
         subid: String(pick(t, ['subid', 'sub_id', 'aff_sub', 'subid1']) || ''),
       })).sort((a, b) => String(b.date).localeCompare(String(a.date)));

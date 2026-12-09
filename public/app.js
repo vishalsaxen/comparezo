@@ -167,7 +167,7 @@ function renderCompare() {
   window.czOpenGate?.();   // first load: open the shutter as soon as the list is on screen (gate.js)
 }
 function getBtn(d, cls) {
-  return `<a class="btn ${cls} go" href="${esc(goHref(d.url))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(d.store)}">Get deal ↗</a>`;
+  return `<a class="btn ${cls} go" href="${esc(goHref(d.url))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(d.store)}" data-deal-cat="${esc(d.category || '')}">Get deal ↗</a>`;
 }
 function dealRow(d, isBest) {
   const img = d.image ? `<img src="${esc(d.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : dealTileHtml(d.store || d.title);
@@ -379,7 +379,7 @@ const dealCard = d => {
   const ends = d.endsAt ? ` · ends ${esc(fmtDay(d.endsAt.slice(0, 10)))}` : '';
   const code = d.code ? `<span class="chip" title="Coupon code">${esc(d.code)}</span>` : '<span class="sub">No code needed</span>';
   const path = d.category ? `<div class="card-path">${esc(d.category === WHOLE ? 'Whole store sale' : catLabel(d.category, d.subCategory))}</div>` : '';
-  return `<article class="lcard">${img}<div class="body">${path}<div class="t">${esc(d.title)}</div><div class="sub">${d.store ? sdot(d.store) + esc(d.store) : ''}${ends}</div><div class="row">${code}<a class="btn" href="${esc((d.url.startsWith('/api/') ? (window.CZ_API || '') : '') + d.url)}" target="_blank" rel="noopener sponsored">Get deal</a></div></div></article>`;
+  return `<article class="lcard">${img}<div class="body">${path}<div class="t">${esc(d.title)}</div><div class="sub">${d.store ? sdot(d.store) + esc(d.store) : ''}${ends}</div><div class="row">${code}<a class="btn" href="${esc((d.url.startsWith('/api/') ? (window.CZ_API || '') : '') + d.url)}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(d.store || '')}" data-deal-cat="${esc(d.category || '')}">Get deal</a></div></div></article>`;
 };
 // Deal cards are drawn only while Super Saver Deals is open, a page at a time: drawing all of them
 // (over a thousand) on the home page made phones freeze while it loaded. More are added as you scroll.

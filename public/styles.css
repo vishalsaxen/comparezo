@@ -899,3 +899,15 @@ body.sheet-open{overflow:hidden}
 .vc-admin .vc-errs{color:#b42318; font-size:13px; margin-top:8px}
 .vc-bf{background:color-mix(in srgb, var(--brand) 50%, var(--surface))}
 .vc-bf.top{background:var(--brand)}
+/* Comparezo's own Get deal clicks (deal_click) on the Earnings store reports: purple so they stand apart from the networks' numbers */
+:root{--dc:#7c3aed; --dc-bg:#f5f0ff}
+.dc-purple{background:var(--dc-bg); border:1px solid #ddd0fb; border-left:5px solid var(--dc); border-radius:12px; padding:12px 14px}
+.dc-purple h3, .dc-purple h4{color:#5b21b6}
+.dc-purple .kpi .v{color:var(--dc)}
+.dc-purple .top-table{background:#fff}
+.dc-tag{display:inline-block; font:600 12px/1 var(--f-mono, monospace); background:var(--dc); color:#fff; padding:4px 7px; border-radius:6px; vertical-align:middle; margin-left:6px}
+.dc-key{color:#fff; background:var(--dc); padding:1px 7px; border-radius:6px; font-weight:700}
+.top-table th.dc, .top-table td.dc{background:var(--dc-bg); color:#5b21b6; font-weight:700}
+.dc-cols{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+@media (max-width:720px){ .dc-cols{grid-template-columns:1fr} }
+.dc-purple .top-table td:first-child{white-space:nowrap}

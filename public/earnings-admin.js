@@ -154,6 +154,37 @@ const pct = v => `${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigi
 const shortDate = d => { const t = Date.parse(String(d).replace(' ', 'T')); return isNaN(t) ? esc(d || '—') : new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }); };
 const statusPill = st => { const s = String(st || '').toLowerCase(); const tone = /reject|declin|cancel/.test(s) ? 'warn' : /approv|confirm|valid|payable|paid/.test(s) ? 'good' : ''; return `<span class="pill ${tone}">${esc(st || '—')}</span>`; };
 const kpiRow = items => `<div class="kpis">${items.map(([l, v]) => `<div class="kpi"><div class="sub">${l}</div><div class="v num">${v}</div></div>`).join('')}</div>`;
+// Comparezo's own Get deal clicks (purple). Store names differ a little between networks and our deals
+// ("Myntra" vs "Myntra IN"), so they are matched on letters and digits, by prefix.
+const skey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function czClicksFor(store) {
+  const c = netReports && netReports.comparezo; if (!c || !c.stores) return null;
+  const k = skey(store); if (k.length < 3) return null;
+  let n = 0;
+  for (const s of c.stores) { const j = skey(s.store); if (j.length >= 3 && (j === k || j.startsWith(k) || k.startsWith(j))) n += s.clicks; }
+  return n;
+}
+const czCell = store => { const n = czClicksFor(store); return `<td class="r num dc">${n == null ? '—' : n.toLocaleString('en-IN')}</td>`; };
+function countryNote(name, orders, fields) {
+  if (!orders || !orders.length) return '';
+  if (orders.some(o => o.country)) return '';
+  return `<p class="sub">${name} did not send the buyer's country with these orders${fields && fields.length ? ` (fields sent: ${esc(fields.join(', '))})` : ''}. ${name === 'Admitad' ? 'Admitad’s own dashboard shows it as a flag under each action ID.' : 'Check the Cuelinks dashboard for it.'}</p>`;
+}
+function renderComparezo(c) {
+  const head = '<div class="net-report-head"><h3>Comparezo deal clicks <span class="dc-tag">deal_click</span></h3></div>';
+  if (!c) return head + '<p class="sub">Loading…</p>';
+  const stores = c.stores.length ? c.stores.slice(0, 15).map(s => `<tr><td>${esc(s.store)}</td><td class="r num">${s.clicks.toLocaleString('en-IN')}</td></tr>`).join('')
+    : `<tr><td colspan="2" class="sub">No Get deal clicks in the last ${c.days} days.</td></tr>`;
+  const g = c.countries || {};
+  const countries = !g.connected ? '<p class="sub">Connect Google Analytics (Assistant tab) to see clicks by country.</p>'
+    : g.error ? `<p class="sub warn-text">Google Analytics: ${esc(g.error)}</p>`
+    : g.items.length ? `<div class="tablebox"><table class="top-table"><thead><tr><th>Country</th><th class="r">Clicks</th></tr></thead><tbody>${g.items.slice(0, 15).map(x => `<tr><td>${esc(x.label)}</td><td class="r num">${x.value.toLocaleString('en-IN')}</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="sub">No deal_click events in Google Analytics for these days yet. They start from 9 Dec 2026, when the event was added, and appear in reports within a day.</p>';
+  return head + kpiRow([['Get deal clicks', c.total.toLocaleString('en-IN')], ['Stores clicked', c.stores.length], ['Countries (Analytics)', g.items ? g.items.length : '—']]) +
+    `<div class="dc-cols"><div><h4>By store <span class="sub">(our server's count)</span></h4><div class="tablebox"><table class="top-table"><thead><tr><th>Store</th><th class="r">Clicks</th></tr></thead><tbody>${stores}</tbody></table></div></div>
+     <div><h4>By shopper's country <span class="sub">(Google Analytics)</span></h4>${countries}</div></div>
+     <p class="sub">Clicks show interest; a store's <strong>Sales</strong> below are the purchases. The purple <strong>Comparezo clicks</strong> column in each store table is this count for that store.</p>`;
+}
 function netHead(name, dash, extra = '') {
   return `<div class="net-report-head"><h3>${name}</h3><a class="btn btn-ghost small" href="${dash}" target="_blank" rel="noopener">Open ${name} dashboard ↗</a>${extra}</div>`;
 }
@@ -162,13 +193,14 @@ function renderAdmitad(r) {
   if (!r || !r.connected) return netHead('Admitad', dash) + '<p class="sub">Admitad keys are not on the server, so there is no report.</p>';
   if (r.error) return netHead('Admitad', dash) + `<p class="sub warn-text">Admitad did not send the report: ${esc(r.error)}</p>`;
   const t = r.totals, cur = (r.stores[0] && r.stores[0].currency) || 'INR';
-  const stores = r.stores.length ? r.stores.map(s => `<tr><td>${esc(s.store)}</td><td class="r num">${s.clicks.toLocaleString('en-IN')}</td><td class="r num">${s.sales}</td><td class="r num">${pct(s.conversion)}</td>
+  const stores = r.stores.length ? r.stores.map(s => `<tr><td>${esc(s.store)}</td>${czCell(s.store)}<td class="r num">${s.clicks.toLocaleString('en-IN')}</td><td class="r num">${s.sales}</td><td class="r num">${pct(s.conversion)}</td>
       <td class="r num">${fmt(s.pending, s.currency)}</td><td class="r num">${fmt(s.approved, s.currency)}</td><td class="r num">${fmt(s.declined, s.currency)}</td></tr>`).join('')
-    : `<tr><td colspan="7" class="sub">No clicks or sales in the last ${r.days} days.</td></tr>`;
-  const orders = r.orders.length ? `<h4>Latest orders</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Date</th><th>Store</th><th>Status</th><th class="r">Order</th><th class="r">Commission</th></tr></thead><tbody>${
-    r.orders.slice(0, 20).map(o => `<tr><td class="nowrap">${shortDate(o.date)}</td><td>${esc(o.store)}</td><td>${statusPill(o.status)}</td><td class="r num">${fmt(o.amount, o.currency)}</td><td class="r num">${fmt(o.commission, o.currency)}</td></tr>`).join('')}</tbody></table></div>` : '';
+    : `<tr><td colspan="8" class="sub">No clicks or sales in the last ${r.days} days.</td></tr>`;
+  const adCountry = r.orders.some(o => o.country);
+  const orders = r.orders.length ? `<h4>Latest orders</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Date</th><th>Store</th>${adCountry ? '<th>Country</th>' : ''}<th>Status</th><th class="r">Order</th><th class="r">Commission</th></tr></thead><tbody>${
+    r.orders.slice(0, 20).map(o => `<tr><td class="nowrap">${shortDate(o.date)}</td><td>${esc(o.store)}</td>${adCountry ? `<td>${esc(o.country || '—')}</td>` : ''}<td>${statusPill(o.status)}</td><td class="r num">${fmt(o.amount, o.currency)}</td><td class="r num">${fmt(o.commission, o.currency)}</td></tr>`).join('')}</tbody></table></div>${countryNote('Admitad', r.orders, r.orderFields)}` : '';
   return netHead('Admitad', dash) + kpiRow([['Clicks', t.clicks.toLocaleString('en-IN')], ['Sales', t.sales], ['Conversion', pct(t.conversion)], ['Pending + approved', fmt(t.pending + t.approved, cur)]]) +
-    `<div class="tablebox"><table class="top-table"><thead><tr><th>Store</th><th class="r">Clicks</th><th class="r">Sales</th><th class="r">Conv.</th><th class="r">Pending</th><th class="r">Approved</th><th class="r">Declined</th></tr></thead><tbody>${stores}</tbody></table></div>` + orders +
+    `<div class="tablebox"><table class="top-table"><thead><tr><th>Store</th><th class="r dc">Comparezo clicks</th><th class="r">Admitad clicks</th><th class="r">Sales</th><th class="r">Conv.</th><th class="r">Pending</th><th class="r">Approved</th><th class="r">Declined</th></tr></thead><tbody>${stores}</tbody></table></div>` + orders +
     (r.ordersError ? `<p class="sub warn-text">Latest orders did not load: ${esc(r.ordersError)}</p>` : '');
 }
 function renderCuelinks(r) {
@@ -177,18 +209,20 @@ function renderCuelinks(r) {
   if (r.error) return netHead('Cuelinks', dash) + `<p class="sub warn-text">Cuelinks did not send transactions: ${esc(r.error)}</p>`;
   const t = r.totals;
   const missing = r.rows.length && r.rows.every(x => !x.store && !x.commission);
-  const rows = r.rows.length ? r.rows.slice(0, 30).map(x => `<tr><td class="nowrap">${shortDate(x.date)}</td><td>${esc(x.store || '—')}</td><td>${statusPill(x.status)}</td><td class="r num">${fmt(x.amount)}</td><td class="r num">${fmt(x.commission)}</td></tr>`).join('')
-    : `<tr><td colspan="5" class="sub">No sales in the last ${r.days} days. Clicks are only on the Cuelinks dashboard.</td></tr>`;
-  const byStore = r.stores.length > 1 ? `<h4>By store</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Store</th><th class="r">Sales</th><th class="r">Order value</th><th class="r">Commission</th></tr></thead><tbody>${
-    r.stores.map(s => `<tr><td>${esc(s.store)}</td><td class="r num">${s.sales}</td><td class="r num">${fmt(s.amount)}</td><td class="r num">${fmt(s.commission)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const cueCountry = r.rows.some(x => x.country);
+  const rows = r.rows.length ? r.rows.slice(0, 30).map(x => `<tr><td class="nowrap">${shortDate(x.date)}</td><td>${esc(x.store || '—')}</td>${cueCountry ? `<td>${esc(x.country || '—')}</td>` : ''}<td>${statusPill(x.status)}</td><td class="r num">${fmt(x.amount)}</td><td class="r num">${fmt(x.commission)}</td></tr>`).join('')
+    : `<tr><td colspan="${cueCountry ? 6 : 5}" class="sub">No sales in the last ${r.days} days. Clicks are only on the Cuelinks dashboard.</td></tr>`;
+  const byStore = r.stores.length >= 1 ? `<h4>By store</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Store</th><th class="r dc">Comparezo clicks</th><th class="r">Sales</th><th class="r">Order value</th><th class="r">Commission</th></tr></thead><tbody>${
+    r.stores.map(s => `<tr><td>${esc(s.store)}</td>${czCell(s.store)}<td class="r num">${s.sales}</td><td class="r num">${fmt(s.amount)}</td><td class="r num">${fmt(s.commission)}</td></tr>`).join('')}</tbody></table></div>` : '';
   return netHead('Cuelinks', dash) + kpiRow([['Sales', t.sales], ['Order value', fmt(t.amount)], ['Pending', fmt(t.pending)], ['Confirmed', fmt(t.confirmed)]]) +
     (missing ? `<p class="sub warn-text">Cuelinks sent sales in a shape we don't read yet (fields: ${esc(r.fields.join(', '))}). Send this line to Claude to fix it.</p>` : '') +
     (r.rows.length && !missing && r.rows.every(x => x.amount == null) ? `<p class="sub">Cuelinks did not send the order amount for these sales, so Order shows "—" (fields sent: ${esc((r.fields || []).join(', '))}).</p>` : '') +
-    `<h4>Latest sales</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Date</th><th>Store</th><th>Status</th><th class="r">Order</th><th class="r">Commission</th></tr></thead><tbody>${rows}</tbody></table></div>` + byStore;
+    `<h4>Latest sales</h4><div class="tablebox"><table class="top-table"><thead><tr><th>Date</th><th>Store</th>${cueCountry ? '<th>Country</th>' : ''}<th>Status</th><th class="r">Order</th><th class="r">Commission</th></tr></thead><tbody>${rows}</tbody></table></div>` + countryNote('Cuelinks', r.rows, r.fields) + byStore;
 }
 function renderNet() {
   $('netRange').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.days) === netDays)));
-  if (!netReports) { $('adReport').innerHTML = '<p class="sub">Loading…</p>'; $('cueReport').innerHTML = ''; return; }
+  if (!netReports) { $('czReport').innerHTML = renderComparezo(null); $('adReport').innerHTML = '<p class="sub">Loading…</p>'; $('cueReport').innerHTML = ''; return; }
+  $('czReport').innerHTML = netReports.comparezo ? renderComparezo(netReports.comparezo) : '';
   $('adReport').innerHTML = renderAdmitad(netReports.admitad);
   $('cueReport').innerHTML = renderCuelinks(netReports.cuelinks);
 }

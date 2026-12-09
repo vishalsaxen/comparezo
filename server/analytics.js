@@ -30,10 +30,10 @@ function parseCredentials(json) {
 }
 
 // Checks a date range: both dates, start ≤ end, at most 7 days, not in the future.
-function checkRange(start, end, now = Date.now()) {
+function checkRange(start, end, now = Date.now(), maxDays = MAX_DAYS) {
   if (!isDate(start) || !isDate(end)) return 'Pick a start and an end date.';
   if (start > end) return 'The start date must be on or before the end date.';
-  if (daysBetween(start, end) + 1 > MAX_DAYS) return `Pick at most ${MAX_DAYS} days.`;
+  if (daysBetween(start, end) + 1 > maxDays) return `Pick at most ${maxDays} days.`;
   if (end > todayIndia(now)) return 'The end date can\'t be in the future.';
   return null;
 }
@@ -100,9 +100,9 @@ function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch,
     return token.value;
   }
 
-  async function run(start, end, dimensions) {
+  async function run(start, end, dimensions, { metric = 'activeUsers', eventName = null, maxDays = MAX_DAYS } = {}) {
     if (!configured) return { error: 'Google Analytics is not connected. Add GA_SERVICE_ACCOUNT_JSON and GA_PROPERTY_ID on Render.', status: 503 };
-    const bad = checkRange(start, end, clock());
+    const bad = checkRange(start, end, clock(), maxDays);
     if (bad) return { error: bad, status: 400 };
     let r;
     try {
@@ -112,7 +112,8 @@ function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch,
       body: JSON.stringify({
         dateRanges: [{ startDate: start, endDate: end }],
         dimensions: dimensions.map(name => ({ name })),
-        metrics: [{ name: 'activeUsers' }],
+        metrics: [{ name: metric }],
+        ...(eventName ? { dimensionFilter: { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: eventName } } } } : {}),
         limit: 10000,
       }),
     });
@@ -140,7 +141,16 @@ function createAnalytics({ credentials, propertyId, fetch: f = globalThis.fetch,
     return r.error ? r : { report: shapeCities(r.rows, start, end) };
   }
 
-  return { configured, email: creds ? creds.email : null, report, cities };
+  // "Get deal" clicks (the deal_click event sent by gate.js) by the shopper's country.
+  async function dealClicksByCountry(start, end) {
+    const r = await run(start, end, ['country'], { metric: 'eventCount', eventName: 'deal_click', maxDays: 90 });
+    if (r.error) return r;
+    const items = r.rows.map(x => ({ label: x.dimensionValues?.[0]?.value || '(not set)', value: Number(x.metricValues?.[0]?.value || 0) }))
+      .filter(x => x.value > 0).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+    return { items, total: items.reduce((t, x) => t + x.value, 0) };
+  }
+
+  return { configured, email: creds ? creds.email : null, report, cities, dealClicksByCountry };
 }
 
 // The published chart and the Hide switch, kept in the visitor_chart table (synced to Firestore).

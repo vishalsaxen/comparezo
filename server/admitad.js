@@ -333,11 +333,12 @@ function createAdmitad({ clientId = '', clientSecret = '', websiteId = '', fetch
       }).sort((a, b) => b.clicks - a.clicks || b.approved + b.pending - a.approved - a.pending);
       const orders = acts.map(a => ({ date: String(a.action_date || a.datetime || a.click_date || ''), store: String(a.advcampaign_name || '').trim(),
         status: String(a.status || '').replace(/_/g, ' '), amount: n(a.cart), commission: n(a.payment),
-        currency: String(a.currency || 'INR').toUpperCase(), subid: String(a.subid || '') }))
+        currency: String(a.currency || 'INR').toUpperCase(), subid: String(a.subid || ''),
+        country: String(a.country_code || a.action_country || a.country || a.geo || '').trim() || null }))
         .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 50);
       const sum = k => n(stores.reduce((t, s) => t + (s[k] || 0), 0));
       const clicks = stores.reduce((t, s) => t + s.clicks, 0), sales = stores.reduce((t, s) => t + s.sales, 0);
-      result = { connected: true, days, stores, orders, ...(actsOrErr instanceof Error ? { ordersError: actsOrErr.message } : {}),
+      result = { connected: true, days, stores, orders, orderFields: acts[0] ? Object.keys(acts[0]) : [], ...(actsOrErr instanceof Error ? { ordersError: actsOrErr.message } : {}),
         totals: { clicks, sales, conversion: clicks ? Math.round(sales / clicks * 10000) / 100 : 0, pending: sum('pending'), approved: sum('approved'), declined: sum('declined') } };
     } catch (e) { result = { connected: true, days, error: e.message }; }
     reports.set(days, { at: result.error ? now() - TTL_MS + 5 * 60 * 1000 : now(), result });

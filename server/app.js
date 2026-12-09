@@ -23,7 +23,7 @@ const { createSerpApi } = require('./serpapi');
 const { createBrightData, createShoppingSearch } = require('./brightdata');
 const { createQuickCommerce } = require('./quickcommerce');
 const { createAssistant } = require('./assistant');
-const { createAnalytics } = require('./analytics');
+const { createAnalytics, todayIndia, addDays } = require('./analytics');
 const { createHomeCharts } = require('./home-charts');
 const { createPhoneAuth, createSpins } = require('./spin');
 const { createDealClicks, subidFor } = require('./deal-clicks');
@@ -585,8 +585,25 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
       admitad.report ? safe(() => admitad.report(opts)) : { connected: false },
       deals.transactions ? safe(() => deals.transactions(opts)) : { connected: false },
     ]);
-    res.json({ admitad: ad, cuelinks: cue });
+    res.json({ admitad: ad, cuelinks: cue, comparezo: await dealClickReport(opts.days) });
   });
+  // Comparezo's own "Get deal" clicks over the same days: by store (our server's count) and by the
+  // shopper's country (the deal_click event in Google Analytics). Shown in purple next to the networks' sales.
+  async function dealClickReport(daysIn) {
+    const days = [7, 30, 90].includes(Number(daysIn)) ? Number(daysIn) : 30;
+    const end = todayIndia(clock()), start = addDays(end, -(days - 1));
+    const stores = db.prepare(`SELECT store, SUM(clicks) AS clicks FROM deal_clicks WHERE day BETWEEN ? AND ? AND store IS NOT NULL AND store <> ''
+      GROUP BY lower(store) ORDER BY clicks DESC, store`).all(start, end);
+    let countries;
+    if (!analytics.configured) countries = { connected: false };
+    else {
+      try {
+        const r = analytics.dealClicksByCountry ? await analytics.dealClicksByCountry(start, end) : { error: 'not available' };
+        countries = r.error ? { connected: true, error: r.error } : { connected: true, items: r.items, total: r.total };
+      } catch (e) { countries = { connected: true, error: e.message }; }
+    }
+    return { days, start, end, stores, total: stores.reduce((t, s) => t + s.clicks, 0), countries };
+  }
   app.get('/api/admin/earnings', requireAdmin, async (req, res) => res.json(await earnings.report({ refresh: req.query.refresh === '1' })));
   app.post('/api/admin/earnings', requireAdmin, (req, res) => {
     const r = earnings.save(req.body);
