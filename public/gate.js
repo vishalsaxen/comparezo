@@ -16,6 +16,21 @@
     window.fetch = (url, opts) => realFetch(typeof url === 'string' && url.startsWith('/api/') ? API + url : url, opts);
   }
 
+  // Google Analytics: every "Get deal" link (they all go through /api/go/...) sends a deal_click event with
+  // the store, deal and category. Analytics adds the shopper's country and city itself. The click is also
+  // counted on our own server, which is what the Earnings tab's store totals use.
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href*="/api/go/"]');
+    if (!a || typeof window.gtag !== 'function') return;
+    const m = (a.getAttribute('href') || '').match(/\/api\/go\/(?:(deal|admitad|cuelinks)\/)?([^/?#]+)/);
+    window.gtag('event', 'deal_click', {
+      store: a.dataset.getDeal || '',
+      deal_id: m ? `${m[1] === 'deal' ? 'my' : m[1] || 'offer'}-${decodeURIComponent(m[2])}` : '',
+      deal_category: a.dataset.dealCat || '',
+      transport_type: 'beacon',
+    });
+  }, true);
+
   const gate = document.getElementById('gate');
   const status = document.getElementById('gateStatus');
   const say = msg => { if (status) status.textContent = msg; };

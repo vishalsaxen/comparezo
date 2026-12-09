@@ -103,3 +103,34 @@ test('a Google call that never answers ends with a clear error', async () => {
   assert.match(r.error, /took too long/);
   assert.ok(Date.now() - t0 < 20000);
 });
+
+test('deal clicks by country: asks Google for deal_click events, up to 90 days', async () => {
+  const calls = [];
+  const rows = [{ dimensionValues: [{ value: 'India' }], metricValues: [{ value: '9' }] }, { dimensionValues: [{ value: 'United States' }], metricValues: [{ value: '2' }] }];
+  const a = createAnalytics({ credentials: SA, propertyId: '563502956', clock: () => NOW, fetch: fakeGoogle({ rows, calls }) });
+  const r = await a.dealClicksByCountry('2026-09-09', '2026-12-07');
+  assert.deepEqual(r, { items: [{ label: 'India', value: 9 }, { label: 'United States', value: 2 }], total: 11 });
+  const body = JSON.parse(calls[1].init.body);
+  assert.deepEqual(body.metrics, [{ name: 'eventCount' }]);
+  assert.deepEqual(body.dimensions, [{ name: 'country' }]);
+  assert.deepEqual(body.dimensionFilter, { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: 'deal_click' } } });
+  assert.match((await a.dealClicksByCountry('2026-08-01', '2026-12-07')).error, /at most 90 days/);
+});
+
+test('store reports include Comparezo deal clicks by store and by country', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cz-dc-'));
+  const db = openDb(':memory:');
+  const st = db.prepare('INSERT INTO deal_clicks (deal, day, clicks, title, store, last_at) VALUES (?, ?, ?, ?, ?, ?)');
+  st.run('my-1', '2026-12-06', 4, 't', 'Myntra', 'x'); st.run('cuelinks-2', '2026-12-07', 2, 't', 'myntra', 'x'); st.run('admitad-3', '2026-12-05', 3, 't', 'Ajio', 'x');
+  st.run('my-9', '2026-10-01', 50, 't', 'Old', 'x');   // outside 30 days
+  const analytics = { configured: true, email: 'sa@x', report: async () => ({}), cities: async () => ({}),
+    dealClicksByCountry: async (s, e) => { assert.equal(s, '2026-11-08'); assert.equal(e, '2026-12-07'); return { items: [{ label: 'India', value: 5 }], total: 5 }; } };
+  const server = createApp(db, { uploadsDir: path.join(dir, 'u'), adminKey: 'k', analytics, clock: () => NOW }).listen(0);
+  try {
+    const r = await (await fetch(`http://127.0.0.1:${server.address().port}/api/admin/network-reports?days=30`, { headers: { 'X-Admin-Key': 'k' } })).json();
+    assert.equal(r.comparezo.days, 30);
+    assert.deepEqual(r.comparezo.stores.map(s => [s.store.toLowerCase(), s.clicks]), [['myntra', 6], ['ajio', 3]]);
+    assert.equal(r.comparezo.total, 9);
+    assert.deepEqual(r.comparezo.countries, { connected: true, items: [{ label: 'India', value: 5 }], total: 5 });
+  } finally { server.close(); }
+});

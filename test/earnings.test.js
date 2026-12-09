@@ -165,7 +165,9 @@ test('Store reports: Admitad per store + latest orders, Cuelinks transactions by
   // Without keys each network says so; an API error is shown, not thrown.
   await withServer(async call => {
     const r = (await call('GET', '/api/admin/network-reports')).body;
-    assert.deepEqual(r, { admitad: { connected: false }, cuelinks: { connected: false } });
+    assert.deepEqual({ admitad: r.admitad, cuelinks: r.cuelinks }, { admitad: { connected: false }, cuelinks: { connected: false } });
+    assert.equal(r.comparezo.total, 0);
+    assert.deepEqual(r.comparezo.countries, { connected: false });
   });
   const broken = createDeals({ apiKey: 'ck', now: () => NOW, fetch: async () => ({ ok: false, status: 404, json: async () => ({ error: 'Not found' }) }) });
   await withServer(async call => {
