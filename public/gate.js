@@ -22,10 +22,10 @@
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href*="/api/go/"]');
     if (!a || typeof window.gtag !== 'function') return;
-    const m = (a.getAttribute('href') || '').match(/\/api\/go\/(?:(deal|admitad|cuelinks)\/)?([^/?#]+)/);
+    const m = (a.getAttribute('href') || '').match(/\/api\/go\/(?:(deal|admitad|cuelinks|price)\/)?([^?#]+)/);
     window.gtag('event', 'deal_click', {
       store: a.dataset.getDeal || '',
-      deal_id: m ? `${m[1] === 'deal' ? 'my' : m[1] || 'offer'}-${decodeURIComponent(m[2])}` : '',
+      deal_id: m ? `${m[1] === 'deal' ? 'my' : m[1] || 'offer'}-${decodeURIComponent(m[2]).replace(/\//g, '-')}` : '',
       deal_category: a.dataset.dealCat || '',
       transport_type: 'beacon',
     });

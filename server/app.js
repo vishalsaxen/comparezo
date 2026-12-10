@@ -25,6 +25,7 @@ const { createQuickCommerce } = require('./quickcommerce');
 const { createAssistant } = require('./assistant');
 const { createAnalytics, todayIndia, addDays } = require('./analytics');
 const { createHomeCharts } = require('./home-charts');
+const { createPriceSearch } = require('./price-search');
 const { createPhoneAuth, createSpins } = require('./spin');
 const { createDealClicks, subidFor } = require('./deal-clicks');
 const { createLinkRouting } = require('./link-routing');
@@ -40,7 +41,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -273,7 +274,10 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     else notConnected['Quick commerce'] = 'Set QCOM_API_KEY (from quickcommerceapi.com) to search Blinkit, Zepto, Swiggy Instamart and BigBasket. Each search uses 1 credit per app.';
     notConnected.EarnKaro = 'EarnKaro only turns links into commission links. It has no product search, so stores you reach through EarnKaro are added by pasting their link.';
     storeSearch = createStoreSearch(db, { sources, notConnected });
+    // Shoppers' price search: the same sources, but quick commerce only if the owner allows it (each search spends credits).
+    if (!publicSearch) publicSearch = createStoreSearch(db, { sources: sources.filter(s => s.name !== 'Quick commerce' || publicQuickCommerce), notConnected });
   }
+  if (!publicSearch) publicSearch = storeSearch;
   app.get('/api/admin/store-search', requireAdmin, async (req, res) => res.json(await storeSearch.search(req.query.q)));
 
   // ---------- Shopping assistant (server/assistant.js; settings on /assistant.html) ----------
@@ -441,6 +445,30 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   app.get('/api/admin/spin-players', requireAdmin, (_req, res) => res.json(spins.list()));
   app.get('/api/admin/admitad/check', requireAdmin, async (_req, res) => res.json(await admitad.check()));
   const gone = res => res.status(404).type('text/plain').send('This deal is no longer available.');
+  // ---------- "Compare prices for any product" (server/price-search.js), on the Comparezo tab ----------
+  const priceSearch = createPriceSearch(db, { search: q => publicSearch.search(q), clock, onChange });
+  const clientIp = req => String(req.get('x-forwarded-for') || req.ip || '').split(',')[0].trim();
+  app.get('/api/price-search', async (req, res) => {
+    try {
+      const r = await priceSearch.find(req.query.q, { ip: clientIp(req), owner: isOwner(req) });
+      if (r.error) return res.status(r.status || 400).json({ error: r.error });
+      res.json(r);
+    } catch (e) { console.error('Price search:', e.message); res.status(502).json({ error: 'The price search is not answering right now. Please try again in a minute.' }); }
+  });
+  app.get('/api/price-search/popular', (_req, res) => { res.set('Cache-Control', 'public, max-age=600'); res.json({ popular: priceSearch.popular(8) }); });
+  app.get('/api/go/price/:key/:id', async (req, res) => {
+    const l = priceSearch.link(req.params.key, req.params.id);
+    if (!l) return res.status(404).type('text/plain').send('This price is no longer available. Please search again.');
+    dealClicks.record(req, { deal: `price-${req.params.key}-${req.params.id}`, title: l.title, store: l.store });
+    res.redirect(302, await commissionLink(l.url).catch(() => l.url) || l.url);
+  });
+  app.get('/api/admin/price-search', requireAdmin, (_req, res) => res.json(priceSearch.adminState()));
+  app.patch('/api/admin/price-search', requireAdmin, (req, res) => {
+    const r = priceSearch.setLimit((req.body || {}).dailyLimit);
+    if (r.error) return res.status(400).json({ error: r.error });
+    res.json(r);
+  });
+
   app.get('/api/go/deal/:id', async (req, res) => {
     const d = db.prepare('SELECT id, title, store, url, category FROM my_deals WHERE id = ?').get(Number(req.params.id));
     if (!d) return gone(res);

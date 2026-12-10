@@ -14,11 +14,11 @@
 <title>Add deals · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-09a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-10a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body>
-<script src="/gate.js?v=2026-12-09a"></script>
+<script src="/gate.js?v=2026-12-10a"></script>
 <header class="top">
   <div class="wrap top-row">
     <a class="logo" href="/" aria-label="Comparezo home">
@@ -73,6 +73,19 @@
           <a href="https://quickcommerceapi.com/dashboard" target="_blank" rel="noopener noreferrer">QuickCommerce API credits</a>
           <span class="hint">(opens a new tab; sign in to that site)</span>
         </span>
+      </div>
+      <div class="src-note usage-links" id="psAdmin" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <div style="flex:1">
+          <span><strong>Shoppers' price searches</strong> (the "Compare prices for any product" box on the Comparezo tab): <span id="psToday"></span></span>
+          <form class="ps-limit" id="psLimitForm">
+            <label for="psLimit">Live searches allowed per day</label>
+            <input id="psLimit" type="number" min="0" max="500" step="1" style="width:90px">
+            <button class="btn btn-ghost small" type="submit">Save</button>
+            <span class="hint">Answers are reused for 6 hours, so a repeat search costs nothing. 0 = only saved answers. You (signed in here) are never limited.</span>
+          </form>
+          <div class="hint" id="psRecent"></div>
+        </div>
       </div>
       <div class="src-note usage-links aff-links" id="affiliateLinks">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>
@@ -245,6 +258,6 @@
 <div class="toast-pop" id="toast" role="status" hidden></div>
 <script src="/sheet.js"></script>
 <script src="/cat-icons.js?v=2026-11-26a"></script>
-<script src="/products-admin.js?v=2026-12-04a"></script>
+<script src="/products-admin.js?v=2026-12-10a"></script>
 </body>
 </html>
