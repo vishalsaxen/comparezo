@@ -1,0 +1,86 @@
+// "Compare prices for any product" on the Comparezo tab: the shopper types a product and sees each
+// store's price, cheapest first, with Buy links (server/price-search.js does the searching and limits).
+(() => {
+const form = document.getElementById('psForm');
+if (!form) return;
+const API = window.CZ_API || '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rs = n => '₹' + Number(n).toLocaleString('en-IN');
+const ago = iso => {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 120 ? 'an hour ago' : m < 1440 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`;
+};
+let busy = false;
+
+function chips(list, label) {
+  $('psPopular').innerHTML = list && list.length
+    ? `<span class="sub">${esc(label)}</span>${list.map(q => `<button type="button" class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}` : '';
+}
+function loadPopular() {
+  fetch(API + '/api/price-search/popular').then(r => r.ok ? r.json() : null).then(d => { if (d && !$('psOut').innerHTML) chips(d.popular, 'Popular:'); }).catch(() => {});
+}
+
+function render(d) {
+  if (d.limited) {
+    $('psOut').innerHTML = `<div class="ps-note">Today's live price searches are used up. Please try again tomorrow${d.popular && d.popular.length ? ', or pick a product other shoppers checked recently:' : '.'}</div>`;
+    chips(d.popular, 'Recently checked:');
+    return;
+  }
+  const rows = d.results || [];
+  if (!rows.length) {
+    $('psOut').innerHTML = `<div class="ps-note">No store prices found for “${esc(d.q)}”. Check the spelling, or try fewer words${d.suggest ? `, for example <button type="button" class="linkish" data-q="${esc(d.suggest)}">${esc(d.suggest)}</button>` : ''}.</div>`;
+    return;
+  }
+  const best = rows.find(r => r.id === d.best) || rows[0];
+  const go = r => `${API}/api/go/price/${encodeURIComponent(d.key)}/${r.id}`;
+  const exactN = rows.filter(r => r.match === 'exact').length;
+  $('psOut').innerHTML = `
+    <div class="ps-best">
+      ${best.image ? `<img src="${esc(best.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+      <div class="ps-best-txt">
+        <div class="eyebrow">Lowest price${best.match === 'exact' ? '' : ' (close match)'}</div>
+        <div class="ps-best-price">${rs(best.price)} <span class="sub">at</span> ${esc(best.store)}</div>
+        <div class="sub ps-t">${esc(best.title)}</div>
+      </div>
+      <a class="btn btn-brand" href="${esc(go(best))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(best.store)}">Buy at ${esc(best.store)} ↗</a>
+    </div>
+    <div class="ps-meta sub">${rows.length} listing${rows.length === 1 ? '' : 's'} from ${d.stores} store${d.stores === 1 ? '' : 's'} · ${exactN ? `${exactN} exact match${exactN === 1 ? '' : 'es'}` : 'no exact match, showing close ones'} · checked ${esc(ago(d.checkedAt))}${d.stale ? ' (today\'s live searches are used up, so this is an earlier check)' : ''}</div>
+    <ol class="ps-list">${rows.map(r => `<li class="${r.id === best.id ? 'is-best' : ''}">
+      <span class="ps-img">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>
+      <span class="ps-info"><b>${esc(r.store)}</b> <span class="ps-badge ${r.match}">${r.match === 'exact' ? 'Exact match' : 'Close match'}</span>${r.why ? ` <span class="sub">${esc(r.why)}</span>` : ''}<span class="sub ps-t">${esc(r.title)}</span></span>
+      <span class="ps-price"><b>${rs(r.price)}</b>${r.mrp ? `<s class="sub">${rs(r.mrp)}</s>` : ''}</span>
+      <a class="btn btn-ghost small" href="${esc(go(r))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(r.store)}">Buy ↗</a>
+    </li>`).join('')}</ol>
+    <p class="sub ps-foot">Prices from Google Shopping India and store feeds. The store's own page has the final price, delivery and offers. Comparezo may earn a commission when you buy.</p>`;
+}
+
+async function run(q) {
+  q = String(q || '').trim();
+  if (!q || busy) return;
+  $('psQ').value = q;
+  busy = true; $('psGo').disabled = true;
+  chips([], '');
+  const t0 = Date.now();
+  const tick = () => { $('psOut').innerHTML = `<div class="ps-note ps-loading">Checking store prices for “${esc(q)}”… ${Math.round((Date.now() - t0) / 1000)} s</div>`; };
+  tick(); const timer = setInterval(tick, 1000);
+  const ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), 90000);
+  try {
+    const r = await fetch(`${API}/api/price-search?q=${encodeURIComponent(q)}`, { signal: ctl.signal });
+    const d = await r.json().catch(() => ({}));
+    clearInterval(timer);
+    if (!r.ok) { $('psOut').innerHTML = `<div class="ps-note">${esc(d.error || 'Something went wrong. Please try again.')}</div>`; return; }
+    render(d);
+    if (window.gtag) window.gtag('event', 'price_search', { search_term: q, results: (d.results || []).length, cached: !!d.cached });
+  } catch (e) {
+    clearInterval(timer);
+    $('psOut').innerHTML = `<div class="ps-note">${e.name === 'AbortError' ? 'The stores took too long to answer. Please try again.' : 'Could not reach Comparezo. Check your connection and try again.'}</div>`;
+  } finally { clearTimeout(stop); busy = false; $('psGo').disabled = false; }
+}
+
+form.addEventListener('submit', e => { e.preventDefault(); run($('psQ').value); });
+document.getElementById('priceSearch').addEventListener('click', e => {
+  const b = e.target.closest('[data-q]'); if (b) run(b.dataset.q);
+});
+loadPopular();
+})();

@@ -62,7 +62,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
-<link rel="stylesheet" href="/styles.css?v=2026-12-09a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-10a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -82,7 +82,7 @@
   </div>
 </div>
 <script>document.documentElement.classList.add('gated');</script>
-<script src="/gate.js?v=2026-12-09a"></script>
+<script src="/gate.js?v=2026-12-10a"></script>
 <header class="top">
   <div class="wrap top-row">
     <a class="logo" href="#compare" aria-label="Comparezo home">
@@ -125,6 +125,26 @@
       <div class="panel vc-card" id="visitorsCard" hidden></div>
       <!-- Category icons: tap one to see its products without typing. "All categories" opens the full menu. -->
       <div class="cat-strip" id="catStrip" role="group" aria-label="Browse by category"></div>
+    </section>
+
+    <!-- Compare prices for any product (public/price-search.js, server/price-search.js): live store prices from Google Shopping India. -->
+    <section class="wrap ps" id="priceSearch" aria-labelledby="psTitle">
+      <div class="panel ps-panel">
+        <div class="ps-head">
+          <div>
+            <div class="eyebrow">New · price comparison</div>
+            <h2 id="psTitle">Compare prices for any product</h2>
+            <p class="sub">Type a product and see what each store charges, cheapest first.</p>
+          </div>
+        </div>
+        <form class="search ps-form" id="psForm" role="search">
+          <svg class="search-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="psQ" type="search" aria-label="Product to compare" placeholder="e.g. Google Pixel 11 128GB, boAt Airdopes 141" autocomplete="off" enterkeyhint="search" maxlength="100">
+          <button class="btn btn-brand" type="submit" id="psGo">Find prices</button>
+        </form>
+        <div class="chips ps-popular" id="psPopular" aria-label="Popular searches"></div>
+        <div id="psOut" aria-live="polite"></div>
+      </div>
     </section>
 
     <!-- Deals from Super Saver Deals, grouped by store. Laptop: stores on the left, that store's deals on the right (sticky). Phone: store cards; tapping one opens its deals full screen. -->
@@ -267,5 +287,6 @@
 <script src="/app.js?v=2026-12-09a"></script>
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
 <script src="/visitors-chart.js?v=2026-12-08a"></script>
+<script src="/price-search.js?v=2026-12-10a"></script>
 </body>
 </html>

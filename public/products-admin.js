@@ -983,6 +983,21 @@ const dSuggest = suggestFrom($('d-title'), $('d-suggest'), dSel, 'deal');
 void rSuggest;
 
 /* Unlock */
+// Shoppers' price searches: today's use, the daily limit for live searches, recent searches.
+function renderPs(r) {
+  const t = r.today || {};
+  $('psToday').textContent = `today ${t.fresh || 0} live of ${r.dailyLimit} allowed, ${t.cached || 0} answered from saved results${t.limited ? `, ${t.limited} after the limit` : ''}.`;
+  $('psLimit').value = r.dailyLimit;
+  $('psRecent').textContent = r.recent && r.recent.length ? 'Recent: ' + r.recent.slice(0, 10).map(x => `${x.q} (${x.hits}×)`).join(' · ') : 'No shopper searches yet.';
+  $('psAdmin').hidden = false;
+}
+async function loadPs() { try { renderPs(await call('GET', '/api/admin/price-search')); } catch { /* older server */ } }
+$('psLimitForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { renderPs(await call('PATCH', '/api/admin/price-search', { dailyLimit: Number($('psLimit').value) })); toast('Daily limit saved.'); }
+  catch (err) { toast(err.message); }
+});
+
 async function unlock() {
   try {
     await call('POST', '/api/admin/check');
@@ -990,7 +1005,7 @@ async function unlock() {
     // Manual products are switched off: the Comparezo tab now shows the deals from Super Saver Deals.
     // The product forms stay in the page (hidden) so they can be brought back by un-hiding them here.
     $('keyForm').hidden = true;
-    loadList(); loadMyDeals(); loadNeeds();
+    loadList(); loadMyDeals(); loadNeeds(); loadPs();
   } catch (err) {
     $('keyStatus').className = 'err';
     $('keyStatus').textContent = err.status === 403 ? 'Adding products is turned off. Set ADMIN_KEY on the server first.' : 'That key is not right.';
