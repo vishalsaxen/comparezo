@@ -62,7 +62,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"></noscript>
-<link rel="stylesheet" href="/styles.css?v=2026-12-10a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-11a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -85,6 +85,11 @@
 <script src="/gate.js?v=2026-12-10a"></script>
 <header class="top">
   <div class="wrap top-row">
+    <!-- Like Comparezo (public/like.js, /api/likes): one like per visitor, count shown under the thumb. -->
+    <button type="button" class="like-btn" id="likeBtn" aria-pressed="false" aria-label="Like Comparezo" title="Like Comparezo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="like-fill" d="M2 21h3.5V9.5H2V21zm19.4-9.6c.2-.4.3-.9.3-1.4 0-1.6-1.3-2.8-2.8-2.8h-4.5l.7-3.4v-.3c0-.5-.2-1-.6-1.3L13.5 1 7.6 7c-.3.3-.5.8-.5 1.3V18.7c0 1.3 1 2.3 2.3 2.3h7.5c.9 0 1.7-.6 2.1-1.4l2.4-5.7v-2.5z"/></svg>
+      <span class="like-n" id="likeN">&nbsp;</span>
+    </button>
     <a class="logo" href="#compare" aria-label="Comparezo home">
       <img class="logo-pic" src="/zoe.jpg" alt="" width="44" height="44" fetchpriority="high">
       <span class="wm" aria-hidden="true"><span class="wm-c">Compare</span><span class="wm-st"><span class="wm-z">zo</span><span class="wm-e">E</span></span></span>
@@ -288,5 +293,6 @@
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
 <script src="/visitors-chart.js?v=2026-12-08a"></script>
 <script src="/price-search.js?v=2026-12-10a"></script>
+<script src="/like.js?v=2026-12-11a"></script>
 </body>
 </html>

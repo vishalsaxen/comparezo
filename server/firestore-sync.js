@@ -31,6 +31,7 @@ const TABLES = [
   ['price_searches', ['key']],
   ['price_search_usage', ['day']],
   ['price_search_settings', ['key']],
+  ['site_likes', ['visitor']],
 ];
 
 const docId = (key, row) => key.length === 1 && Number.isInteger(row[key[0]])

@@ -950,3 +950,19 @@ body.sheet-open{overflow:hidden}
   .ps-img{width:44px; height:44px}
 }
 .ps-limit{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0}
+/* ---------- Like Comparezo: thumb to the left of the logo picture, count underneath ---------- */
+.like-btn{display:flex; flex-direction:column; align-items:center; gap:1px; background:none; border:0; padding:4px 6px 0; margin:.4em 2px 0 0; cursor:pointer; color:var(--muted); align-self:center; flex:none; font:inherit}
+.like-btn svg{width:28px; height:28px; display:block; transition:transform .15s}
+.like-btn .like-fill{fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round}
+.like-btn:hover{color:var(--brand)}
+.like-btn:hover svg{transform:rotate(-8deg)}
+.like-btn.on{color:var(--brand)}
+.like-btn.on .like-fill{fill:var(--brand)}
+.like-btn:focus-visible{outline:2px solid var(--brand); outline-offset:2px; border-radius:8px}
+.like-n{font-size:12px; font-weight:800; line-height:1; min-width:2ch; text-align:center; font-variant-numeric:tabular-nums; color:var(--ink)}
+.like-btn.pop svg{animation:like-pop .45s ease}
+@keyframes like-pop{0%{transform:scale(1)} 35%{transform:scale(1.35) rotate(-12deg)} 70%{transform:scale(.92)} 100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.like-btn.pop svg{animation:none}}
+@media (max-width:720px){.like-btn svg{width:24px; height:24px} .like-btn{padding:2px 4px 0}}
+.top-row > .like-btn + .logo{margin-left:-16px}
+@media (max-width:720px){.top-row > .like-btn + .logo{margin-left:-6px}}
