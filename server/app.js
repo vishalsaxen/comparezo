@@ -26,6 +26,7 @@ const { createAssistant } = require('./assistant');
 const { createAnalytics, todayIndia, addDays } = require('./analytics');
 const { createHomeCharts } = require('./home-charts');
 const { createPriceSearch } = require('./price-search');
+const { createLikes } = require('./likes');
 const { createPhoneAuth, createSpins } = require('./spin');
 const { createDealClicks, subidFor } = require('./deal-clicks');
 const { createLinkRouting } = require('./link-routing');
@@ -461,6 +462,15 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     if (!l) return res.status(404).type('text/plain').send('This price is no longer available. Please search again.');
     dealClicks.record(req, { deal: `price-${req.params.key}-${req.params.id}`, title: l.title, store: l.store });
     res.redirect(302, await commissionLink(l.url).catch(() => l.url) || l.url);
+  });
+  // ---------- "Like Comparezo" thumb beside the logo (server/likes.js) ----------
+  const likes = createLikes(db, { clock, onChange });
+  app.get('/api/likes', (req, res) => { res.set('Cache-Control', 'no-store'); res.json(likes.get(String(req.query.id || ''))); });
+  app.post('/api/likes', (req, res) => {
+    const { id, like } = req.body || {};
+    const r = likes.set(id, like, clientIp(req));
+    if (r.error) return res.status(r.status).json({ error: r.error, ...likes.get(id) });
+    res.json(r);
   });
   app.get('/api/admin/price-search', requireAdmin, (_req, res) => res.json(priceSearch.adminState()));
   app.patch('/api/admin/price-search', requireAdmin, (req, res) => {

@@ -132,6 +132,8 @@ CREATE TABLE IF NOT EXISTS visitor_chart (key TEXT PRIMARY KEY, value TEXT NOT N
 CREATE TABLE IF NOT EXISTS price_searches (key TEXT PRIMARY KEY, q TEXT NOT NULL, result TEXT NOT NULL, links TEXT, at TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS price_search_usage (day TEXT PRIMARY KEY, fresh INTEGER NOT NULL DEFAULT 0, cached INTEGER NOT NULL DEFAULT 0, limited INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS price_search_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- "Like Comparezo" thumb (server/likes.js): one row per liker, keyed by a hash of the browser's random id.
+CREATE TABLE IF NOT EXISTS site_likes (visitor TEXT PRIMARY KEY, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS assistant_usage (
   day TEXT PRIMARY KEY,           -- YYYY-MM-DD, India time
   messages INTEGER NOT NULL DEFAULT 0,
