@@ -197,7 +197,7 @@ function renderStore() {
         <div class="v-price">${offLabel(b) ? `<span class="big num">${esc(offLabel(b))}</span>` : ''}<span class="v-store">${esc(b.title)}</span></div>
         <div class="sub">${b.code ? `Use code <button type="button" class="code-chip" data-copy="${esc(b.code)}">${esc(b.code)} ⧉</button> at checkout.` : 'No code needed, the price drops on the store.'}${b.endsAt ? ` Ends ${esc(fmtDay(b.endsAt.slice(0, 10)))}.` : ''}</div>
       </div>
-      ${getBtn(b, 'btn-brand v-buy')}
+      ${getBtn(b, 'btn-brand v-buy')}${shareDeal(b, 'v-share')}
     </div>
     <div class="toolbar"><h3 class="o-title">${g.deals.length === 1 ? 'The only deal here' : `All ${g.deals.length} deals at ${esc(g.store)}`}</h3></div>
     <ul class="olist">${g.deals.map((d, i) => dealRow(d, i === 0)).join('')}</ul>
@@ -270,7 +270,7 @@ async function loadNewArrivals() {
     const c = catStyle(p.category);
     const img = p.image ? `<div class="img" style="background-image:url('${esc(p.image)}');background-size:contain;background-repeat:no-repeat;background-color:#fff"></div>` : `<div class="img" style="background:${c.c}"><svg viewBox="0 0 24 24" aria-hidden="true">${c.i}</svg></div>`;
     const link = p.url ? `<a class="btn" href="${esc((p.url.startsWith('/api/') ? (window.CZ_API || '') : '') + p.url)}" target="_blank" rel="noopener sponsored">View on ${esc(p.store)}</a>` : '';
-    return `<article class="lcard">${img}<div class="body"><div class="price num">${inr(p.price)}</div><div class="t">${esc(p.name)}</div><div class="sub">${sdot(p.store)}${esc(p.store)} · ${ago(p.arrived_at)}</div><div class="row"><span class="sub">${esc(catLabel(p.category, p.sub_category))}</span>${link}</div></div></article>`;
+    return `<article class="lcard">${img}${shareDeal(d, 'icon-only on-img')}<div class="body"><div class="price num">${inr(p.price)}</div><div class="t">${esc(p.name)}</div><div class="sub">${sdot(p.store)}${esc(p.store)} · ${ago(p.arrived_at)}</div><div class="row"><span class="sub">${esc(catLabel(p.category, p.sub_category))}</span>${link}</div></div></article>`;
   }).join('');
   // Only show the section once a store feed is connected and has something new.
   $('new').hidden = !data.items.length;
@@ -373,13 +373,21 @@ document.addEventListener('error', e => {
   box.classList.remove('logo');
   img.outerHTML = dealTileHtml(box.dataset.name);
 }, true);
+// "Share on WhatsApp" for a deal: the message names the deal and links to that store's deals on Comparezo.
+const SITE = 'https://comparezo.giazonest.com';
+function shareDeal(d, cls = '') {
+  if (!window.czShare || !d.store) return '';
+  const off = offLabel(d), url = `${SITE}/?utm_source=whatsapp&utm_medium=share#deals/store/${CzCat.slug(d.store)}`;
+  const text = `${off ? off + ': ' : ''}${d.title} at ${d.store}${d.code ? ` (code ${d.code})` : ''}. Found on Comparezo:`;
+  return `<a class="wa-btn ${cls}" href="${esc(window.czShare(text, url))}" target="_blank" rel="noopener" data-share="deal" data-share-id="${esc(d.store)}" aria-label="Share this deal on WhatsApp" title="Share on WhatsApp">${window.czWaIcon}<span>Share</span></a>`;
+}
 const dealCard = d => {
   const img = `<div class="img deal-img${d.image && d.imageKind === 'logo' ? ' logo' : ''}" data-name="${esc(d.store || d.title)}">${d.image
     ? `<img src="${esc(d.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : dealTileHtml(d.store || d.title)}</div>`;
   const ends = d.endsAt ? ` · ends ${esc(fmtDay(d.endsAt.slice(0, 10)))}` : '';
   const code = d.code ? `<span class="chip" title="Coupon code">${esc(d.code)}</span>` : '<span class="sub">No code needed</span>';
   const path = d.category ? `<div class="card-path">${esc(d.category === WHOLE ? 'Whole store sale' : catLabel(d.category, d.subCategory))}</div>` : '';
-  return `<article class="lcard">${img}<div class="body">${path}<div class="t">${esc(d.title)}</div><div class="sub">${d.store ? sdot(d.store) + esc(d.store) : ''}${ends}</div><div class="row">${code}<a class="btn" href="${esc((d.url.startsWith('/api/') ? (window.CZ_API || '') : '') + d.url)}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(d.store || '')}" data-deal-cat="${esc(d.category || '')}">Get deal</a></div></div></article>`;
+  return `<article class="lcard">${img}${shareDeal(d, 'icon-only on-img')}<div class="body">${path}<div class="t">${esc(d.title)}</div><div class="sub">${d.store ? sdot(d.store) + esc(d.store) : ''}${ends}</div><div class="row">${code}<a class="btn" href="${esc((d.url.startsWith('/api/') ? (window.CZ_API || '') : '') + d.url)}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(d.store || '')}" data-deal-cat="${esc(d.category || '')}">Get deal</a></div></div></article>`;
 };
 // Deal cards are drawn only while Super Saver Deals is open, a page at a time: drawing all of them
 // (over a thousand) on the home page made phones freeze while it loaded. More are added as you scroll.

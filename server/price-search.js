@@ -17,6 +17,8 @@ const KEEP = 300;               // saved answers kept (oldest dropped)
 const SHOW = 12;                // listings shown to shoppers
 const PER_IP = 8, IP_WINDOW = 10 * 60_000;
 const DEFAULT_LIMIT = 20;
+const SEED_MAX = 30;             // products per seeding list
+const MIN_STORES = 3;            // a /price/ page needs this many different stores
 const indiaDay = t => new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
 // The same product however it is typed: "Pixel 11 128 GB" and "pixel 11 128gb" share one saved answer.
@@ -26,7 +28,7 @@ function createPriceSearch(db, { search, clock = () => Date.now(), onChange = nu
   const get = k => { const r = db.prepare('SELECT value FROM price_search_settings WHERE key = ?').get(k); return r ? JSON.parse(r.value) : null; };
   const put = (k, v) => db.prepare('INSERT INTO price_search_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, JSON.stringify(v));
   const dailyLimit = () => { const v = get('dailyLimit'); return Number.isInteger(v) && v >= 0 ? v : DEFAULT_LIMIT; };
-  const today = () => db.prepare('SELECT fresh, cached, limited FROM price_search_usage WHERE day = ?').get(indiaDay(clock())) || { fresh: 0, cached: 0, limited: 0 };
+  const today = () => db.prepare('SELECT fresh, cached, limited, owner FROM price_search_usage WHERE day = ?').get(indiaDay(clock())) || { fresh: 0, cached: 0, limited: 0, owner: 0 };
   const count = col => db.prepare(`INSERT INTO price_search_usage (day, ${col}) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET ${col} = ${col} + 1`).run(indiaDay(clock()));
   const saved = key => { const r = db.prepare('SELECT q, result, at FROM price_searches WHERE key = ?').get(key); return r ? { q: r.q, result: JSON.parse(r.result), at: r.at } : null; };
 
@@ -67,7 +69,7 @@ function createPriceSearch(db, { search, clock = () => Date.now(), onChange = nu
       if (old) return { q: old.q, key, cached: true, stale: true, checkedAt: old.at, ...old.result };
       return { q, limited: true, popular: popular(8) };
     }
-    count('fresh');
+    count(owner ? 'owner' : 'fresh');   // the owner's searches don't use up the shoppers' daily allowance
     const r = await search(q);
     const result = shape(r);
     // Keep the store links on the server only; shoppers get /api/go/price/... links.
@@ -96,8 +98,54 @@ function createPriceSearch(db, { search, clock = () => Date.now(), onChange = nu
       .filter(r => (JSON.parse(r.result).results || []).length).slice(0, n).map(r => r.q);
   }
 
+  // Saved searches worth their own page (/price/<slug>/, built daily by scripts/seo-pages.js): at least
+  // MIN_STORES different stores, checked in the last 30 days. One per product name, the most asked kept.
+  function pages(n = 300) {
+    const since = new Date(clock() - 30 * 86_400_000).toISOString();
+    const seen = new Set(), out = [];
+    for (const r of db.prepare('SELECT key, q, result, at, hits FROM price_searches WHERE at >= ? ORDER BY hits DESC, at DESC').all(since)) {
+      const res = JSON.parse(r.result);
+      const stores = new Set((res.results || []).map(x => String(x.store || '').toLowerCase())).size;
+      const name = words(r.q).join(' ');
+      if (stores < MIN_STORES || seen.has(name)) continue;
+      seen.add(name);
+      out.push({ key: r.key, q: r.q, checkedAt: r.at, hits: r.hits, results: res.results, best: res.best, stores });
+      if (out.length >= n) break;
+    }
+    return out;
+  }
+
+  // Seeding the /price/ pages: the owner pastes product names and they are searched one after another in
+  // the background (a search can take 20 s, so a long list would time out as one request). Owner searches
+  // skip the shoppers' daily limit; each one that isn't already saved spends one Google Shopping search.
+  let seedJob = null;
+  function seed(list) {
+    if (seedJob && seedJob.running) return { error: 'A list is already being searched. Wait for it to finish.' };
+    const seen = new Set(), queries = [];
+    for (const raw of Array.isArray(list) ? list : String(list || '').split(/\r?\n|,/)) {
+      const q = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 100), k = keyOf(q);
+      if (q && k && !seen.has(k)) { seen.add(k); queries.push(q); }
+    }
+    if (!queries.length) return { error: 'Type at least one product name, one per line.' };
+    if (queries.length > SEED_MAX) return { error: `At most ${SEED_MAX} products at a time (you sent ${queries.length}).` };
+    seedJob = { running: true, startedAt: new Date(clock()).toISOString(), total: queries.length, done: [] };
+    const job = seedJob;
+    (async () => {
+      for (const q of queries) {
+        try {
+          const r = await find(q, { owner: true });
+          const stores = r.error ? 0 : r.stores || 0;
+          job.done.push({ q, stores, results: (r.results || []).length, cached: !!r.cached, page: stores >= MIN_STORES, ...(r.error ? { error: r.error } : {}) });
+        } catch (e) { job.done.push({ q, stores: 0, results: 0, page: false, error: e.message }); }
+      }
+      job.running = false;
+    })();
+    return seedState();
+  }
+  const seedState = () => seedJob ? { running: seedJob.running, total: seedJob.total, startedAt: seedJob.startedAt, done: seedJob.done } : null;
+
   function adminState() {
-    return { dailyLimit: dailyLimit(), today: today(), cacheHours: CACHE_HOURS,
+    return { dailyLimit: dailyLimit(), today: today(), cacheHours: CACHE_HOURS, seed: seedState(), seedMax: SEED_MAX, pages: pages().length,
       recent: db.prepare('SELECT q, at, hits FROM price_searches ORDER BY at DESC LIMIT 15').all() };
   }
   function setLimit(n) {
@@ -107,7 +155,7 @@ function createPriceSearch(db, { search, clock = () => Date.now(), onChange = nu
     return adminState();
   }
 
-  return { find, link, popular, adminState, setLimit };
+  return { find, link, popular, pages, adminState, setLimit, seed, saved: key => saved(key) };
 }
 
 module.exports = { createPriceSearch, keyOf, CACHE_HOURS, DEFAULT_LIMIT };

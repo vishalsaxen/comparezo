@@ -14,11 +14,11 @@
 <title>Add deals · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-11a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-12a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body>
-<script src="/gate.js?v=2026-12-10a"></script>
+<script src="/gate.js?v=2026-12-12a"></script>
 <header class="top">
   <div class="wrap top-row">
     <a class="logo" href="/" aria-label="Comparezo home">
@@ -85,6 +85,17 @@
             <span class="hint">Answers are reused for 6 hours, so a repeat search costs nothing. 0 = only saved answers. You (signed in here) are never limited.</span>
           </form>
           <div class="hint" id="psRecent"></div>
+          <form class="seed-box" id="seedForm">
+            <label for="seedList"><strong>Build price pages for Google</strong>: one product per line (up to 30). Each is searched now; a product with 3 or more store prices gets its own page at <code>/price/&lt;product&gt;/</code> after the next daily site build. Each new product uses one Google Shopping search (repeats within 6 hours are free), and doesn't count against the shoppers' daily limit.</label>
+            <textarea id="seedList" placeholder="iPhone 17 128GB&#10;boAt Airdopes 141&#10;Milton Duo DLX 1000&#10;Philips HL7756 mixer grinder"></textarea>
+            <span><button class="btn btn-ghost small" type="submit" id="seedGo">Search these now</button> <span class="hint" id="seedPages"></span></span>
+            <div class="seed-out" id="seedOut"></div>
+          </form>
+          <div class="seed-box" id="alertAdmin">
+            <span><strong>Price-drop email alerts</strong>: <span id="alertSummary">loading…</span></span>
+            <span><button class="btn btn-ghost small" type="button" id="alertCheck">Check prices and send alerts now</button></span>
+            <div class="hint" id="alertRecent"></div>
+          </div>
         </div>
       </div>
       <div class="src-note usage-links aff-links" id="affiliateLinks">
@@ -258,6 +269,6 @@
 <div class="toast-pop" id="toast" role="status" hidden></div>
 <script src="/sheet.js"></script>
 <script src="/cat-icons.js?v=2026-11-26a"></script>
-<script src="/products-admin.js?v=2026-12-10a"></script>
+<script src="/products-admin.js?v=2026-12-12a"></script>
 </body>
 </html>

@@ -63,6 +63,16 @@ function indiaDate(now = new Date()) {
 }
 const fmtDay = iso => { const d = new Date(iso + 'T00:00:00Z'); return isNaN(d) ? '' : `${d.getUTCDate()} ${d.toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' })}`; };
 
+// The product name for headings, from what the shopper typed: words capitalised, sizes in capitals,
+// and a few brand spellings kept (iPhone, iPad, boAt, OnePlus).
+const BRANDS = { iphone: 'iPhone', ipad: 'iPad', imac: 'iMac', airpods: 'AirPods', macbook: 'MacBook', boat: 'boAt', oneplus: 'OnePlus', iqoo: 'iQOO', realme: 'realme', jbl: 'JBL', lg: 'LG', hp: 'HP', tcl: 'TCL', mi: 'Mi', poco: 'POCO', pro: 'Pro', max: 'Max', ultra: 'Ultra', plus: 'Plus', fe: 'FE', '5g': '5G', '4g': '4G' };
+const productName = q => String(q || '').trim().split(/\s+/).map(w => {
+  const lw = w.toLowerCase();
+  if (BRANDS[lw]) return BRANDS[lw];
+  if (/^\d+(gb|tb|mb|mah|w|mm|inch|l|kg|g|ml)$/i.test(w)) return w.replace(/[a-z]+$/i, u => (/^(gb|tb|mb)$/i.test(u) ? u.toUpperCase() : u.toLowerCase() === 'mah' ? 'mAh' : u.toLowerCase()));
+  return w === lw ? lw.charAt(0).toUpperCase() + lw.slice(1) : w;
+}).join(' ');
+
 /* ---------- page shell ---------- */
 const TILE_COLORS = ['#0f766e', '#b45309', '#7c3aed', '#be123c', '#1d4ed8', '#15803d', '#a16207', '#0e7490'];
 const tileColor = name => { let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return TILE_COLORS[h % TILE_COLORS.length]; };
@@ -87,9 +97,9 @@ function breadcrumbLd(items) {
   return { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: items.map(([name, href], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + href })) };
 }
-function page({ urlPath, title, description, crumb, body, appLink }) {
+function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd }) {
   const url = SITE + urlPath;
-  const ld = JSON.stringify(breadcrumbLd(crumb)).replace(/</g, '\\u003c');
+  const ld = JSON.stringify(extraLd ? [breadcrumbLd(crumb), extraLd] : breadcrumbLd(crumb)).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -113,7 +123,7 @@ function page({ urlPath, title, description, crumb, body, appLink }) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/styles.css?v=2026-12-06d">
+<link rel="stylesheet" href="/styles.css?v=2026-12-12a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -128,6 +138,7 @@ function page({ urlPath, title, description, crumb, body, appLink }) {
       <a href="/stores/">Stores</a>
       <a href="/deals/">Categories</a>
       <a href="/compare/">Compare stores</a>
+      <a href="/price/">Prices</a>
       <a href="${appLink || '/#deals'}">Open Comparezo</a>
     </nav>
   </div>
@@ -149,7 +160,7 @@ const grid = list => `<div class="lgrid">${list.map(dealCard).join('')}</div>`;
 // pairs: [["Myntra", "Ajio"], …] from compare-pairs.json. Returns { files: { "stores/myntra/index.html": html }, urls }.
 // names: { "Gonoise": "Noise" } from compare-pairs.json: the name shoppers search for, used in titles and headings.
 // The page address and the app link stay on the feed's name, so links that already exist keep working.
-function buildPages({ deals, categories = [], pairs = [], names = {}, now = new Date() }) {
+function buildPages({ deals, categories = [], pairs = [], names = {}, prices = [], now = new Date() }) {
   const day = indiaDate(now);
   // Feeds send stray spaces ("DBCLIQ20  ", " Get GPS…"), so names, titles and codes are trimmed first.
   const live = (deals || []).filter(d => d && d.url)
@@ -350,21 +361,76 @@ ${cats.map(c => `<section class="sp-sec"><h2><a href="/deals/${c.key}/">${esc(c.
 <p class="lede">Which store gives you more today? Each comparison puts two stores' live deals, coupon codes and top discounts side by side.</p></section>
 <section class="sp-sec">${linkList(comps.map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]))}</section>` }), 0.8);
 
+  /* price pages: /price/<product>/ from the products shoppers searched in "Compare prices for any product" */
+  // Shoppers search "<product> price" and "<product> price in India" most, then "<product> lowest price".
+  const priceList = [];
+  const priceSeen = new Set();
+  for (const p of prices || []) {
+    const key = slug(p.q);
+    const rows = (p.results || []).filter(x => x && x.store && Number(x.price) > 0);
+    const nStores = new Set(rows.map(x => x.store.toLowerCase())).size;
+    if (!key || priceSeen.has(key) || nStores < MIN_DEALS) continue;
+    priceSeen.add(key);
+    const exact = rows.filter(x => x.match === 'exact');
+    const best = rows.find(x => x.id === p.best) || [...(exact.length ? exact : rows)].sort((a, b) => a.price - b.price)[0];
+    priceList.push({ key, name: productName(p.q), q: p.q, apiKey: p.key, rows: [...rows].sort((a, b) => (a.match === 'exact' ? 0 : 1) - (b.match === 'exact' ? 0 : 1) || a.price - b.price),
+      best, nStores, checked: String(p.checkedAt || '').slice(0, 10) || day.iso, hits: p.hits || 0 });
+  }
+  for (const P of priceList) {
+    const urlPath = `/price/${P.key}/`;
+    const lo = Math.min(...P.rows.map(x => x.price)), hi = Math.max(...P.rows.map(x => x.price));
+    const exactRows = P.rows.filter(x => x.match === 'exact');
+    const spread = exactRows.length > 1 ? Math.max(...exactRows.map(x => x.price)) - Math.min(...exactRows.map(x => x.price)) : 0;
+    const checkedLong = fmtDay(P.checked) + ' ' + P.checked.slice(0, 4);
+    const title = fitTitle(`${P.name} Price in India Today: Compare ${P.nStores} Stores`, `${P.name} Price in India: ${P.nStores} Stores`, `${P.name} Price in India`, `${P.name} Price`);
+    const description = clip(`${P.name} price in India from ${P.nStores} stores, lowest ${inr(P.best.price)} at ${P.best.store}`
+      + `${spread ? `, ${inr(spread)} less than the costliest` : ''}. Checked ${checkedLong} on Comparezo.`, 160);
+    const go = x => `${API}/api/go/price/${encodeURIComponent(P.apiKey)}/${encodeURIComponent(x.id)}`;
+    const rowsHtml = P.rows.map(x => `<tr${x === P.best ? ' class="sp-best-row"' : ''}><td><b>${esc(x.store)}</b>${x.match === 'exact' ? '' : ` <span class="sub">(close match${x.why ? `: ${esc(x.why)}` : ''})</span>`}<div class="sub">${esc(clip(x.title, 90))}</div></td>`
+      + `<td class="r num"><b>${inr(x.price)}</b>${x.mrp && x.mrp > x.price ? `<div class="sub"><s>${inr(x.mrp)}</s></div>` : ''}</td>`
+      + `<td class="r"><a class="btn btn-ghost small" href="${go(x)}" target="_blank" rel="sponsored nofollow noopener">Buy</a></td></tr>`).join('');
+    const others = priceList.filter(o => o !== P).slice(0, 10);
+    const faq = [
+      [`What is the lowest price of ${P.name} in India?`, `${inr(P.best.price)} at ${P.best.store}, when Comparezo checked on ${checkedLong}${P.best.match === 'exact' ? '' : ' (a close match, not the exact model you searched)'}.`],
+      [`Which stores sell ${P.name}?`, `${listWords([...new Set(P.rows.map(x => x.store))].slice(0, 8))}${P.nStores > 8 ? ' and more' : ''}. Prices range from ${inr(lo)} to ${inr(hi)}.`],
+      [`How often is this ${P.name} price updated?`, `Prices come from Google Shopping India and store feeds. This page is rebuilt every day; search again on Comparezo for the latest prices, and check the final price, delivery and offers on the store's page before you pay.`],
+    ];
+    const ld = { '@context': 'https://schema.org', '@type': 'Product', name: P.name,
+      ...(P.best.image && /^https:\/\//.test(P.best.image) ? { image: P.best.image } : {}),
+      offers: { '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: lo, highPrice: hi, offerCount: P.rows.length } };
+    const body = `<section class="hero sp-hero"><div class="eyebrow">Price comparison · checked ${esc(checkedLong)}</div>
+<h1>${esc(P.name)} price in India: compare ${P.nStores} stores</h1>
+<p class="lede">The lowest price Comparezo found is <b>${inr(P.best.price)} at ${esc(P.best.store)}</b>${spread ? `, <b>${inr(spread)}</b> less than the costliest store for the same product` : ''}. ${P.rows.length} listings, cheapest exact match first.</p>
+<p><a class="btn btn-brand" href="${go(P.best)}" target="_blank" rel="sponsored nofollow noopener">Buy at ${esc(P.best.store)} for ${inr(P.best.price)}</a> <a class="btn btn-ghost" href="/?q=${encodeURIComponent(P.q)}#compare">Today's prices &amp; price-drop alert</a>
+ <a class="wa-btn" href="${esc('https://wa.me/?text=' + encodeURIComponent(`${P.name}: ${inr(P.best.price)} at ${P.best.store}, cheapest of ${P.nStores} stores. Compare on Comparezo:\n${SITE}${urlPath}?utm_source=whatsapp&utm_medium=share`))}" target="_blank" rel="noopener">Share on WhatsApp</a></p></section>
+<div class="panel pad sp-table"><table class="top-table"><thead><tr><th scope="col">Store</th><th scope="col" class="r">Price</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
+${others.length ? `<section class="sp-sec"><h2>More price comparisons</h2>${linkList(others.map(o => [`${o.name} price`, `/price/${o.key}/`, `from ${inr(o.best.price)}`]))}</section>` : ''}
+<section class="sp-sec sp-faq"><h2>${esc(P.name)} price: common questions</h2>${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}</section>`;
+    add(urlPath, page({ urlPath, title, description, body, appLink: '/#compare', ld,
+      crumb: [['Comparezo', '/'], ['Prices', '/price/'], [P.name, urlPath]] }), 0.7);
+  }
+  if (priceList.length) add('/price/', page({ urlPath: '/price/', title: mkTitle('Compare Product Prices in India Across Stores'),
+    description: clip(`Prices from Indian online stores, side by side: ${listWords(priceList.slice(0, 3).map(p => p.name))} and more. Find the cheapest store on Comparezo.`, 160),
+    crumb: [['Comparezo', '/'], ['Prices', '/price/']],
+    body: `<section class="hero sp-hero"><div class="eyebrow">updated ${esc(day.long)}</div><h1>Compare product prices across Indian stores</h1>
+<p class="lede">Each page shows one product's price at every store we found, cheapest first. Don't see yours? <a href="/#compare">Search any product on Comparezo</a>.</p></section>
+<section class="sp-sec">${linkList(priceList.map(p => [`${p.name} price`, `/price/${p.key}/`, `${plural(p.nStores, 'store')}, from ${inr(p.best.price)}`]))}</section>` }), 0.8);
+
   /* the block on the home page (public/index.html, between the seo-links markers) */
   const home = `<section class="wrap sp-home" aria-label="Browse Comparezo">
   <h2>Browse coupons and deals</h2>
   <h3>Popular stores</h3>
   ${linkList([...popular.slice(0, 12).map(o => [`${o.name} coupons`, `/stores/${o.key}/`]), ['All stores', '/stores/']])}
-${comps.length ? `  <h3>Compare stores</h3>\n  ${linkList([...comps.slice(0, 6).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]), ['All comparisons', '/compare/']])}\n` : ''}${cats.length ? `  <h3>Deals by category</h3>\n  ${linkList([...[...cats].sort((x, y) => y.deals.length - x.deals.length).slice(0, 8).map(c => [`${c.name} deals`, `/deals/${c.key}/`]), ['All categories', '/deals/']])}\n` : ''}</section>`;
+${comps.length ? `  <h3>Compare stores</h3>\n  ${linkList([...comps.slice(0, 6).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]), ['All comparisons', '/compare/']])}\n` : ''}${priceList.length ? `  <h3>Compare prices</h3>\n  ${linkList([...priceList.slice(0, 8).map(p => [`${p.name} price`, `/price/${p.key}/`]), ['All price comparisons', '/price/']])}\n` : ''}${cats.length ? `  <h3>Deals by category</h3>\n  ${linkList([...[...cats].sort((x, y) => y.deals.length - x.deals.length).slice(0, 8).map(c => [`${c.name} deals`, `/deals/${c.key}/`]), ['All categories', '/deals/']])}\n` : ''}</section>`;
 
-  return { files, urls, day, home, counts: { stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
+  return { files, urls, day, home, counts: { prices: priceList.length, stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
 }
 
 function sitemap(urls, today) {
   const all = [{ loc: SITE + '/', priority: 1.0 }, ...urls];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- Made by scripts/seo-pages.js on every deploy. "/" is the app; the rest are the store, category and
-     comparison pages. Owner pages (Add deals, categories, earnings, spin players, assistant admin) are left out on purpose. -->
+     comparison and price pages. Owner pages (Add deals, categories, earnings, spin players, assistant admin) are left out on purpose. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${all.map(u => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>${u.priority.toFixed(1)}</priority>\n  </url>`).join('\n')}
 </urlset>
@@ -391,7 +457,7 @@ async function main(argv) {
   const out = path.join(__dirname, '..', 'public');
   const from = argv.includes('--from') ? argv[argv.indexOf('--from') + 1] : null;
   const api = process.env.CZ_API || API;
-  let deals, categories = [];
+  let deals, categories = [], prices = [];
   if (from) {
     const j = JSON.parse(fs.readFileSync(from, 'utf8'));
     deals = j.deals || j;
@@ -399,12 +465,14 @@ async function main(argv) {
     const j = await getJson(api + '/api/deals');
     deals = j.deals;
     categories = await getJson(api + '/api/categories').catch(() => []);
+    // Price pages are a bonus: if the server can't give them, the rest of the site is still built.
+    prices = (await getJson(api + '/api/price-search/pages', { tries: 2, wait: 5000 }).catch(e => { console.log(`Price pages skipped: ${e.message}`); return { pages: [] }; })).pages || [];
   }
   // Refuse to publish an empty site: a failed deal feed would otherwise wipe every page from Google.
   if (!Array.isArray(deals) || deals.length < 10) throw new Error(`Only ${Array.isArray(deals) ? deals.length : 0} deals came back, so the pages were not rebuilt.`);
   const { pairs, names } = JSON.parse(fs.readFileSync(PAIRS_FILE, 'utf8'));
-  const r = buildPages({ deals, categories, pairs, names });
-  for (const dir of ['stores', 'deals', 'compare']) fs.rmSync(path.join(out, dir), { recursive: true, force: true });
+  const r = buildPages({ deals, categories, pairs, names, prices });
+  for (const dir of ['stores', 'deals', 'compare', 'price']) fs.rmSync(path.join(out, dir), { recursive: true, force: true });
   for (const [rel, html] of Object.entries(r.files)) {
     fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true });
     fs.writeFileSync(path.join(out, rel), html);
@@ -416,9 +484,9 @@ async function main(argv) {
   const marked = /(<!-- seo-links:start -->)[\s\S]*?(<!-- seo-links:end -->)/;
   if (marked.test(index)) fs.writeFileSync(indexFile, index.replace(marked, (_, a, b) => `${a}\n${r.home}\n${b}`));
   else console.log('public/index.html has no seo-links markers, so the home page links were not updated.');
-  console.log(`Wrote ${Object.keys(r.files).length} pages from ${deals.length} deals: ${r.counts.stores} stores, ${r.counts.categories} categories, `
+  console.log(`Wrote ${Object.keys(r.files).length} pages from ${deals.length} deals: ${r.counts.prices} price pages, ${r.counts.stores} stores, ${r.counts.categories} categories, `
     + `${r.counts.subcategories} sub-categories, ${r.counts.comparisons} comparisons, plus the hubs and sitemap.xml.`);
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(e => { console.error(e.message); process.exit(1); });
-module.exports = { buildPages, sitemap, slug, dealPct, MIN_DEALS };
+module.exports = { buildPages, sitemap, slug, dealPct, productName, MIN_DEALS };

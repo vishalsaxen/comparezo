@@ -134,6 +134,22 @@ CREATE TABLE IF NOT EXISTS price_search_usage (day TEXT PRIMARY KEY, fresh INTEG
 CREATE TABLE IF NOT EXISTS price_search_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- "Like Comparezo" thumb (server/likes.js): one row per liker, keyed by a hash of the browser's random id.
 CREATE TABLE IF NOT EXISTS site_likes (visitor TEXT PRIMARY KEY, at TEXT NOT NULL);
+-- Price-drop email alerts (server/price-alerts.js). status: pending (waiting for the email to be confirmed), on, off.
+CREATE TABLE IF NOT EXISTS price_alerts (
+  id TEXT PRIMARY KEY,            -- random; also the secret in the confirm and stop links
+  email TEXT NOT NULL,
+  q TEXT NOT NULL,                -- the product as the shopper searched it
+  key TEXT NOT NULL,              -- price_searches.key
+  base_price INTEGER NOT NULL,    -- lowest price when they signed up, then the price in the last email
+  last_price INTEGER,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL,
+  confirmed_at TEXT,
+  checked_at TEXT,
+  notified_at TEXT,
+  emails INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS price_alert_usage (day TEXT PRIMARY KEY, signups INTEGER NOT NULL DEFAULT 0, checks INTEGER NOT NULL DEFAULT 0, emails INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS assistant_usage (
   day TEXT PRIMARY KEY,           -- YYYY-MM-DD, India time
   messages INTEGER NOT NULL DEFAULT 0,
@@ -195,7 +211,8 @@ function openDb(file) {
   addCols('categories', [['icon', 'TEXT']]);                                     // menu icon (top-level only)
   addCols('my_deals', [['category', 'TEXT'], ['sub_category', 'TEXT']]);         // required for new deals
   addCols('my_deals', [['sort_order', 'INTEGER']]);
-  addCols('deal_clicks', [['category', 'TEXT']]);                               // the deal's category when clicked (home charts)                              // order set by dragging cards on /products.html
+  addCols('deal_clicks', [['category', 'TEXT']]);
+  addCols('price_search_usage', [['owner', 'INTEGER NOT NULL DEFAULT 0']]);     // the owner's own searches (seeding), not counted against shoppers                               // the deal's category when clicked (home charts)                              // order set by dragging cards on /products.html
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_offers_external ON offers(store, external_id) WHERE external_id IS NOT NULL');
   db.exec('CREATE INDEX IF NOT EXISTS idx_products_first_seen ON products(first_seen_at)');
   return db;

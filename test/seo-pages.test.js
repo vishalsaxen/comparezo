@@ -103,3 +103,32 @@ test('a store with no category still links to other stores', () => {
   const r3 = buildPages({ deals: [...[1, 2, 3].map(i => deal(`p${i}`, 'Plain')), ...[1, 2, 3, 4].map(i => deal(`q${i}`, 'Big'))], now });
   assert.match(r3.files['stores/plain/index.html'], /<h2>Popular stores<\/h2>[\s\S]*href="\/stores\/big\/"/);
 });
+
+test('price pages: one per searched product with 3+ stores, cheapest exact match first', () => {
+  const res = (id, store, price, match = 'exact', extra = {}) => ({ id, store, title: `Apple iPhone 18 Pro ${store}`, price, match, ...extra });
+  const prices = [
+    { key: 'k1', q: 'iphone 18 pro', checkedAt: '2026-12-10T07:00:00Z', hits: 5, best: 2, results: [
+      res(1, 'Flipkart', 158900), res(2, 'Design Info', 146999, 'exact', { image: 'https://img.example/p.jpg' }), res(3, 'Zepto', 155009, 'exact', { mrp: 164900 }), res(4, 'Amazon.in', 99999, 'close', { why: '128GB, not 256GB' })] },
+    { key: 'k2', q: 'iPhone 18 Pro', hits: 1, results: [res(1, 'A', 1), res(2, 'B', 2), res(3, 'C', 3)] },          // same product again: skipped
+    { key: 'k3', q: 'boat airdopes 141', hits: 2, results: [res(1, 'Amazon.in', 1299), res(2, 'Flipkart', 1199)] },   // two stores: too thin
+  ];
+  const pr = buildPages({ deals, pairs: [], prices, now });
+  const f = Object.keys(pr.files);
+  assert.ok(f.includes('price/iphone-18-pro/index.html'));
+  assert.ok(f.includes('price/index.html'));
+  assert.ok(!f.some(p => p.startsWith('price/boat')), 'two stores is too thin');
+  assert.strictEqual(f.filter(p => p.startsWith('price/iphone')).length, 1);
+  const html = pr.files['price/iphone-18-pro/index.html'];
+  assert.match(html, /<h1>iPhone 18 Pro price in India: compare 4 stores<\/h1>/);
+  assert.match(html, /<title>iPhone 18 Pro Price in India Today: Compare 4 Stores \| Comparezo<\/title>/);
+  assert.match(html, /₹1,46,999 at Design Info/);
+  assert.match(html, /₹11,901<\/b> less than the costliest/, 'spread among exact matches only');
+  assert.match(html, /href="https:\/\/comparezo\.onrender\.com\/api\/go\/price\/k1\/2" target="_blank" rel="sponsored nofollow noopener"/);
+  assert.match(html, /close match: 128GB, not 256GB/);
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+  const product = ld.find(x => x['@type'] === 'Product');
+  assert.deepEqual(product.offers, { '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: 99999, highPrice: 158900, offerCount: 4 });
+  assert.ok(pr.urls.some(u => u.loc === `${SITE}/price/iphone-18-pro/`));
+  assert.match(pr.home, /href="\/price\/iphone-18-pro\/"/);
+  assert.strictEqual(pr.counts.prices, 1);
+});

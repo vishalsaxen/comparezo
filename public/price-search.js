@@ -46,6 +46,14 @@ function render(d) {
       <a class="btn btn-brand" href="${esc(go(best))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(best.store)}">Buy at ${esc(best.store)} ↗</a>
     </div>
     <div class="ps-meta sub">${rows.length} listing${rows.length === 1 ? '' : 's'} from ${d.stores} store${d.stores === 1 ? '' : 's'} · ${exactN ? `${exactN} exact match${exactN === 1 ? '' : 'es'}` : 'no exact match, showing close ones'} · checked ${esc(ago(d.checkedAt))}${d.stale ? ' (today\'s live searches are used up, so this is an earlier check)' : ''}</div>
+    <div class="ps-actions">
+      <form class="ps-alert" id="psAlert" novalidate>
+        <label for="psEmail">🔔 <b>Get an email when it drops below ${rs(best.price)}</b></label>
+        <span class="ps-alert-row"><input id="psEmail" type="email" placeholder="you@example.com" autocomplete="email" required maxlength="120"><button class="btn btn-ghost small" type="submit">Alert me</button></span>
+        <span class="sub" id="psAlertMsg">One email at most every few days. Stop any time.</span>
+      </form>
+      ${window.czShare ? `<a class="wa-btn" href="${esc(window.czShare(`${d.q}: ${rs(best.price)} at ${best.store}, cheapest of ${d.stores} store${d.stores === 1 ? '' : 's'}. Compare every store's price on Comparezo:`, `https://comparezo.giazonest.com/?q=${encodeURIComponent(d.q)}&utm_source=whatsapp&utm_medium=share#compare`))}" target="_blank" rel="noopener" data-share="price" data-share-id="${esc(d.q)}">${window.czWaIcon}<span>Share on WhatsApp</span></a>` : ''}
+    </div>
     <ol class="ps-list">${rows.map(r => `<li class="${r.id === best.id ? 'is-best' : ''}">
       <span class="ps-img">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>
       <span class="ps-info"><b>${esc(r.store)}</b> <span class="ps-badge ${r.match}">${r.match === 'exact' ? 'Exact match' : 'Close match'}</span>${r.why ? ` <span class="sub">${esc(r.why)}</span>` : ''}<span class="sub ps-t">${esc(r.title)}</span></span>
@@ -54,6 +62,25 @@ function render(d) {
     </li>`).join('')}</ol>
     <p class="sub ps-foot">Prices from Google Shopping India and store feeds. The store's own page has the final price, delivery and offers. Comparezo may earn a commission when you buy.</p>`;
 }
+
+// Price-drop alert: the server checks the product about once a day and emails when it gets cheaper.
+let lastQ = '';
+document.getElementById('priceSearch').addEventListener('submit', async e => {
+  if (e.target.id !== 'psAlert') return;
+  e.preventDefault();
+  const msg = $('psAlertMsg'), email = $('psEmail').value.trim(), btn = e.target.querySelector('button');
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) { msg.textContent = 'Please type a valid email address.'; return; }
+  btn.disabled = true; msg.textContent = 'Saving…';
+  try {
+    const r = await fetch(API + '/api/alerts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, q: lastQ }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { msg.textContent = d.error || 'Could not save the alert. Please try again.'; btn.disabled = false; return; }
+    msg.textContent = d.already ? (d.status === 'on' ? 'You already have this alert. We\'ll email you when it drops.' : 'Check your inbox: we sent a link to turn this alert on.')
+      : d.mailed ? 'Almost done: open the email we just sent and tap "Yes, turn on my alert".' : 'Saved. We\'ll email you a link to turn it on shortly.';
+    $('psEmail').disabled = true;
+    if (window.gtag) window.gtag('event', 'price_alert_signup', { search_term: lastQ });
+  } catch { msg.textContent = 'Could not reach Comparezo. Please try again.'; btn.disabled = false; }
+});
 
 async function run(q) {
   q = String(q || '').trim();
@@ -70,6 +97,7 @@ async function run(q) {
     const d = await r.json().catch(() => ({}));
     clearInterval(timer);
     if (!r.ok) { $('psOut').innerHTML = `<div class="ps-note">${esc(d.error || 'Something went wrong. Please try again.')}</div>`; return; }
+    lastQ = d.q || q;
     render(d);
     if (window.gtag) window.gtag('event', 'price_search', { search_term: q, results: (d.results || []).length, cached: !!d.cached });
   } catch (e) {
@@ -82,5 +110,10 @@ form.addEventListener('submit', e => { e.preventDefault(); run($('psQ').value); 
 document.getElementById('priceSearch').addEventListener('click', e => {
   const b = e.target.closest('[data-q]'); if (b) run(b.dataset.q);
 });
-loadPopular();
+// A shared link (?q=...) opens the search straight away.
+const shared = new URLSearchParams(location.search).get('q');
+if (shared) {
+  run(shared.slice(0, 100));
+  setTimeout(() => document.getElementById('priceSearch').scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+} else loadPopular();
 })();

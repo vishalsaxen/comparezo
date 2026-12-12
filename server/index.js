@@ -2,6 +2,7 @@ const path = require('node:path');
 const { openDb } = require('./db');
 const { seed } = require('./seed');
 const { createApp, DEFAULT_ORIGINS } = require('./app');
+const { createMailer } = require('./mailer');
 const { createDeals } = require('./deals');
 const { createEarnKaro } = require('./earnkaro');
 const { createAdmitad } = require('./admitad');
@@ -70,6 +71,7 @@ async function main() {
   console.log(process.env.ANTHROPIC_API_KEY ? `Shopping assistant: connected (${process.env.ASSISTANT_MODEL || 'claude-haiku-5-5'}). Turn it on for shoppers on /assistant.html.` : 'Shopping assistant: set ANTHROPIC_API_KEY to use it.');
   console.log(process.env.QCOM_API_KEY ? `Quick commerce (QuickCommerce API): connected, searching ${process.env.QCOM_PLATFORMS || 'BlinkIt,Zepto,Swiggy,BigBasket'}.` : 'Quick commerce: set QCOM_API_KEY to search Blinkit, Zepto, Swiggy Instamart and BigBasket.');
   console.log(process.env.BRIGHTDATA_API_KEY && process.env.BRIGHTDATA_ZONE ? 'Google Shopping backup (Bright Data): connected.' : 'Google Shopping backup: set BRIGHTDATA_API_KEY and BRIGHTDATA_ZONE to use Bright Data when SerpApi is used up.');
+  console.log(process.env.BREVO_API_KEY && process.env.ALERT_FROM_EMAIL ? 'Price-drop alerts: email connected (Brevo).' : 'Price-drop alerts: set BREVO_API_KEY and ALERT_FROM_EMAIL to send alert emails (sign-ups are saved meanwhile).');
   console.log(process.env.SERPAPI_KEY ? 'Google Shopping search (SerpApi): connected.' : 'Google Shopping search: set SERPAPI_KEY to find products across Indian stores on the Add products page.');
   console.log(process.env.EARNKARO_API_KEY ? 'EarnKaro: Buy links earn commission.' : 'EarnKaro: set EARNKARO_API_KEY to turn Buy links into commission links.');
   console.log(process.env.AFFALLIANCES_LINKS ? 'Aff Alliances: tracking links set.' : 'Aff Alliances: set AFFALLIANCES_LINKS to your tracking links (store domain=link) to use them on Buy.');
@@ -92,6 +94,9 @@ async function main() {
     }),
     homeChartsAutoRun: true,
     publicQuickCommerce: process.env.PUBLIC_SEARCH_QCOM === '1',
+    mailer: createMailer({ apiKey: (process.env.BREVO_API_KEY || '').trim(), from: (process.env.ALERT_FROM_EMAIL || '').trim(), fromName: (process.env.ALERT_FROM_NAME || 'Comparezo').trim() }),
+    priceAlertsAutoRun: true,
+    alertChecksPerDay: Number(process.env.ALERT_CHECKS_PER_DAY || 15),
     analytics: createAnalytics({ credentials: (process.env.GA_SERVICE_ACCOUNT_JSON || '').trim(), propertyId: (process.env.GA_PROPERTY_ID || '').trim() }),
     assistantOptions: { apiKey: (process.env.ANTHROPIC_API_KEY || '').trim(), model: (process.env.ASSISTANT_MODEL || 'claude-haiku-5-5').trim() },
     admitad: createAdmitad({ clientId: (process.env.ADMITAD_CLIENT_ID || '').trim(), clientSecret: (process.env.ADMITAD_CLIENT_SECRET || '').trim(), websiteId: (process.env.ADMITAD_WEBSITE_ID || '').trim() }),

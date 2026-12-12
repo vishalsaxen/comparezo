@@ -55,7 +55,7 @@ test('daily limit: saved answers still served, then a friendly stop with popular
   assert.deepEqual(stop.popular, ['Pixel 11 128GB']);
   const owner = await ps.find('boAt Airdopes 141', { ip: 'c', owner: true });
   assert.equal(owner.cached, false, 'the owner is never limited');
-  assert.deepEqual(ps.adminState().today, { fresh: 2, cached: 1, limited: 1 });
+  assert.deepEqual({ ...ps.adminState().today }, { fresh: 1, cached: 1, limited: 1, owner: 1 }, 'owner searches are counted apart');
   assert.equal(calls.length, 2);
   assert.match(ps.setLimit(-3).error, /0 to 500/);
 });
@@ -90,4 +90,16 @@ test('API: public search, Buy link redirects through a commission link and count
     const set = await fetch(base + '/api/admin/price-search', { method: 'PATCH', headers: { 'X-Admin-Key': 'k', 'Content-Type': 'application/json' }, body: JSON.stringify({ dailyLimit: 5 }) });
     assert.equal((await set.json()).dailyLimit, 5);
   } finally { server.close(); }
+});
+
+test('pages for the daily build: 3+ stores, one per product, no store links', async () => {
+  const db = openDb(':memory:');
+  const ps = createPriceSearch(db, { search: fakeSearch(), clock: () => NOW });
+  await ps.find('Google Pixel 11 128GB', { ip: 'a' });
+  await ps.find('google pixel 11 128gb', { ip: 'b' });
+  const p = ps.pages();
+  assert.equal(p.length, 1);
+  assert.equal(p[0].stores, 3);
+  assert.equal(p[0].results.length, 3);
+  assert.ok(p[0].results.every(x => !('url' in x)));
 });
