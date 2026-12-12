@@ -20,6 +20,7 @@ const path = require('node:path');
 
 const SITE = 'https://comparezo.giazonest.com';
 const API = 'https://comparezo.onrender.com';
+const ADSENSE = 'ca-pub-9696072089654134';   // Google AdSense publisher; ads are placed by AdSense Auto ads
 const GA_ID = 'G-JG5Y8YMFB9';
 const WHOLE = 'Whole store';
 // A page needs this many live deals. Pages with one or two deals look "thin" to Google, which can
@@ -103,6 +104,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd }
   return `<!doctype html>
 <html lang="en">
 <head>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE}" crossorigin="anonymous"></script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');</script>
 <meta charset="utf-8">

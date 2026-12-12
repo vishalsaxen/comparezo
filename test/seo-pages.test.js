@@ -132,3 +132,15 @@ test('price pages: one per searched product with 3+ stores, cheapest exact match
   assert.match(pr.home, /href="\/price\/iphone-18-pro\/"/);
   assert.strictEqual(pr.counts.prices, 1);
 });
+
+test('AdSense: shopper pages carry the publisher script; ads.txt lists the publisher; owner pages have no ads', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const pub = path.join(__dirname, '..', 'public');
+  const tag = 'adsbygoogle.js?client=ca-pub-9696072089654134';
+  const r = buildPages({ deals, pairs: [], now });
+  for (const [f, html] of Object.entries(r.files)) assert.ok(html.includes(tag), f);
+  assert.ok(fs.readFileSync(path.join(pub, 'index.html'), 'utf8').includes(tag));
+  for (const f of ['products.html', 'earnings.html', 'categories.html', 'assistant.html', 'spin-players.html'])
+    assert.ok(!fs.readFileSync(path.join(pub, f), 'utf8').includes('adsbygoogle'), f);
+  assert.equal(fs.readFileSync(path.join(pub, 'ads.txt'), 'utf8').trim(), 'google.com, pub-9696072089654134, DIRECT, f08c47fec0942fa0');
+});
