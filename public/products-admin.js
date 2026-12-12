@@ -990,8 +990,44 @@ function renderPs(r) {
   $('psLimit').value = r.dailyLimit;
   $('psRecent').textContent = r.recent && r.recent.length ? 'Recent: ' + r.recent.slice(0, 10).map(x => `${x.q} (${x.hits}×)`).join(' · ') : 'No shopper searches yet.';
   $('psAdmin').hidden = false;
+  renderSeed(r);
 }
-async function loadPs() { try { renderPs(await call('GET', '/api/admin/price-search')); } catch { /* older server */ } }
+async function loadPs() { try { renderPs(await call('GET', '/api/admin/price-search')); } catch { /* older server */ } loadAlerts(); }
+
+// Seeding price pages: the list is searched in the background on the server; this polls until it's done.
+function renderSeed(r) {
+  if (r.pages !== undefined) $('seedPages').textContent = `${r.pages} product${r.pages === 1 ? '' : 's'} currently qualify for a price page.`;
+  const j = r.seed || (r.total ? r : null);
+  if (!j) return;
+  const rows = j.done.map(x => `<div>${x.page ? '<span class="ok">✓ page</span>' : '✗ no page'} · ${esc(x.q)}: ${x.error ? esc(x.error) : `${x.stores} store${x.stores === 1 ? '' : 's'}, ${x.results} listing${x.results === 1 ? '' : 's'}${x.cached ? ' (saved answer)' : ''}`}</div>`).join('');
+  $('seedOut').innerHTML = `<div class="hint">${j.running ? `Searching… ${j.done.length} of ${j.total} done (about 10–20 s each).` : `Done: ${j.done.filter(x => x.page).length} of ${j.total} will get a page.`}</div>${rows}`;
+  $('seedGo').disabled = !!j.running;
+  if (j.running) setTimeout(async () => { try { renderSeed(await call('GET', '/api/admin/price-search')); } catch { /* try again on reload */ } }, 4000);
+}
+$('seedForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { renderSeed(await call('POST', '/api/admin/price-search/seed', { queries: $('seedList').value.split('\n') })); }
+  catch (err) { toast(err.message); }
+});
+
+// Price-drop alerts: whether email is set up, how many alerts, recent sign-ups.
+function renderAlerts(a) {
+  const c = a.counts || {};
+  $('alertSummary').textContent = `${c.on || 0} on, ${c.pending || 0} waiting for the shopper to confirm, ${c.off || 0} stopped · ${a.sent || 0} drop emails sent · today ${a.today.signups} sign-ups, ${a.today.checks} of ${a.checksPerDay} price checks, ${a.today.emails} emails. `
+    + (a.mail ? `Email: on (from ${a.from}).` : 'Email: NOT set up yet. Add BREVO_API_KEY and ALERT_FROM_EMAIL on Render; sign-ups are saved meanwhile.');
+  $('alertRecent').textContent = (a.top && a.top.length ? 'Most watched: ' + a.top.map(x => `${x.q} (${x.n})`).join(' · ') + '. ' : '')
+    + (a.recent && a.recent.length ? 'Latest: ' + a.recent.slice(0, 6).map(x => `${x.q} – ${x.email} (${x.status})`).join(' · ') : 'No alerts yet.');
+}
+async function loadAlerts() { try { renderAlerts(await call('GET', '/api/admin/price-alerts')); } catch { $('alertAdmin').hidden = true; } }
+$('alertCheck').addEventListener('click', async () => {
+  $('alertCheck').disabled = true;
+  try {
+    const r = await call('POST', '/api/admin/price-alerts/check');
+    renderAlerts(r.state);
+    toast(r.skipped ? 'Not run: email isn\'t set up, or a check is already running.' : `Checked ${r.products} product${r.products === 1 ? '' : 's'} (${r.searches} new searches), sent ${r.emails} email${r.emails === 1 ? '' : 's'}.`);
+  } catch (err) { toast(err.message); }
+  $('alertCheck').disabled = false;
+});
 $('psLimitForm').addEventListener('submit', async e => {
   e.preventDefault();
   try { renderPs(await call('PATCH', '/api/admin/price-search', { dailyLimit: Number($('psLimit').value) })); toast('Daily limit saved.'); }

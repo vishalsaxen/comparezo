@@ -55,7 +55,7 @@ test('daily limit: saved answers still served, then a friendly stop with popular
   assert.deepEqual(stop.popular, ['Pixel 11 128GB']);
   const owner = await ps.find('boAt Airdopes 141', { ip: 'c', owner: true });
   assert.equal(owner.cached, false, 'the owner is never limited');
-  assert.deepEqual(ps.adminState().today, { fresh: 2, cached: 1, limited: 1 });
+  assert.deepEqual({ ...ps.adminState().today }, { fresh: 1, cached: 1, limited: 1, owner: 1 }, 'owner searches are counted apart');
   assert.equal(calls.length, 2);
   assert.match(ps.setLimit(-3).error, /0 to 500/);
 });

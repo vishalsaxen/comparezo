@@ -123,7 +123,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd }
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/styles.css?v=2026-12-06d">
+<link rel="stylesheet" href="/styles.css?v=2026-12-12a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -401,7 +401,8 @@ ${cats.map(c => `<section class="sp-sec"><h2><a href="/deals/${c.key}/">${esc(c.
     const body = `<section class="hero sp-hero"><div class="eyebrow">Price comparison · checked ${esc(checkedLong)}</div>
 <h1>${esc(P.name)} price in India: compare ${P.nStores} stores</h1>
 <p class="lede">The lowest price Comparezo found is <b>${inr(P.best.price)} at ${esc(P.best.store)}</b>${spread ? `, <b>${inr(spread)}</b> less than the costliest store for the same product` : ''}. ${P.rows.length} listings, cheapest exact match first.</p>
-<p><a class="btn btn-brand" href="${go(P.best)}" target="_blank" rel="sponsored nofollow noopener">Buy at ${esc(P.best.store)} for ${inr(P.best.price)}</a> <a class="btn btn-ghost" href="/#compare">Check today's prices on Comparezo</a></p></section>
+<p><a class="btn btn-brand" href="${go(P.best)}" target="_blank" rel="sponsored nofollow noopener">Buy at ${esc(P.best.store)} for ${inr(P.best.price)}</a> <a class="btn btn-ghost" href="/?q=${encodeURIComponent(P.q)}#compare">Today's prices &amp; price-drop alert</a>
+ <a class="wa-btn" href="${esc('https://wa.me/?text=' + encodeURIComponent(`${P.name}: ${inr(P.best.price)} at ${P.best.store}, cheapest of ${P.nStores} stores. Compare on Comparezo:\n${SITE}${urlPath}?utm_source=whatsapp&utm_medium=share`))}" target="_blank" rel="noopener">Share on WhatsApp</a></p></section>
 <div class="panel pad sp-table"><table class="top-table"><thead><tr><th scope="col">Store</th><th scope="col" class="r">Price</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
 ${others.length ? `<section class="sp-sec"><h2>More price comparisons</h2>${linkList(others.map(o => [`${o.name} price`, `/price/${o.key}/`, `from ${inr(o.best.price)}`]))}</section>` : ''}
 <section class="sp-sec sp-faq"><h2>${esc(P.name)} price: common questions</h2>${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}</section>`;

@@ -966,3 +966,22 @@ body.sheet-open{overflow:hidden}
 @media (max-width:720px){.like-btn svg{width:24px; height:24px} .like-btn{padding:2px 4px 0}}
 .top-row > .like-btn + .logo{margin-left:-16px}
 @media (max-width:720px){.top-row > .like-btn + .logo{margin-left:-6px}}
+
+/* WhatsApp share buttons (gate.js czShare) and the price-drop alert form (price-search.js) */
+.wa-btn{display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:999px; background:#25d366; color:#06371b; font-weight:700; font-size:13px; text-decoration:none; white-space:nowrap}
+.wa-btn:hover{background:#1ebe5a}
+.wa-btn svg{flex:none}
+.wa-btn.icon-only{padding:7px}
+.lcard{position:relative}
+.wa-btn.on-img{position:absolute; top:8px; right:8px; box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.wa-btn.icon-only span{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
+.wa-btn.v-share{margin-top:8px}
+.ps-actions{display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; justify-content:space-between; margin:12px 0 10px}
+.ps-alert{box-sizing:border-box; display:flex; flex-direction:column; gap:6px; padding:12px 14px; border:1px dashed var(--brand); border-radius:12px; flex:1 1 280px; min-width:0; max-width:min(520px, 100%)}
+.ps-alert-row{display:flex; gap:8px}
+.ps-alert input{flex:1; min-width:0; padding:8px 10px; border:1px solid var(--line); border-radius:10px; font:inherit}
+.ps-alert .sub{font-size:12px}
+.seed-box{margin-top:10px; display:grid; gap:6px}
+.seed-box textarea{width:100%; min-height:110px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:10px}
+.seed-out{font-size:13px; line-height:1.6}
+.seed-out .ok{color:var(--brand); font-weight:700}

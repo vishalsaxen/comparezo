@@ -27,6 +27,8 @@ const { createAnalytics, todayIndia, addDays } = require('./analytics');
 const { createHomeCharts } = require('./home-charts');
 const { createPriceSearch } = require('./price-search');
 const { createLikes } = require('./likes');
+const { createPriceAlerts } = require('./price-alerts');
+const { createMailer } = require('./mailer');
 const { createPhoneAuth, createSpins } = require('./spin');
 const { createDealClicks, subidFor } = require('./deal-clicks');
 const { createLinkRouting } = require('./link-routing');
@@ -42,7 +44,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -464,6 +466,48 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     if (!l) return res.status(404).type('text/plain').send('This price is no longer available. Please search again.');
     dealClicks.record(req, { deal: `price-${req.params.key}-${req.params.id}`, title: l.title, store: l.store });
     res.redirect(302, await commissionLink(l.url).catch(() => l.url) || l.url);
+  });
+  // ---------- Price-drop email alerts (server/price-alerts.js) ----------
+  const priceAlerts = createPriceAlerts(db, { priceSearch, mailer, clock, onChange, autoRun: priceAlertsAutoRun, checksPerDay: alertChecksPerDay });
+  app.post('/api/alerts', async (req, res) => {
+    const { email, q } = req.body || {};
+    try {
+      const r = await priceAlerts.subscribe({ email, q, ip: clientIp(req) });
+      if (r.error) return res.status(r.status || 400).json({ error: r.error });
+      res.json(r);
+    } catch (e) { console.error('Price alert:', e.message); res.status(500).json({ error: 'Could not save the alert. Please try again.' }); }
+  });
+  // The links in the emails open a small page with a button (POST), so a mail scanner opening links does nothing.
+  const alertPage = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>${title} · Comparezo</title><style>body{margin:0;background:#eef4f2;font-family:system-ui,Arial,sans-serif;color:#111816}main{max-width:480px;margin:12vh auto;background:#fff;border-radius:18px;padding:28px}
+.wm{font-weight:800;font-size:24px;margin-bottom:12px}.wm b{color:#f2a516}button,a.b{display:inline-block;background:#0f5a4f;color:#fff;border:0;font:700 16px system-ui;padding:12px 20px;border-radius:10px;text-decoration:none;cursor:pointer}p{line-height:1.6}</style></head>
+<body><main><div class="wm">Compare<b>zo</b></div><h1 style="font-size:22px">${title}</h1>${body}</main></body></html>`;
+  const htmlEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const home = q => `https://comparezo.giazonest.com/?q=${encodeURIComponent(q)}#compare`;
+  for (const [action, verb] of [['confirm', 'Turn on'], ['stop', 'Stop']]) {
+    app.get(`/api/alerts/${action}/:id`, (req, res) => {
+      const a = priceAlerts.find(req.params.id);
+      res.set('Cache-Control', 'no-store');
+      if (!a) return res.status(404).type('html').send(alertPage('Alert not found', '<p>This alert has ended or was never confirmed.</p><p><a class="b" href="https://comparezo.giazonest.com/">Open Comparezo</a></p>'));
+      const doneAlready = action === 'confirm' ? a.status === 'on' : a.status === 'off';
+      if (doneAlready) return res.type('html').send(alertPage(action === 'confirm' ? 'Your alert is on' : 'Alert stopped',
+        `<p>${action === 'confirm' ? 'We\'ll email you when' : 'No more emails about'} <b>${htmlEsc(a.q)}</b>${action === 'confirm' ? ' gets cheaper' : ''}.</p><p><a class="b" href="${htmlEsc(home(a.q))}">See today's prices</a></p>`));
+      res.type('html').send(alertPage(`${verb} your price alert?`, `<p>Product: <b>${htmlEsc(a.q)}</b>${action === 'confirm' ? `, lowest price now ₹${Number(a.base_price).toLocaleString('en-IN')}` : ''}.</p>
+<form method="post"><button type="submit">${verb} alert</button></form>`));
+    });
+    app.post(`/api/alerts/${action}/:id`, (req, res) => {
+      const a = action === 'confirm' ? priceAlerts.confirm(req.params.id) : priceAlerts.stop(req.params.id);
+      if (!a) return res.status(404).type('html').send(alertPage('Alert not found', '<p>This alert has ended.</p>'));
+      res.type('html').send(alertPage(action === 'confirm' ? 'Your alert is on' : 'Alert stopped',
+        `<p>${action === 'confirm' ? 'We\'ll email you when' : 'No more emails about'} <b>${htmlEsc(a.q)}</b>${action === 'confirm' ? ' gets cheaper. One email at most every few days.' : '.'}</p><p><a class="b" href="${htmlEsc(home(a.q))}">See today's prices</a></p>`));
+    });
+  }
+  app.get('/api/admin/price-alerts', requireAdmin, (_req, res) => res.json(priceAlerts.adminState()));
+  app.post('/api/admin/price-alerts/check', requireAdmin, async (_req, res) => res.json({ ...(await priceAlerts.check()), state: priceAlerts.adminState() }));
+  app.post('/api/admin/price-search/seed', requireAdmin, (req, res) => {
+    const r = priceSearch.seed((req.body || {}).queries);
+    if (r.error) return res.status(400).json({ error: r.error });
+    res.json(r);
   });
   // ---------- "Like Comparezo" thumb beside the logo (server/likes.js) ----------
   const likes = createLikes(db, { clock, onChange });
