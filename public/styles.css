@@ -866,11 +866,12 @@ body.sheet-open{overflow:hidden}
 .vc-legend b{color:var(--ink)}
 .vc-dot{width:10px; height:10px; border-radius:50%; display:inline-block}
 /* Wide screens: the chart sits in the empty space to the right of the hero text. */
+/* Grid, not absolute positioning, so the category tiles always start below the card, however tall it gets. */
 @media (min-width:1100px){
-  .cz-hero.has-visits{position:relative; min-height:420px}
-  .cz-hero.has-visits > :not(.vc-card):not(.cat-strip){max-width:calc(100% - 390px)}
-  .cz-hero.has-visits .vc-card{position:absolute; top:32px; right:16px; width:360px; margin-top:0}
-  .cz-hero.has-visits .cat-strip{margin-top:28px}
+  .cz-hero.has-visits{display:grid; grid-template-columns:minmax(0, 1fr) 360px; grid-template-rows:repeat(6, auto) 1fr auto; column-gap:30px; align-items:start}
+  .cz-hero.has-visits > :not(.vc-card):not(.cat-strip){grid-column:1; min-width:0}
+  .cz-hero.has-visits .vc-card{grid-column:2; grid-row:1 / 8; margin-top:0; max-width:none}
+  .cz-hero.has-visits .cat-strip{grid-column:1 / -1; grid-row:8; margin-top:20px}
 }
 /* Admin → Assistant: visitors chart controls */
 .vc-admin .vc-row{display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-top:10px}
