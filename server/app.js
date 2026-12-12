@@ -456,6 +456,8 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
       res.json(r);
     } catch (e) { console.error('Price search:', e.message); res.status(502).json({ error: 'The price search is not answering right now. Please try again in a minute.' }); }
   });
+  // For the daily build of the /price/<product>/ pages (scripts/seo-pages.js). No store links: Buy goes through /api/go/price/.
+  app.get('/api/price-search/pages', (_req, res) => { res.set('Cache-Control', 'public, max-age=600'); res.json({ pages: priceSearch.pages() }); });
   app.get('/api/price-search/popular', (_req, res) => { res.set('Cache-Control', 'public, max-age=600'); res.json({ popular: priceSearch.popular(8) }); });
   app.get('/api/go/price/:key/:id', async (req, res) => {
     const l = priceSearch.link(req.params.key, req.params.id);

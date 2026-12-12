@@ -91,3 +91,15 @@ test('API: public search, Buy link redirects through a commission link and count
     assert.equal((await set.json()).dailyLimit, 5);
   } finally { server.close(); }
 });
+
+test('pages for the daily build: 3+ stores, one per product, no store links', async () => {
+  const db = openDb(':memory:');
+  const ps = createPriceSearch(db, { search: fakeSearch(), clock: () => NOW });
+  await ps.find('Google Pixel 11 128GB', { ip: 'a' });
+  await ps.find('google pixel 11 128gb', { ip: 'b' });
+  const p = ps.pages();
+  assert.equal(p.length, 1);
+  assert.equal(p[0].stores, 3);
+  assert.equal(p[0].results.length, 3);
+  assert.ok(p[0].results.every(x => !('url' in x)));
+});

@@ -17,6 +17,7 @@ const KEEP = 300;               // saved answers kept (oldest dropped)
 const SHOW = 12;                // listings shown to shoppers
 const PER_IP = 8, IP_WINDOW = 10 * 60_000;
 const DEFAULT_LIMIT = 20;
+const MIN_STORES = 3;            // a /price/ page needs this many different stores
 const indiaDay = t => new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
 // The same product however it is typed: "Pixel 11 128 GB" and "pixel 11 128gb" share one saved answer.
@@ -96,6 +97,23 @@ function createPriceSearch(db, { search, clock = () => Date.now(), onChange = nu
       .filter(r => (JSON.parse(r.result).results || []).length).slice(0, n).map(r => r.q);
   }
 
+  // Saved searches worth their own page (/price/<slug>/, built daily by scripts/seo-pages.js): at least
+  // MIN_STORES different stores, checked in the last 30 days. One per product name, the most asked kept.
+  function pages(n = 300) {
+    const since = new Date(clock() - 30 * 86_400_000).toISOString();
+    const seen = new Set(), out = [];
+    for (const r of db.prepare('SELECT key, q, result, at, hits FROM price_searches WHERE at >= ? ORDER BY hits DESC, at DESC').all(since)) {
+      const res = JSON.parse(r.result);
+      const stores = new Set((res.results || []).map(x => String(x.store || '').toLowerCase())).size;
+      const name = words(r.q).join(' ');
+      if (stores < MIN_STORES || seen.has(name)) continue;
+      seen.add(name);
+      out.push({ key: r.key, q: r.q, checkedAt: r.at, hits: r.hits, results: res.results, best: res.best, stores });
+      if (out.length >= n) break;
+    }
+    return out;
+  }
+
   function adminState() {
     return { dailyLimit: dailyLimit(), today: today(), cacheHours: CACHE_HOURS,
       recent: db.prepare('SELECT q, at, hits FROM price_searches ORDER BY at DESC LIMIT 15').all() };
@@ -107,7 +125,7 @@ function createPriceSearch(db, { search, clock = () => Date.now(), onChange = nu
     return adminState();
   }
 
-  return { find, link, popular, adminState, setLimit };
+  return { find, link, popular, pages, adminState, setLimit };
 }
 
 module.exports = { createPriceSearch, keyOf, CACHE_HOURS, DEFAULT_LIMIT };
