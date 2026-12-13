@@ -67,7 +67,7 @@ const fmtDay = iso => { const d = new Date(iso + 'T00:00:00Z'); return isNaN(d) 
 // The product name for headings, from what the shopper typed: words capitalised, sizes in capitals,
 // and a few brand spellings kept (iPhone, iPad, boAt, OnePlus).
 const BRANDS = { iphone: 'iPhone', ipad: 'iPad', imac: 'iMac', airpods: 'AirPods', macbook: 'MacBook', boat: 'boAt', oneplus: 'OnePlus', iqoo: 'iQOO', realme: 'realme', jbl: 'JBL', lg: 'LG', hp: 'HP', tcl: 'TCL', mi: 'Mi', poco: 'POCO', pro: 'Pro', max: 'Max', ultra: 'Ultra', plus: 'Plus', fe: 'FE', '5g': '5G', '4g': '4G' };
-const productName = q => String(q || '').trim().split(/\s+/).map(w => {
+const productName = q => String(q || '').trim().replace(/[\s.,;:!?|-]+$/, '').split(/\s+/).map(w => {
   const lw = w.toLowerCase();
   if (BRANDS[lw]) return BRANDS[lw];
   if (/^\d+(gb|tb|mb|mah|w|mm|inch|l|kg|g|ml)$/i.test(w)) return w.replace(/[a-z]+$/i, u => (/^(gb|tb|mb)$/i.test(u) ? u.toUpperCase() : u.toLowerCase() === 'mah' ? 'mAh' : u.toLowerCase()));
@@ -125,7 +125,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd }
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/styles.css?v=2026-12-12a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-13b">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -155,6 +155,8 @@ ${body}
 `;
 }
 const linkList = items => `<ul class="sp-links">${items.map(([name, href, note]) => `<li><a href="${href}">${esc(name)}</a>${note ? ` <span class="sub">${esc(note)}</span>` : ''}</li>`).join('')}</ul>`;
+// The "All …" link under each home-page group: a button, so it stands apart from the item links.
+const allLink = (label, href) => `<p class="sp-all"><a class="sp-all-btn" href="${href}">${esc(label)} <span aria-hidden="true">→</span></a></p>`;
 const grid = list => `<div class="lgrid">${list.map(dealCard).join('')}</div>`;
 
 /* ---------- the pages ---------- */
@@ -422,8 +424,8 @@ ${others.length ? `<section class="sp-sec"><h2>More price comparisons</h2>${link
   const home = `<section class="wrap sp-home" aria-label="Browse Comparezo">
   <h2>Browse coupons and deals</h2>
   <h3>Popular stores</h3>
-  ${linkList([...popular.slice(0, 12).map(o => [`${o.name} coupons`, `/stores/${o.key}/`]), ['All stores', '/stores/']])}
-${comps.length ? `  <h3>Compare stores</h3>\n  ${linkList([...comps.slice(0, 6).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]), ['All comparisons', '/compare/']])}\n` : ''}${priceList.length ? `  <h3>Compare prices</h3>\n  ${linkList([...priceList.slice(0, 8).map(p => [`${p.name} price`, `/price/${p.key}/`]), ['All price comparisons', '/price/']])}\n` : ''}${cats.length ? `  <h3>Deals by category</h3>\n  ${linkList([...[...cats].sort((x, y) => y.deals.length - x.deals.length).slice(0, 8).map(c => [`${c.name} deals`, `/deals/${c.key}/`]), ['All categories', '/deals/']])}\n` : ''}</section>`;
+  ${linkList([...popular.slice(0, 12).map(o => [`${o.name} coupons`, `/stores/${o.key}/`])])}${allLink('All stores', '/stores/')}
+${comps.length ? `  <h3>Compare stores</h3>\n  ${linkList([...comps.slice(0, 6).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`])])}${allLink('All comparisons', '/compare/')}\n` : ''}${priceList.length ? `  <h3>Compare prices</h3>\n  ${linkList([...priceList.slice(0, 8).map(p => [`${p.name} price`, `/price/${p.key}/`])])}${allLink('All price comparisons', '/price/')}\n` : ''}${cats.length ? `  <h3>Deals by category</h3>\n  ${linkList([...[...cats].sort((x, y) => y.deals.length - x.deals.length).slice(0, 8).map(c => [`${c.name} deals`, `/deals/${c.key}/`])])}${allLink('All categories', '/deals/')}\n` : ''}</section>`;
 
   return { files, urls, day, home, counts: { prices: priceList.length, stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
 }
