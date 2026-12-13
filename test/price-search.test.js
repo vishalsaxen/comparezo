@@ -103,3 +103,11 @@ test('pages for the daily build: 3+ stores, one per product, no store links', as
   assert.equal(p[0].results.length, 3);
   assert.ok(p[0].results.every(x => !('url' in x)));
 });
+
+test('admin page: the price searches / price pages / alerts box is not inside the hidden product-finder section', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'products.html'), 'utf8');
+  const box = html.indexOf('id="psAdmin"'), find = html.indexOf('id="findWrap"');
+  assert.ok(box > 0 && find > 0);
+  assert.ok(box < find, 'psAdmin must come before findWrap, which is hidden');
+  for (const id of ['seedForm', 'alertAdmin']) assert.ok(html.indexOf(`id="${id}"`) < find, id);
+});
