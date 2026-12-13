@@ -985,3 +985,19 @@ body.sheet-open{overflow:hidden}
 .seed-box textarea{width:100%; min-height:110px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:10px}
 .seed-out{font-size:13px; line-height:1.6}
 .seed-out .ok{color:var(--brand); font-weight:700}
+
+/* Home page "Browse coupons and deals": the "All stores / All comparisons / All price comparisons /
+   All categories" links are buttons, so they stand apart from the item links (scripts/seo-pages.js allLink). */
+.sp-all{margin:6px 0 4px}
+.sp-all-btn{display:inline-flex; align-items:center; gap:8px; padding:8px 16px; border-radius:999px;
+  background:var(--brand); color:#fff !important; text-decoration:none !important;
+  font-family:inherit; font-weight:800; font-size:13px; letter-spacing:.06em; text-transform:uppercase;
+  box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.sp-all-btn span{color:var(--marigold, #f2a516); font-size:16px; line-height:1; transition:transform .15s}
+.sp-all-btn:hover{background:#0b4840}
+.sp-all-btn:hover span{transform:translateX(3px)}
+@media (prefers-color-scheme: dark){
+  .sp-all-btn{color:#06231f !important}
+  .sp-all-btn span{color:#06231f}
+  .sp-all-btn:hover{background:#7ad3c3}
+}

@@ -144,3 +144,13 @@ test('AdSense: shopper pages carry the publisher script; ads.txt lists the publi
     assert.ok(!fs.readFileSync(path.join(pub, f), 'utf8').includes('adsbygoogle'), f);
   assert.equal(fs.readFileSync(path.join(pub, 'ads.txt'), 'utf8').trim(), 'google.com, pub-9696072089654134, DIRECT, f08c47fec0942fa0');
 });
+
+test('home links: each group ends with an "All …" button; product names lose trailing punctuation', () => {
+  const r = buildPages({ deals, pairs: [], now, prices: [{ key: 'k', q: 'Bluetooth Headphones.', results: [
+    { id: 1, store: 'A', title: 't', price: 10, match: 'exact' }, { id: 2, store: 'B', title: 't', price: 11, match: 'exact' }, { id: 3, store: 'C', title: 't', price: 12, match: 'exact' }] }] });
+  assert.match(r.home, /<a class="sp-all-btn" href="\/stores\/">All stores <span aria-hidden="true">→<\/span><\/a>/);
+  assert.match(r.home, /class="sp-all-btn" href="\/price\/">All price comparisons/);
+  assert.ok(!/<li><a href="\/stores\/">All stores/.test(r.home), 'not a plain list link any more');
+  assert.match(r.home, />Bluetooth Headphones price</);
+  assert.ok(r.files['price/bluetooth-headphones/index.html']);
+});
