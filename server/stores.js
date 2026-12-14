@@ -14,6 +14,7 @@ const SEARCH = {
   'Croma': q => `https://www.croma.com/searchB?q=${encodeURIComponent(q)}%3Arelevance&text=${encodeURIComponent(q)}`,
   'Tata CLiQ': q => `https://www.tatacliq.com/search/?searchCategory=all&text=${encodeURIComponent(q)}`,
   'Reliance Digital': q => `https://www.reliancedigital.in/products?q=${encodeURIComponent(q)}`,
+  'Nykaa Fashion': q => `https://www.nykaafashion.com/catalogsearch/result/?q=${encodeURIComponent(q)}`,
   'Shopsy': q => `https://www.shopsy.in/search?q=${encodeURIComponent(q)}`,
 };
 
