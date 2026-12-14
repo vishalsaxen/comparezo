@@ -1016,7 +1016,11 @@ body.sheet-open{overflow:hidden}
   .cz-hero.has-visits:has(.vc-duo){grid-template-columns:minmax(0, 1fr) 470px}
   .cz-hero.has-visits:has(.vc-stack) > :not(.vc-card), .cz-hero.has-visits:has(.vc-stack) > .cat-strip{grid-column:1; max-width:none}
   .cz-hero.has-visits .vc-card.vc-stack{grid-column:2; grid-row:1 / span 12; position:static; width:auto; margin-top:0; align-self:start}
-  .cz-hero.has-visits:has(.vc-stack) .cat-strip{margin-top:20px}
+  /* The category icons run the full width under both columns, in front of anything near them. The charts
+     sit beside the six text rows (eyebrow, heading, two intro lines, search, steps); if they are ever taller,
+     those rows stretch and the icons move down instead of being covered. */
+  .cz-hero.has-visits .vc-card.vc-stack{grid-row:1 / 7}
+  .cz-hero.has-visits:has(.vc-stack) > .cat-strip{grid-column:1 / -1; grid-row:7; margin-top:20px; position:relative; z-index:2}
 }
 .vc-stack .vc-bars li{grid-template-columns:minmax(0, 48%) 1fr auto}
 .vc-stack .vc-bl{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
