@@ -341,6 +341,11 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     res.json(homeCharts.forShoppers());
   });
   app.get('/api/admin/visitors', requireAdmin, (_req, res) => res.json(homeCharts.state()));
+  // "Your visitors" (owner only): visitors by country and by city, last 7 days. ?fresh=1 rebuilds now.
+  app.get('/api/admin/visitors/insights', requireAdmin, async (req, res) => {
+    try { res.json(await homeCharts.insights({ fresh: req.query.fresh === '1' })); }
+    catch (e) { console.error('Visitor insights:', e.message); res.status(502).json({ error: e.message }); }
+  });
   app.post('/api/admin/visitors/preview', requireAdmin, async (req, res) => {
     try {
       const r = await homeCharts.preview(req.body || {});

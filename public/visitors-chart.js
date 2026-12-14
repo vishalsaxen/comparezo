@@ -1,4 +1,6 @@
-// Home-page charts: a card that flips between charts with ‹ › arrows and dots.
+// Charts for the home page and the admin page.
+//   czHomeCharts(el, data)  one card that flips between charts with ‹ › arrows and dots
+//   czChartStack(el, data)  every chart shown at once, compact, one under the other (the home page uses this)
 //   line  Visitors per day by country: dates along the bottom, visitors up the side, one line per country.
 //   bar   Shoppers by city, popular categories, most-clicked stores: one bar per item.
 // window.czHomeCharts(el, { start, end, charts }) draws them; on the home page this file also loads
@@ -84,12 +86,24 @@ function homeCharts(el, data) {
 }
 window.czHomeCharts = homeCharts;
 
-// Home page: show the published charts, if any and not hidden.
+// Every chart at once, compact: the home page shows "Most popular categories" and "Most-clicked stores"
+// one under the other in the space beside the search box. Notes repeated by each chart show once at the end.
+function chartStack(el, data) {
+  const charts = (data && data.charts) || [];
+  if (!charts.length) { el.innerHTML = '<p class="sub">No charts.</p>'; return; }
+  const notes = [...new Set(charts.map(c => c.note).filter(Boolean))];
+  el.innerHTML = charts.map((c, k) => `<section class="vc-part"><div class="vc-head"><div><div class="eyebrow">${esc(c.title)}</div>${k === 0 ? `<div class="vc-range">${esc(rangeLabel(data.start || c.start, data.end || c.end))}</div>` : ''}</div><div class="vc-total"><b>${n(c.total)}</b><span>${esc(plural(c.total, c.unit || 'visitors'))}</span></div></div><div class="vc-body">${c.kind === 'line' ? lineChart(c) : barChart({ ...c, note: '' })}</div></section>`).join('')
+    + (notes.length ? `<p class="sub vc-note">${notes.map(esc).join(' ')}</p>` : '');
+}
+window.czChartStack = chartStack;
+
+// Home page: show the published charts (popular categories, most-clicked stores), if any and not hidden.
 const card = document.getElementById('visitorsCard');
 if (card) {
   fetch((window.CZ_API || '') + '/api/visitors').then(r => r.ok ? r.json() : null).then(d => {
     if (!d || !d.show) return;
-    homeCharts(card, d);
+    card.classList.add('vc-stack');
+    chartStack(card, d);
     card.hidden = false;
     card.closest('.cz-hero')?.classList.add('has-visits');
   }).catch(() => {});
