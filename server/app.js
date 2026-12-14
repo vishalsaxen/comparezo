@@ -26,6 +26,7 @@ const { createAssistant } = require('./assistant');
 const { createAnalytics, todayIndia, addDays } = require('./analytics');
 const { createHomeCharts } = require('./home-charts');
 const { createPriceSearch } = require('./price-search');
+const { createSearchAi } = require('./search-ai');
 const { createLikes } = require('./likes');
 const { createPriceAlerts } = require('./price-alerts');
 const { createMailer } = require('./mailer');
@@ -44,7 +45,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -261,6 +262,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     res.json({ earnkaro: earnkaro.connected, affalliances: affalliances.connected, inrdeals: inrdeals.connected, admitad: !!admitad.connected, results });
   });
   // "Find in stores": search every connected store's official API or product feed by name.
+  let googleWeb = null;   // normal Google results for the shoppers' price search (SerpApi, then Bright Data)
   if (!storeSearch) {
     const status = feedRunner.status ? feedRunner.status() : { notConnected: {} };
     const sources = [...(feedRunner.searchers ? feedRunner.searchers() : [])];
@@ -270,7 +272,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     // Google Shopping through SerpApi, with Bright Data as the backup (order set by SHOPPING_ORDER).
     const providers = { serpapi: { name: 'SerpApi', api: serpapi }, brightdata: { name: 'Bright Data', api: brightdata } };
     const shopping = createShoppingSearch(shoppingOrder.map(k => providers[k]).filter(Boolean));
-    if (shopping.connected) sources.push({ name: 'Google Shopping', find: shopping.findProducts });
+    if (shopping.connected) { sources.push({ name: 'Google Shopping', find: shopping.findProducts }); googleWeb = shopping.webSearch; }
     else notConnected['Google Shopping'] = 'Set SERPAPI_KEY (from serpapi.com), or BRIGHTDATA_API_KEY and BRIGHTDATA_ZONE (from brightdata.com), to search Google Shopping India: Amazon.in, Flipkart, Croma, Reliance Digital and more in one search.';
     // Blinkit, Zepto, Swiggy Instamart, BigBasket... live prices for one location (QuickCommerce API).
     if (quickcommerce.connected) sources.push({ name: 'Quick commerce', find: quickcommerce.findProducts });
@@ -454,11 +456,14 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   app.get('/api/admin/admitad/check', requireAdmin, async (_req, res) => res.json(await admitad.check()));
   const gone = res => res.status(404).type('text/plain').send('This deal is no longer available.');
   // ---------- "Compare prices for any product" (server/price-search.js), on the Comparezo tab ----------
-  const priceSearch = createPriceSearch(db, { search: q => publicSearch.search(q), clock, onChange });
+  // Claude Haiku (same key and model as the assistant) reads sentences and picks one listing per store.
+  const searchAi = priceSearchAi || createSearchAi({ apiKey: assistantOptions.apiKey || '', model: assistantOptions.model || 'claude-haiku-5-5', fetch: assistantOptions.fetch });
+  const priceSearch = createPriceSearch(db, { search: q => publicSearch.search(q), web: priceSearchWeb || googleWeb, ai: searchAi,
+    ownDeals: async () => (await allDeals()).deals, clock, onChange });
   const clientIp = req => String(req.get('x-forwarded-for') || req.ip || '').split(',')[0].trim();
   app.get('/api/price-search', async (req, res) => {
     try {
-      const r = await priceSearch.find(req.query.q, { ip: clientIp(req), owner: isOwner(req) });
+      const r = await priceSearch.find(req.query.q, { ip: clientIp(req), owner: isOwner(req), live: req.query.live === '1' });
       if (r.error) return res.status(r.status || 400).json({ error: r.error });
       res.json(r);
     } catch (e) { console.error('Price search:', e.message); res.status(502).json({ error: 'The price search is not answering right now. Please try again in a minute.' }); }
