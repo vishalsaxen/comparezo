@@ -30,7 +30,7 @@ const PER_IP = 8, IP_WINDOW = 10 * 60_000;
 const DEFAULT_LIMIT = 20;
 const SEED_MAX = 30;             // products per seeding list
 const MIN_STORES = 3;            // a /price/ page needs this many different stores
-const RESULT_VERSION = 4;       // bump when the search rules change, so saved answers are redone
+const RESULT_VERSION = 5;       // bump when the search rules change, so saved answers are redone
 const WEB_BELOW = 3;             // fewer stores than this from Google Shopping: add normal Google results
 const DEAL_SHOW = 4, DEAL_STRONG = 0.75;   // own deals shown; a deal this close holds back the live search
 const indiaDay = t => new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10);

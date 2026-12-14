@@ -159,3 +159,9 @@ test('a general search keeps Google Shopping listings whose titles use other wor
   const m = await ss.search('Pixel 11 128GB');
   assert.equal(m.results.length, 0, 'a model search still needs the words');
 });
+
+test('"Samsung M36 5g" is the Galaxy M36 (stores leave out Galaxy)', () => {
+  const { checkVariant } = require('../server/variant');
+  assert.equal(checkVariant('Samsung Galaxy M36 5G 128GB', 'Samsung M36 5g (128 Gb, 8 Gb Ram)').ok, true);
+  assert.equal(checkVariant('Samsung Galaxy M36 5G 128GB', 'Samsung Galaxy M33 5g').ok, false);
+});

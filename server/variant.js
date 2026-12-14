@@ -4,6 +4,8 @@
 
 const BRANDS = new Set(['google', 'apple', 'samsung', 'oneplus', 'xiaomi', 'redmi', 'realme', 'vivo', 'oppo',
   'motorola', 'moto', 'nothing', 'iqoo', 'poco', 'sony', 'hp', 'dell', 'lenovo', 'asus', 'acer', 'boat', 'jbl', 'lg', 'mi']);
+// Series names stores often leave out: "Samsung M36 5G" is the Galaxy M36. Not required in a title.
+const SERIES = new Set(['galaxy']);
 const STOP = new Set(['the', 'a', 'an', 'with', 'for', 'and', 'of', 'in', 'to', 'by', 'on', 'new', 'phone', 'mobile',
   'smartphone', 'price', 'buy', 'online', 'india', 'latest', 'unlocked', '5g', '4g', 'dual', 'sim']);
 const COLOURS = new Set(['black', 'white', 'blue', 'green', 'red', 'pink', 'purple', 'grey', 'gray', 'silver', 'gold',
@@ -32,7 +34,7 @@ const isSize = t => /^\d+(gb|tb)$/.test(t);
 function parseQuery(q) {
   const all = norm(q).split(' ').filter(t => t && !STOP.has(t));
   return {
-    required: all.filter(t => !BRANDS.has(t) && !COLOURS.has(t) && !isSize(t)),
+    required: all.filter(t => !BRANDS.has(t) && !SERIES.has(t) && !COLOURS.has(t) && !isSize(t)),
     sizes: all.filter(isSize),
     variants: all.filter(t => VARIANTS.includes(t)),
     // The rules only make sense for things with model numbers or sizes (phones, laptops, earbuds).
