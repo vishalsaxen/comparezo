@@ -986,7 +986,7 @@ void rSuggest;
 // Shoppers' price searches: today's use, the daily limit for live searches, recent searches.
 function renderPs(r) {
   const t = r.today || {};
-  $('psToday').textContent = `today ${t.fresh || 0} live of ${r.dailyLimit} allowed, ${t.cached || 0} answered from saved results${t.limited ? `, ${t.limited} after the limit` : ''}.`;
+  $('psToday').textContent = `today ${t.fresh || 0} live of ${r.dailyLimit} allowed, ${t.cached || 0} answered from saved results${t.limited ? `, ${t.limited} after the limit` : ''}${t.web ? `, ${t.web} Google web search${t.web === 1 ? '' : 'es'}` : ''}. AI (Claude ${r.ai && r.ai.connected ? `${r.ai.model}: ${t.ai || 0} call${t.ai === 1 ? '' : 's'} today` : 'off: set ANTHROPIC_API_KEY'}).`;
   $('psLimit').value = r.dailyLimit;
   $('psRecent').textContent = r.recent && r.recent.length ? 'Recent: ' + r.recent.slice(0, 10).map(x => `${x.q} (${x.hits}×)`).join(' · ') : 'No shopper searches yet.';
   $('psAdmin').hidden = false;

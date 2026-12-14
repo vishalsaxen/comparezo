@@ -8,7 +8,7 @@
 
 const { checkVariant, parseQuery } = require('./variant');
 const { storeSearchUrl } = require('./stores');
-const { storeName, storeLink, sizeSuggestion } = require('./serpapi');
+const { storeName, storeLink, sizeSuggestion, webRows } = require('./serpapi');
 
 const API = 'https://api.brightdata.com/request';
 
@@ -25,8 +25,8 @@ function createBrightData({ apiKey = '', zone = '', fetch = globalThis.fetch, ca
   const connected = Boolean(apiKey && zone);
   const cache = new Map();
 
-  async function shopping(q) {
-    const url = `https://www.google.com/search?${new URLSearchParams({ q, tbm: 'shop', gl: 'in', hl: 'en', brd_json: '1' })}`;
+  async function shopping(q, tbm = 'shop') {
+    const url = `https://www.google.com/search?${new URLSearchParams({ q, ...(tbm ? { tbm } : {}), gl: 'in', hl: 'en', brd_json: '1' })}`;
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), timeoutMs);
     try {
@@ -102,7 +102,19 @@ function createBrightData({ apiKey = '', zone = '', fetch = globalThis.fetch, ca
     return value;
   }
 
-  return { connected, findProducts };
+  // Normal Google results through Bright Data (backup for SerpApi's webSearch). 1 request.
+  async function webSearch(q, { limit = 10 } = {}) {
+    if (!connected) return [];
+    const key = 'web:' + q.trim().toLowerCase();
+    const hit = cache.get(key);
+    if (hit && now() - hit.at < cacheHours * 3600_000) return hit.value;
+    const body = await shopping(q, '');
+    const value = webRows(body.organic || [], limit);
+    cache.set(key, { at: now(), value });
+    return value;
+  }
+
+  return { connected, findProducts, webSearch };
 }
 
 // "Google Shopping" for Find in stores: the first connected provider that answers.
@@ -123,7 +135,16 @@ function createShoppingSearch(providers) {
     }
     throw new Error(failed.join(' ') || 'No Google Shopping provider is connected.');
   }
-  return { connected: on.length > 0, names: on.map(p => p.name), findProducts };
+  // Normal Google results: the first provider that answers (SerpApi, then Bright Data).
+  async function webSearch(q, opts) {
+    let last;
+    for (const p of on.filter(p => p.api.webSearch)) {
+      try { return await p.api.webSearch(q, opts); } catch (e) { last = e; }
+    }
+    if (last) throw last;
+    return [];
+  }
+  return { connected: on.length > 0, names: on.map(p => p.name), findProducts, webSearch };
 }
 
 module.exports = { createBrightData, createShoppingSearch, rupees };

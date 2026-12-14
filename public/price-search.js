@@ -21,32 +21,57 @@ function loadPopular() {
   fetch(API + '/api/price-search/popular').then(r => r.ok ? r.json() : null).then(d => { if (d && !$('psOut').innerHTML) chips(d.popular, 'Popular:'); }).catch(() => {});
 }
 
+// Super Saver Deals that match the search, shown above the store prices.
+function dealsHtml(d) {
+  const list = d.deals || [];
+  if (!list.length) return '';
+  const href = u => (/^https?:/.test(u) ? u : API + u);
+  return `<div class="ps-deals">
+    <div class="eyebrow">On Comparezo: Super Saver Deals</div>
+    <ul>${list.map(x => `<li>
+      <span class="ps-img">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>
+      <span class="ps-info"><b>${esc(x.store)}</b>${x.code ? ` <span class="ps-badge exact">Code ${esc(x.code)}</span>` : ''}<span class="sub ps-t">${esc(x.title)}</span></span>
+      <a class="btn btn-brand small" href="${esc(href(x.url))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(x.store)}">Get deal ↗</a>
+    </li>`).join('')}</ul>
+    ${d.dealsOnly ? `<div class="ps-more"><span class="sub">Want to see every store's price too?</span> <button type="button" class="btn btn-ghost small" data-q="${esc(d.q)}" data-live="1">Check every store</button></div>` : ''}
+  </div>`;
+}
+
 function render(d) {
   if (d.limited) {
-    $('psOut').innerHTML = `<div class="ps-note">Today's live price searches are used up. Please try again tomorrow${d.popular && d.popular.length ? ', or pick a product other shoppers checked recently:' : '.'}</div>`;
+    $('psOut').innerHTML = dealsHtml(d) + `<div class="ps-note">Today's live price searches are used up. Please try again tomorrow${d.popular && d.popular.length ? ', or pick a product other shoppers checked recently:' : '.'}</div>`;
     chips(d.popular, 'Recently checked:');
     return;
   }
+  if (d.dealsOnly) { $('psOut').innerHTML = dealsHtml(d); return; }
   const rows = d.results || [];
-  if (!rows.length) {
-    $('psOut').innerHTML = `<div class="ps-note">No store prices found for “${esc(d.q)}”. Check the spelling, or try fewer words${d.suggest ? `, for example <button type="button" class="linkish" data-q="${esc(d.suggest)}">${esc(d.suggest)}</button>` : ''}.</div>`;
+  if (d.notProduct) {
+    $('psOut').innerHTML = dealsHtml(d) + `<div class="ps-note">Type the product you want to buy, for example “boAt Airdopes 141” or “phone under 15000”.</div>`;
     return;
   }
-  const best = rows.find(r => r.id === d.best) || rows[0];
+  if (!rows.length) {
+    $('psOut').innerHTML = dealsHtml(d) + `<div class="ps-note">No store prices found for “${esc(d.q)}”${d.maxPrice ? ` under ${rs(d.maxPrice)}` : ''}. Check the spelling, or try fewer words${d.suggest ? `, for example <button type="button" class="linkish" data-q="${esc(d.suggest)}">${esc(d.suggest)}</button>` : ''}.</div>`;
+    return;
+  }
+  const priced = rows.filter(r => r.price);
+  const best = rows.find(r => r.id === d.best) || priced[0] || rows[0];
   const go = r => `${API}/api/go/price/${encodeURIComponent(d.key)}/${r.id}`;
   const exactN = rows.filter(r => r.match === 'exact').length;
-  $('psOut').innerHTML = `
+  const searched = d.searched || d.maxPrice
+    ? `<div class="ps-searched sub">Searched stores for <b>${esc(d.searched || d.q)}</b>${d.maxPrice ? ` under ${rs(d.maxPrice)}` : ''}${d.overCap ? ` · ${d.overCap} pricier listing${d.overCap === 1 ? '' : 's'} left out` : ''}</div>` : '';
+  $('psOut').innerHTML = dealsHtml(d) + searched + `
     <div class="ps-best">
       ${best.image ? `<img src="${esc(best.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
       <div class="ps-best-txt">
         <div class="eyebrow">Lowest price${best.match === 'exact' ? '' : ' (close match)'}</div>
-        <div class="ps-best-price">${rs(best.price)} <span class="sub">at</span> ${esc(best.store)}</div>
+        <div class="ps-best-price">${best.price ? rs(best.price) : 'See price'} <span class="sub">at</span> ${esc(best.store)}</div>
         <div class="sub ps-t">${esc(best.title)}</div>
       </div>
       <a class="btn btn-brand" href="${esc(go(best))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(best.store)}">Buy at ${esc(best.store)} ↗</a>
     </div>
-    <div class="ps-meta sub">${rows.length} listing${rows.length === 1 ? '' : 's'} from ${d.stores} store${d.stores === 1 ? '' : 's'} · ${exactN ? `${exactN} exact match${exactN === 1 ? '' : 'es'}` : 'no exact match, showing close ones'} · checked ${esc(ago(d.checkedAt))}${d.stale ? ' (today\'s live searches are used up, so this is an earlier check)' : ''}</div>
-    <div class="ps-actions">
+    ${d.summary ? `<p class="ps-summary"><span class="ps-ai" title="Written by Comparezo's AI from the prices below">✨ AI pick</span> ${esc(d.summary)}</p>` : ''}
+    <div class="ps-meta sub">${d.stores} store${d.stores === 1 ? '' : 's'}, best listing each · ${exactN ? `${exactN} exact match${exactN === 1 ? '' : 'es'}` : 'no exact match, showing close ones'} · checked ${esc(ago(d.checkedAt))}${d.stale ? ' (today\'s live searches are used up, so this is an earlier check)' : ''}</div>
+    <div class="ps-actions"${best.price ? "" : " hidden"}>
       <form class="ps-alert" id="psAlert" novalidate>
         <label for="psEmail">🔔 <b>Get an email when it drops below ${rs(best.price)}</b></label>
         <span class="ps-alert-row"><input id="psEmail" type="email" placeholder="you@example.com" autocomplete="email" required maxlength="120"><button class="btn btn-ghost small" type="submit">Alert me</button></span>
@@ -56,11 +81,11 @@ function render(d) {
     </div>
     <ol class="ps-list">${rows.map(r => `<li class="${r.id === best.id ? 'is-best' : ''}">
       <span class="ps-img">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>
-      <span class="ps-info"><b>${esc(r.store)}</b> <span class="ps-badge ${r.match}">${r.match === 'exact' ? 'Exact match' : 'Close match'}</span>${r.why ? ` <span class="sub">${esc(r.why)}</span>` : ''}<span class="sub ps-t">${esc(r.title)}</span></span>
-      <span class="ps-price"><b>${rs(r.price)}</b>${r.mrp ? `<s class="sub">${rs(r.mrp)}</s>` : ''}</span>
-      <a class="btn btn-ghost small" href="${esc(go(r))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(r.store)}">Buy ↗</a>
+      <span class="ps-info"><b>${esc(r.store)}</b> <span class="ps-badge ${r.match}">${r.match === 'exact' ? 'Exact match' : r.match === 'web' ? 'From Google' : 'Close match'}</span>${r.why ? ` <span class="sub">${esc(r.why)}</span>` : ''}<span class="sub ps-t">${esc(r.title)}</span></span>
+      <span class="ps-price">${r.price ? `<b>${rs(r.price)}</b>${r.mrp ? `<s class="sub">${rs(r.mrp)}</s>` : ''}` : '<span class="sub">Price on store</span>'}</span>
+      <a class="btn btn-ghost small" href="${esc(go(r))}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(r.store)}">${r.price ? 'Buy' : 'See price'} ↗</a>
     </li>`).join('')}</ol>
-    <p class="sub ps-foot">Prices from Google Shopping India and store feeds. The store's own page has the final price, delivery and offers. Comparezo may earn a commission when you buy.</p>`;
+    <p class="sub ps-foot">Prices from Google Shopping India, Google search and store feeds; the AI pick is written from these prices. The store's own page has the final price, delivery and offers. Comparezo may earn a commission when you buy.</p>`;
 }
 
 // Price-drop alert: the server checks the product about once a day and emails when it gets cheaper.
@@ -82,7 +107,7 @@ document.getElementById('priceSearch').addEventListener('submit', async e => {
   } catch { msg.textContent = 'Could not reach Comparezo. Please try again.'; btn.disabled = false; }
 });
 
-async function run(q) {
+async function run(q, live = false) {
   q = String(q || '').trim();
   if (!q || busy) return;
   $('psQ').value = q;
@@ -93,7 +118,7 @@ async function run(q) {
   tick(); const timer = setInterval(tick, 1000);
   const ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), 90000);
   try {
-    const r = await fetch(`${API}/api/price-search?q=${encodeURIComponent(q)}`, { signal: ctl.signal });
+    const r = await fetch(`${API}/api/price-search?q=${encodeURIComponent(q)}${live ? '&live=1' : ''}`, { signal: ctl.signal });
     const d = await r.json().catch(() => ({}));
     clearInterval(timer);
     if (!r.ok) { $('psOut').innerHTML = `<div class="ps-note">${esc(d.error || 'Something went wrong. Please try again.')}</div>`; return; }
@@ -108,7 +133,7 @@ async function run(q) {
 
 form.addEventListener('submit', e => { e.preventDefault(); run($('psQ').value); });
 document.getElementById('priceSearch').addEventListener('click', e => {
-  const b = e.target.closest('[data-q]'); if (b) run(b.dataset.q);
+  const b = e.target.closest('[data-q]'); if (b) run(b.dataset.q, b.dataset.live === '1');
 });
 // A shared link (?q=...) opens the search straight away.
 const shared = new URLSearchParams(location.search).get('q');

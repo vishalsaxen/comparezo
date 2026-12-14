@@ -941,6 +941,15 @@ body.sheet-open{overflow:hidden}
 .ps-badge.exact{background:color-mix(in srgb, var(--brand) 14%, transparent); color:var(--brand)}
 .ps-badge.close{background:#fff4d6; color:#8a5a00}
 .ps-foot{margin:10px 2px 0; font-size:12px}
+.ps-badge.web{background:var(--brand-soft); color:var(--ink)}
+.ps-searched{margin:12px 2px 0}
+.ps-summary{margin:10px 0 0; padding:10px 12px; border-radius:12px; background:var(--marigold-soft); color:var(--ink); font-size:14px; line-height:1.45}
+.ps-ai{display:inline-block; font-size:11px; font-weight:800; padding:2px 8px; margin-right:4px; border-radius:999px; background:var(--marigold); color:#3a2600; vertical-align:1px}
+.ps-deals{margin-top:14px; padding:12px; border-radius:14px; border:1px dashed var(--marigold); background:color-mix(in srgb, var(--marigold) 7%, var(--surface))}
+.ps-deals ul{list-style:none; margin:8px 0 0; padding:0; display:grid; gap:8px}
+.ps-deals li{display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center}
+.ps-deals .ps-img{width:44px; height:44px}
+.ps-more{margin-top:10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center}
 @media (max-width:640px){
   .ps-panel{padding:14px}
   .ps-best{flex-wrap:wrap}
@@ -948,6 +957,7 @@ body.sheet-open{overflow:hidden}
   .ps-list li{grid-template-columns:44px minmax(0,1fr) auto; }
   .ps-list li .btn{grid-column:2 / -1; justify-self:start}
   .ps-img{width:44px; height:44px}
+  .ps-deals li .btn{grid-column:2 / -1; justify-self:start}
 }
 .ps-limit{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0}
 /* ---------- Like Comparezo: thumb to the left of the logo picture, count underneath ---------- */

@@ -15,7 +15,7 @@
 // (free plan: 250 a month), and repeats within SERPAPI_CACHE_HOURS cost nothing.
 
 const { checkVariant, parseQuery, norm, isSize } = require('./variant');
-const { storeSearchUrl } = require('./stores');
+const { storeSearchUrl, storeFromUrl } = require('./stores');
 
 const API = 'https://serpapi.com/search.json';
 // With fewer stores than this linked from the shopping results, a store lookup looks for more.
@@ -175,7 +175,38 @@ function createSerpApi({ apiKey = '', fetch = globalThis.fetch, detailLookups = 
     return value;
   }
 
-  return { connected, findProducts };
+  // Normal Google results (India) for the price search, when Google Shopping found few stores:
+  // only links to Indian online stores, with the price when Google shows one. 1 SerpApi search.
+  async function webSearch(q, { limit = 10 } = {}) {
+    if (!connected) return [];
+    const key = 'web:' + q.trim().toLowerCase();
+    const hit = cache.get(key);
+    if (hit && now() - hit.at < cacheHours * 3600_000) return hit.value;
+    const body = await get({ engine: 'google', q, num: '20' });
+    const value = webRows(body.organic_results || [], limit);
+    cache.set(key, { at: now(), value });
+    return value;
+  }
+
+  return { connected, findProducts, webSearch };
 }
 
-module.exports = { createSerpApi, storeName, storeLink, sizeSuggestion };
+// Organic Google results -> [{ store, title, url, price|null }], one per link, store pages only.
+function webRows(list, limit = 10) {
+  const out = [], seen = new Set();
+  for (const r of Array.isArray(list) ? list : []) {
+    const url = storeLink(r.link || r.url);
+    const store = url && storeFromUrl(url);
+    if (!store || seen.has(url)) continue;
+    const ext = (r.rich_snippet && (r.rich_snippet.bottom || r.rich_snippet.top) || {}).detected_extensions || {};
+    const fromText = String(r.snippet || r.description || '').match(/(?:₹|Rs\.?|INR)\s?([\d,]{2,9})(?:\.\d+)?/i);
+    let p = typeof ext.price === 'number' ? ext.price : fromText ? Number(fromText[1].replace(/,/g, '')) : null;
+    if (!(p > 0)) p = null;
+    seen.add(url);
+    out.push({ store, title: String(r.title || '').replace(/\s+/g, ' ').trim().slice(0, 300), url, price: p ? Math.round(p) : null });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+module.exports = { createSerpApi, webRows, storeName, storeLink, sizeSuggestion };

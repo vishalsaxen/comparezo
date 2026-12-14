@@ -22,4 +22,23 @@ function buyUrl(offer, productName) {
 // The store's own search page for a product name, or null for stores we don't know.
 const storeSearchUrl = (store, q) => (SEARCH[store] ? SEARCH[store](q) : null);
 
-module.exports = { buyUrl, storeSearchUrl };
+// Indian online stores by web address, for Google web results (price search): only links to these
+// stores are shown, under the names Comparezo already uses.
+const DOMAINS = {
+  'amazon.in': 'Amazon.in', 'flipkart.com': 'Flipkart', 'meesho.com': 'Meesho', 'myntra.com': 'Myntra', 'ajio.com': 'Ajio',
+  'jiomart.com': 'JioMart', 'croma.com': 'Croma', 'reliancedigital.in': 'Reliance Digital', 'vijaysales.com': 'Vijay Sales',
+  'tatacliq.com': 'Tata CLiQ', 'snapdeal.com': 'Snapdeal', 'nykaa.com': 'Nykaa', 'bigbasket.com': 'BigBasket',
+  'firstcry.com': 'FirstCry', 'pepperfry.com': 'Pepperfry', 'decathlon.in': 'Decathlon', 'boat-lifestyle.com': 'boAt',
+  'lenskart.com': 'Lenskart', 'pharmeasy.in': 'PharmEasy', '1mg.com': 'Tata 1mg', 'netmeds.com': 'Netmeds',
+  'blinkit.com': 'Blinkit', 'zeptonow.com': 'Zepto', 'swiggy.com': 'Swiggy Instamart', 'poorvika.com': 'Poorvika',
+  'sangeethamobiles.com': 'Sangeetha Mobiles', 'shopsy.in': 'Shopsy', 'purplle.com': 'Purplle', 'mamaearth.in': 'Mamaearth',
+  'urbanladder.com': 'Urban Ladder', 'ikea.com': 'IKEA', 'hamleys.in': 'Hamleys', 'bewakoof.com': 'Bewakoof',
+};
+function storeFromUrl(u) {
+  let host;
+  try { host = new URL(u).hostname.toLowerCase().replace(/^www\./, ''); } catch { return null; }
+  for (const [d, name] of Object.entries(DOMAINS)) if (host === d || host.endsWith('.' + d)) return name;
+  return null;
+}
+
+module.exports = { buyUrl, storeSearchUrl, storeFromUrl, DOMAINS };

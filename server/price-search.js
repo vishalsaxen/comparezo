@@ -1,8 +1,17 @@
 // "Compare prices for any product": the shopper-facing price search on the Comparezo tab.
 //
-// It runs the same store search as "Find in stores" on /products.html (Google Shopping India through
-// SerpApi with Bright Data as the backup, plus Admitad product feeds; quick commerce only if the owner
-// allows it, since each search spends credits), with guards so strangers can't use up the paid plans:
+// Order of work for a search:
+//   1. Comparezo's own Super Saver Deals. If one clearly matches, it is shown first and the live store
+//      search waits until the shopper taps "Check every store" (saves paid searches).
+//   2. Claude Haiku (search-ai.js) turns a sentence ("boat earbuds under 1500") into a store search and
+//      a price cap. Plain product names go through as typed.
+//   3. The same store search as "Find in stores" on /products.html (Google Shopping India through
+//      SerpApi with Bright Data as the backup, plus Admitad product feeds; quick commerce only if the
+//      owner allows it). If that finds fewer than 3 stores, normal Google results (store pages only)
+//      are added, through SerpApi or Bright Data.
+//   4. Claude picks one listing per store that is really the product, and writes a line on the
+//      cheapest option (prices only from the listings).
+// Guards so strangers can't use up the paid plans:
 //   - Answers are saved for CACHE_HOURS. The same product asked again in that time costs nothing.
 //   - At most `dailyLimit` live searches a day (owner setting, default 20). After that, saved answers
 //     are still shown (even older ones) and shoppers are offered recent searches instead.
@@ -10,7 +19,8 @@
 // Buy links point to /api/go/price/:key/:id, which turns the store link into a commission link only
 // when someone actually clicks (and counts the click like any "Get deal").
 const crypto = require('node:crypto');
-const { words } = require('./store-search');
+const { words, score } = require('./store-search');
+const { onePerStore } = require('./search-ai');
 
 const CACHE_HOURS = 6;
 const KEEP = 300;               // saved answers kept (oldest dropped)
@@ -19,16 +29,18 @@ const PER_IP = 8, IP_WINDOW = 10 * 60_000;
 const DEFAULT_LIMIT = 20;
 const SEED_MAX = 30;             // products per seeding list
 const MIN_STORES = 3;            // a /price/ page needs this many different stores
+const WEB_BELOW = 3;             // fewer stores than this from Google Shopping: add normal Google results
+const DEAL_SHOW = 4, DEAL_STRONG = 0.75;   // own deals shown; a deal this close holds back the live search
 const indiaDay = t => new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
 // The same product however it is typed: "Pixel 11 128 GB" and "pixel 11 128gb" share one saved answer.
 const keyOf = q => { const w = words(q); return w.length ? crypto.createHash('sha1').update(w.join(' ')).digest('hex').slice(0, 16) : null; };
 
-function createPriceSearch(db, { search, clock = () => Date.now(), onChange = null } = {}) {
+function createPriceSearch(db, { search, web = null, ai = null, ownDeals = null, clock = () => Date.now(), onChange = null } = {}) {
   const get = k => { const r = db.prepare('SELECT value FROM price_search_settings WHERE key = ?').get(k); return r ? JSON.parse(r.value) : null; };
   const put = (k, v) => db.prepare('INSERT INTO price_search_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, JSON.stringify(v));
   const dailyLimit = () => { const v = get('dailyLimit'); return Number.isInteger(v) && v >= 0 ? v : DEFAULT_LIMIT; };
-  const today = () => db.prepare('SELECT fresh, cached, limited, owner FROM price_search_usage WHERE day = ?').get(indiaDay(clock())) || { fresh: 0, cached: 0, limited: 0, owner: 0 };
+  const today = () => db.prepare('SELECT fresh, cached, limited, owner, ai, web FROM price_search_usage WHERE day = ?').get(indiaDay(clock())) || { fresh: 0, cached: 0, limited: 0, owner: 0, ai: 0, web: 0 };
   const count = col => db.prepare(`INSERT INTO price_search_usage (day, ${col}) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET ${col} = ${col} + 1`).run(indiaDay(clock()));
   const saved = key => { const r = db.prepare('SELECT q, result, at FROM price_searches WHERE key = ?').get(key); return r ? { q: r.q, result: JSON.parse(r.result), at: r.at } : null; };
 
@@ -42,38 +54,87 @@ function createPriceSearch(db, { search, clock = () => Date.now(), onChange = nu
     return false;
   }
 
-  // What a shopper sees: exact matches first, then close ones, cheapest first; no internal fields.
-  function shape(r) {
-    const rows = (r.results || []).slice(0, SHOW).map(x => ({ id: x.id, store: x.store, title: x.title, price: x.price, mrp: x.mrp || null,
-      image: x.image || null, match: x.match, ...(x.why ? { why: x.why } : {}) }));
-    const exact = rows.filter(x => x.match === 'exact');
-    const best = (exact.length ? exact : rows).reduce((b, x) => (!b || x.price < b.price ? x : b), null);
-    const suggest = (r.sources || []).map(s => s.suggest).find(Boolean) || null;
-    return { results: rows, best: best ? best.id : null, stores: new Set(rows.map(x => x.store.toLowerCase())).size, ...(suggest ? { suggest } : {}) };
+  // What a shopper sees: one listing per store, exact matches first, then close ones, then store pages
+  // from Google web results (price may be unknown), cheapest first; no internal fields.
+  const RANK = { exact: 0, close: 1, web: 2 };
+  function shape(rows, extra = {}) {
+    rows = rows.slice().sort((a, b) => (RANK[a.match] - RANK[b.match]) || ((a.price || Infinity) - (b.price || Infinity))).slice(0, SHOW)
+      .map(x => ({ id: x.id, store: x.store, title: x.title, price: x.price || null, mrp: x.mrp || null,
+        image: x.image || null, match: x.match, ...(x.why ? { why: x.why } : {}) }));
+    const priced = rows.filter(x => x.price);
+    const exact = priced.filter(x => x.match === 'exact');
+    const best = (exact.length ? exact : priced).reduce((b, x) => (!b || x.price < b.price ? x : b), null);
+    return { results: rows, best: best ? best.id : null, stores: new Set(rows.map(x => x.store.toLowerCase())).size, ...extra };
   }
 
-  async function find(query, { ip = '', owner = false } = {}) {
+  // Super Saver Deals that match the search (title, store, description), best match first.
+  async function matchingDeals(q) {
+    if (!ownDeals) return [];
+    let list = [];
+    try { list = await ownDeals(); } catch (e) { console.error('Price search: deals not read:', e.message); return []; }
+    return list.map(d => ({ d, s: Math.max(score(q, d.title), score(q, `${d.title} ${d.store} ${d.description || ''}`) * 0.9) }))
+      .filter(x => x.s >= 0.5).sort((a, b) => b.s - a.s).slice(0, DEAL_SHOW)
+      .map(({ d, s }) => ({ id: String(d.id), title: d.title, store: d.store, image: d.image || null, code: d.code || null, url: d.url, strong: s >= DEAL_STRONG }));
+  }
+
+  async function find(query, { ip = '', owner = false, live = false } = {}) {
     const q = String(query || '').replace(/\s+/g, ' ').trim().slice(0, 100);
     const key = keyOf(q);
     if (!key || words(q).length < 2 && !/\d/.test(q)) return { status: 400, error: 'Type a product name, for example "Google Pixel 11 128GB".' };
     if (!owner && tooMany(ip)) return { status: 429, error: 'That\'s a lot of searches. Please wait a few minutes.' };
+    // 1. Comparezo's own deals first. A clear match is shown on its own until the shopper asks for every store.
+    const deals = await matchingDeals(q);
     const old = saved(key);
     const age = old ? clock() - Date.parse(old.at) : Infinity;
     if (old && age < CACHE_HOURS * 3_600_000) {
       count('cached');
       db.prepare('UPDATE price_searches SET hits = hits + 1 WHERE key = ?').run(key);
-      return { q: old.q, key, cached: true, checkedAt: old.at, ...old.result };
+      return { q: old.q, key, cached: true, checkedAt: old.at, ...old.result, deals };
     }
+    if (!live && deals.some(d => d.strong)) return { q, key, dealsOnly: true, deals, results: [] };
     if (!owner && today().fresh >= dailyLimit()) {
       count('limited');
-      if (old) return { q: old.q, key, cached: true, stale: true, checkedAt: old.at, ...old.result };
-      return { q, limited: true, popular: popular(8) };
+      if (old) return { q: old.q, key, cached: true, stale: true, checkedAt: old.at, ...old.result, deals };
+      return { q, limited: true, popular: popular(8), deals };
     }
     count(owner ? 'owner' : 'fresh');   // the owner's searches don't use up the shoppers' daily allowance
-    const r = await search(q);
-    const result = shape(r);
+    // 2. A sentence becomes a store search and a price cap (Claude), a product name goes as typed.
+    const plan = ai ? await ai.plan(q) : { search: q, maxPrice: null, by: 'as typed' };
+    if (plan.by === 'claude') count('ai');
+    if (!plan.search) return { q, key, results: [], deals, notProduct: true };
+    // 3. Google Shopping (+ feeds), then normal Google results when few stores turned up.
+    const r = await search(plan.search);
+    let rows = (r.results || []).map(x => ({ ...x }));
+    let capped = 0;
+    if (plan.maxPrice) { const before = rows.length; rows = rows.filter(x => x.price <= plan.maxPrice); capped = before - rows.length; }
+    if (web && new Set(rows.map(x => x.store.toLowerCase())).size < WEB_BELOW) {
+      try {
+        count('web');
+        const have = new Set(rows.map(x => x.store.toLowerCase())), urls = new Set(rows.map(x => x.url));
+        let next = rows.reduce((m, x) => Math.max(m, x.id), 0);
+        for (const w of await web(plan.search)) {
+          if (have.has(w.store.toLowerCase()) || urls.has(w.url) || score(plan.search, w.title) < 0.5) continue;
+          if (plan.maxPrice && w.price && w.price > plan.maxPrice) continue;
+          have.add(w.store.toLowerCase()); urls.add(w.url);
+          rows.push({ id: ++next, store: w.store, title: w.title, price: w.price, mrp: null, url: w.url, image: null, match: 'web' });
+        }
+      } catch (e) { console.error('Price search: Google web results failed:', e.message); }
+    }
+    // 4. One listing per store that is really the product, and a line on the cheapest (Claude).
+    let summary = null;
+    if (ai && rows.length) {
+      const p = await ai.pick(plan.search, rows);
+      if (p.by === 'claude') count('ai');
+      const keep = new Set(p.ids);
+      rows = rows.filter(x => keep.has(x.id));
+      summary = p.summary;
+    } else rows = onePerStore(rows);
+    const suggest = (r.sources || []).map(s => s.suggest).find(Boolean) || null;
+    const result = shape(rows, { ...(suggest ? { suggest } : {}), ...(summary ? { summary } : {}),
+      ...(plan.search.toLowerCase() !== q.toLowerCase() ? { searched: plan.search } : {}),
+      ...(plan.maxPrice ? { maxPrice: plan.maxPrice, overCap: capped } : {}) });
     // Keep the store links on the server only; shoppers get /api/go/price/... links.
-    const links = Object.fromEntries((r.results || []).slice(0, SHOW).map(x => [x.id, { url: x.url, store: x.store, title: x.title }]));
+    const links = Object.fromEntries(rows.map(x => [x.id, { url: x.url, store: x.store, title: x.title }]));
     const at = new Date(clock()).toISOString();
     db.prepare(`INSERT INTO price_searches (key, q, result, links, at, hits) VALUES (?, ?, ?, ?, ?, 1)
       ON CONFLICT(key) DO UPDATE SET q = excluded.q, result = excluded.result, links = excluded.links, at = excluded.at, hits = hits + 1`)
@@ -81,7 +142,7 @@ function createPriceSearch(db, { search, clock = () => Date.now(), onChange = nu
     const n = db.prepare('SELECT COUNT(*) AS n FROM price_searches').get().n;
     if (n > KEEP) db.prepare('DELETE FROM price_searches WHERE key IN (SELECT key FROM price_searches ORDER BY at ASC LIMIT ?)').run(n - KEEP);
     if (onChange) onChange();
-    return { q, key, cached: false, checkedAt: at, ...result };
+    return { q, key, cached: false, checkedAt: at, ...result, deals };
   }
 
   // The store link behind a result, for /api/go/price/:key/:id.
@@ -145,7 +206,7 @@ function createPriceSearch(db, { search, clock = () => Date.now(), onChange = nu
   const seedState = () => seedJob ? { running: seedJob.running, total: seedJob.total, startedAt: seedJob.startedAt, done: seedJob.done } : null;
 
   function adminState() {
-    return { dailyLimit: dailyLimit(), today: today(), cacheHours: CACHE_HOURS, seed: seedState(), seedMax: SEED_MAX, pages: pages().length,
+    return { dailyLimit: dailyLimit(), today: today(), cacheHours: CACHE_HOURS, ai: ai ? { connected: ai.connected, model: ai.model } : null, web: !!web, seed: seedState(), seedMax: SEED_MAX, pages: pages().length,
       recent: db.prepare('SELECT q, at, hits FROM price_searches ORDER BY at DESC LIMIT 15').all() };
   }
   function setLimit(n) {
