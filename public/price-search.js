@@ -49,6 +49,10 @@ function render(d) {
     $('psOut').innerHTML = dealsHtml(d) + `<div class="ps-note">Type the product you want to buy, for example “boAt Airdopes 141” or “phone under 15000”.</div>`;
     return;
   }
+  if (d.unavailable) {
+    $('psOut').innerHTML = dealsHtml(d) + `<div class="ps-note">The store price check isn't answering right now. Please try again in a few minutes.</div>`;
+    return;
+  }
   if (!rows.length) {
     $('psOut').innerHTML = dealsHtml(d) + `<div class="ps-note">No store prices found for “${esc(d.q)}”${d.maxPrice ? ` under ${rs(d.maxPrice)}` : ''}. Check the spelling, or try fewer words${d.suggest ? `, for example <button type="button" class="linkish" data-q="${esc(d.suggest)}">${esc(d.suggest)}</button>` : ''}.</div>`;
     return;

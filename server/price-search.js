@@ -135,6 +135,9 @@ function createPriceSearch(db, { search, web = null, ai = null, ownDeals = null,
       summary = p.summary;
     } else rows = onePerStore(rows, broad ? BROAD_PER_STORE : 1);
     console.log(`Price search "${q}" -> "${plan.search}"${plan.maxPrice ? ` under ${plan.maxPrice}` : ''}${broad ? ' (kind of product)' : ''}: ${(r.results || []).length} listings from the stores, ${capped} over the cap, ${rows.length} shown. Sources: ${(r.sources || []).map(s => `${s.name} ${s.ok ? s.count : 'failed: ' + s.error}${s.note ? ` (${s.note})` : ''}`).join('; ').slice(0, 800)}`);
+    // Nothing found because the store search itself failed (searches used up, provider down): say so and
+    // don't save it, so the next try searches again instead of repeating "no prices" for 6 hours.
+    if (!rows.length && (r.sources || []).some(s => !s.ok)) return { q, key, results: [], deals, unavailable: true };
     const suggest = (r.sources || []).map(s => s.suggest).find(Boolean) || null;
     const result = shape(rows, { v: RESULT_VERSION, ...(suggest ? { suggest } : {}), ...(summary ? { summary } : {}),
       ...(plan.search.toLowerCase() !== q.toLowerCase() ? { searched: plan.search } : {}),
