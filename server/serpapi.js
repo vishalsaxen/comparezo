@@ -24,7 +24,8 @@ const MIN_STORES = 3;
 const STORE_NAMES = { 'amazon': 'Amazon.in', 'amazon in': 'Amazon.in', 'amazon.in': 'Amazon.in', 'flipkart': 'Flipkart',
   'croma': 'Croma', 'reliance digital': 'Reliance Digital', 'vijay sales': 'Vijay Sales', 'jiomart': 'JioMart', 'jiomart electronic': 'JioMart', 'jiomart electronics': 'JioMart', 'jiomart digital': 'JioMart',
   'tata cliq': 'Tata CLiQ', 'tatacliq': 'Tata CLiQ', 'snapdeal': 'Snapdeal', 'myntra': 'Myntra', 'ajio': 'Ajio',
-  'nykaa': 'Nykaa', 'meesho': 'Meesho', 'poorvika': 'Poorvika', 'sangeetha mobiles': 'Sangeetha Mobiles' };
+  'nykaa': 'Nykaa', 'meesho': 'Meesho', 'poorvika': 'Poorvika', 'sangeetha mobiles': 'Sangeetha Mobiles',
+  'shopsy': 'Shopsy', 'shopsy by flipkart': 'Shopsy', 'nykaa fashion': 'Nykaa Fashion', 'reliance digital store': 'Reliance Digital', 'croma retail': 'Croma' };
 
 function storeName(raw) {
   const s = String(raw || '').replace(/\s*-\s*(seller|sold by).*$/i, '').replace(/^emi\s+/i, '').replace(/\s+/g, ' ').trim();

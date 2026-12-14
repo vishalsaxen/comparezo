@@ -69,7 +69,9 @@ function createStoreSearch(db, { sources = [], notConnected = {}, timeoutMs = 25
       const url = httpsUrl(r.url), price = num(r.price), title = String(r.title || '').replace(/\s+/g, ' ').trim().slice(0, 300);
       if (!url || !price || !title || seen.has(url)) continue;
       const s = score(q, title);
-      if (s < MIN_SCORE) continue;
+      // Google Shopping already matched a general search ("school bag for kids") to its listings, whose
+      // titles often don't repeat the words ("Wildcraft 35L Backpack"); keep those as close matches.
+      if (s < MIN_SCORE && !(r.source === 'Google Shopping' && !wanted.applies)) continue;
       seen.add(url);
       const mrp = num(r.mrp);
       // All the words can be there and it still be another model or size: "Pixel 11 Pro 128GB" for "Pixel 11 128GB".

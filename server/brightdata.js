@@ -108,7 +108,9 @@ function createBrightData({ apiKey = '', zone = '', fetch = globalThis.fetch, ca
       noLink: noLink.slice(0, 40),
     };
     const noLinkStores = [...new Set(noLink.map(r => r.store))];
-    console.log(`Bright Data "${q}": ${listings.length} found, ${kept.length} kept, ${results.length} with links, ${noLink.length} without a link${noLinkStores.length ? ` (${noLinkStores.slice(0, 15).join(', ')})` : ''}.`);
+    console.log(`Bright Data "${q}": ${listings.length} found, ${kept.length} kept, ${results.length} with links, ${noLink.length} without a link${noLinkStores.length ? ` (${noLinkStores.slice(0, 15).join(', ')})` : ''}.`
+      + (dropped.length ? ` Left out: ${dropped.slice(0, 8).map(r => `${storeName(r.shop)}|${String(r.title).slice(0, 70)}|${r.reason}`).join(' ;; ')}` : '')
+      + (results.length ? ` Kept: ${results.slice(0, 5).map(r => `${r.store}|${String(r.title).slice(0, 60)}`).join(' ;; ')}` : ''));
     const value = { results, note: parts.join(' '), details, ...(suggest ? { suggest: suggest.q } : {}) };
     cache.set(key, { at: now(), value });
     if (cache.size > 300) cache.delete(cache.keys().next().value);

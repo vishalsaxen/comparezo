@@ -146,3 +146,16 @@ test('Admitad 404 (no approved ad space or joined stores) becomes a friendly not
   const r2 = await createStoreSearch(db, { sources: [{ name: 'Admitad', find: broken.findProducts }] }).search('kettle');
   assert.equal(r2.sources[0].ok, false);
 });
+
+test('a general search keeps Google Shopping listings whose titles use other words', async () => {
+  const { openDb } = require('../server/db');
+  const { createStoreSearch } = require('../server/store-search');
+  const ss = createStoreSearch(openDb(':memory:'), { sources: [{ name: 'Google Shopping', find: async () => [
+    { store: 'Amazon.in', title: 'Wildcraft 35L Backpack Wiki 1 Blue', price: 899, url: 'https://www.amazon.in/dp/W1' },
+  ] }] });
+  const r = await ss.search('school bag for kids');
+  assert.equal(r.results.length, 1);
+  assert.equal(r.results[0].match, 'close');
+  const m = await ss.search('Pixel 11 128GB');
+  assert.equal(m.results.length, 0, 'a model search still needs the words');
+});
