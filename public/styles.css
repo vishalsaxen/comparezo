@@ -1009,11 +1009,16 @@ body.sheet-open{overflow:hidden}
 .vc-stack .vc-bars li{font-size:12.5px}
 .vc-stack .vc-total b{font-size:18px}
 .vc-stack .vc-note{margin:8px 0 0; font-size:11.5px}
+/* Wide screens: the hero is two columns. Left: text, search box, steps and the category icons. Right: the
+   charts, as tall as they need. A grid (not absolute positioning) so the charts can never cover the icons. */
 @media (min-width:1100px){
-  .cz-hero.has-visits .vc-card.vc-stack{width:380px}
-  .cz-hero.has-visits:has(.vc-stack){min-height:480px}   /* room for both charts before the price search starts */
-  .cz-hero.has-visits > :not(.vc-card):not(.cat-strip){max-width:calc(100% - 410px)}
+  .cz-hero.has-visits:has(.vc-stack){display:grid; grid-template-columns:minmax(0, 1fr) 380px; column-gap:32px; align-items:start; min-height:0}
+  .cz-hero.has-visits:has(.vc-stack) > :not(.vc-card), .cz-hero.has-visits:has(.vc-stack) > .cat-strip{grid-column:1; max-width:none}
+  .cz-hero.has-visits .vc-card.vc-stack{grid-column:2; grid-row:1 / span 12; position:static; width:auto; margin-top:0; align-self:start}
+  .cz-hero.has-visits:has(.vc-stack) .cat-strip{margin-top:20px}
 }
+.vc-stack .vc-bars li{grid-template-columns:minmax(0, 48%) 1fr auto}
+.vc-stack .vc-bl{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 /* Admin → Assistant: "Your visitors" (country and city side by side; owner only) */
 .vi-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:14px; margin-top:12px}
 .vi-grid .vc-card{max-width:none; margin-top:0}

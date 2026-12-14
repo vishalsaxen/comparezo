@@ -54,7 +54,7 @@ function barChart(c) {
   const note = c.note ? `<p class="sub vc-note">${esc(c.note)}</p>` : '';
   if (!c.items || !c.items.length) return `<p class="sub vc-empty">Nothing to show for these dates yet.</p>${note}`;
   const max = Math.max(...c.items.map(i => i.value), 1);
-  return `<ol class="vc-bars" aria-label="${esc(c.title)}">${c.items.map((it, k) => `<li><span class="vc-bl">${esc(it.label)}</span><span class="vc-bt"><span class="vc-bf${k === 0 ? ' top' : ''}" style="width:${Math.max(3, it.value / max * 100).toFixed(1)}%"></span></span><b>${n(it.value)}</b></li>`).join('')}</ol>${note}`;
+  return `<ol class="vc-bars" aria-label="${esc(c.title)}">${c.items.map((it, k) => `<li><span class="vc-bl" title="${esc(it.label)}">${esc(it.label)}</span><span class="vc-bt"><span class="vc-bf${k === 0 ? ' top' : ''}" style="width:${Math.max(3, it.value / max * 100).toFixed(1)}%"></span></span><b>${n(it.value)}</b></li>`).join('')}</ol>${note}`;
 }
 
 // One card that flips between charts with arrows, dots or the arrow keys.
