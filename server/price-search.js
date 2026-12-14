@@ -20,7 +20,8 @@
 // when someone actually clicks (and counts the click like any "Get deal").
 const crypto = require('node:crypto');
 const { words, score } = require('./store-search');
-const { onePerStore } = require('./search-ai');
+const { onePerStore, BROAD_PER_STORE } = require('./search-ai');
+const { parseQuery } = require('./variant');
 
 const CACHE_HOURS = 6;
 const KEEP = 300;               // saved answers kept (oldest dropped)
@@ -29,6 +30,7 @@ const PER_IP = 8, IP_WINDOW = 10 * 60_000;
 const DEFAULT_LIMIT = 20;
 const SEED_MAX = 30;             // products per seeding list
 const MIN_STORES = 3;            // a /price/ page needs this many different stores
+const RESULT_VERSION = 2;       // bump when the search rules change, so saved answers are redone
 const WEB_BELOW = 3;             // fewer stores than this from Google Shopping: add normal Google results
 const DEAL_SHOW = 4, DEAL_STRONG = 0.75;   // own deals shown; a deal this close holds back the live search
 const indiaDay = t => new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10);
@@ -85,7 +87,8 @@ function createPriceSearch(db, { search, web = null, ai = null, ownDeals = null,
     // 1. Comparezo's own deals first. A clear match is shown on its own until the shopper asks for every store.
     const deals = await matchingDeals(q);
     const old = saved(key);
-    const age = old ? clock() - Date.parse(old.at) : Infinity;
+    // Answers saved before RESULT_VERSION (older search rules) are searched again, unless the daily limit is reached.
+    const age = old && old.result.v === RESULT_VERSION ? clock() - Date.parse(old.at) : Infinity;
     if (old && age < CACHE_HOURS * 3_600_000) {
       count('cached');
       db.prepare('UPDATE price_searches SET hits = hits + 1 WHERE key = ?').run(key);
@@ -103,6 +106,8 @@ function createPriceSearch(db, { search, web = null, ai = null, ownDeals = null,
     if (plan.by === 'claude') count('ai');
     if (!plan.search) return { q, key, results: [], deals, notProduct: true };
     // 3. Google Shopping (+ feeds), then normal Google results when few stores turned up.
+    // A kind of product ("redmi 5g phone", no model number) shows several models per store, not one.
+    const broad = !parseQuery(plan.search).applies;
     const r = await search(plan.search);
     let rows = (r.results || []).map(x => ({ ...x }));
     let capped = 0;
@@ -123,14 +128,15 @@ function createPriceSearch(db, { search, web = null, ai = null, ownDeals = null,
     // 4. One listing per store that is really the product, and a line on the cheapest (Claude).
     let summary = null;
     if (ai && rows.length) {
-      const p = await ai.pick(plan.search, rows);
+      const p = await ai.pick(plan.search, rows, { broad });
       if (p.by === 'claude') count('ai');
       const keep = new Set(p.ids);
       rows = rows.filter(x => keep.has(x.id));
       summary = p.summary;
-    } else rows = onePerStore(rows);
+    } else rows = onePerStore(rows, broad ? BROAD_PER_STORE : 1);
+    console.log(`Price search "${q}" -> "${plan.search}"${plan.maxPrice ? ` under ${plan.maxPrice}` : ''}${broad ? ' (kind of product)' : ''}: ${(r.results || []).length} listings from the stores, ${capped} over the cap, ${rows.length} shown. Sources: ${(r.sources || []).map(s => `${s.name} ${s.ok ? s.count : 'failed: ' + s.error}${s.note ? ` (${s.note})` : ''}`).join('; ').slice(0, 800)}`);
     const suggest = (r.sources || []).map(s => s.suggest).find(Boolean) || null;
-    const result = shape(rows, { ...(suggest ? { suggest } : {}), ...(summary ? { summary } : {}),
+    const result = shape(rows, { v: RESULT_VERSION, ...(suggest ? { suggest } : {}), ...(summary ? { summary } : {}),
       ...(plan.search.toLowerCase() !== q.toLowerCase() ? { searched: plan.search } : {}),
       ...(plan.maxPrice ? { maxPrice: plan.maxPrice, overCap: capped } : {}) });
     // Keep the store links on the server only; shoppers get /api/go/price/... links.

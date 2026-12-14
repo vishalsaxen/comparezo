@@ -108,3 +108,31 @@ test('price cap: listings above the budget are left out', async () => {
   assert.equal(r.maxPrice, 1300); assert.equal(r.overCap, 1);
   assert.deepEqual(r.results.map(x => x.id), [1]);
 });
+
+test('a kind of product (no model number) keeps up to 3 listings per store', async () => {
+  const db = openDb(':memory:');
+  const phones = [
+    { id: 1, store: 'Amazon.in', title: 'Redmi 15C 5G 128GB', price: 11999, url: 'https://www.amazon.in/dp/1', match: 'exact' },
+    { id: 2, store: 'Amazon.in', title: 'Redmi Note 15 5G 128GB', price: 14999, url: 'https://www.amazon.in/dp/2', match: 'exact' },
+    { id: 3, store: 'Amazon.in', title: 'Redmi A5 5G', price: 8999, url: 'https://www.amazon.in/dp/3', match: 'exact' },
+    { id: 4, store: 'Amazon.in', title: 'Redmi 14C 5G', price: 9999, url: 'https://www.amazon.in/dp/4', match: 'exact' },
+    { id: 5, store: 'Flipkart', title: 'Redmi 15C 5G', price: 12199, url: 'https://www.flipkart.com/p/5', match: 'exact' },
+  ];
+  const ps = createPriceSearch(db, { search: async q => ({ q, results: phones, sources: [] }), clock: () => NOW });
+  const r = await ps.find('Redmi 5G phone', { ip: 'a' });
+  assert.deepEqual(r.results.map(x => x.id), [3, 4, 1, 5], '3 cheapest from Amazon.in + Flipkart');
+  const calls = [];
+  const ai = createSearchAi({ apiKey: 'k', fetch: fakeClaude([{ ids: [1, 2, 3, 4, 5], summary: null }], calls) });
+  const p = await ai.pick('Redmi 5G phone', phones, { broad: true });
+  assert.deepEqual(p.ids, [1, 2, 3, 5]);
+  assert.match(calls[0].system, /kind of product/);
+});
+
+test('answers saved by older search rules are searched again', async () => {
+  const db = openDb(':memory:'); let n = 0;
+  const ps = createPriceSearch(db, { search: async q => { n++; return { q, results: rows(), sources: [] }; }, clock: () => NOW });
+  const r = await ps.find('boAt Airdopes 141', { ip: 'a' });
+  db.prepare('UPDATE price_searches SET result = ? WHERE key = ?').run(JSON.stringify({ results: [] }), r.key);
+  assert.equal((await ps.find('boAt Airdopes 141', { ip: 'a' })).cached, false);
+  assert.equal(n, 2);
+});
