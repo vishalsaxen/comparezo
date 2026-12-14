@@ -88,9 +88,25 @@ window.czHomeCharts = homeCharts;
 
 // Every chart at once, compact: the home page shows "Most popular categories" and "Most-clicked stores"
 // one under the other in the space beside the search box. Notes repeated by each chart show once at the end.
+// Two bar charts side by side in one compact card (the home page: categories | stores).
+// Each row: name and number on one line, a slim bar under it.
+function duo(el, data, charts) {
+  const notes = [...new Set(charts.map(c => c.note).filter(Boolean))];
+  const col = c => {
+    const max = Math.max(1, ...c.items.map(i => i.value));
+    return `<section class="vd-col"><div class="vd-head"><span class="vd-title">${esc(c.title)}</span><span class="vd-total"><b>${n(c.total)}</b> ${esc(plural(c.total, c.unit || 'clicks'))}</span></div>`
+      + (c.items.length ? `<ol class="vd-list">${c.items.map((it, k) => `<li><span class="vd-row"><span class="vd-name" title="${esc(it.label)}">${esc(it.label)}</span><b>${n(it.value)}</b></span><span class="vd-bar"><span class="${k === 0 ? 'top' : ''}" style="width:${Math.max(4, it.value / max * 100).toFixed(1)}%"></span></span></li>`).join('')}</ol>`
+        : '<p class="sub vc-empty">Nothing yet.</p>') + '</section>';
+  };
+  el.innerHTML = `<div class="vd-top"><span class="eyebrow">This week on Comparezo</span><span class="vc-range">${esc(rangeLabel(data.start || charts[0].start, data.end || charts[0].end))}</span></div><div class="vd-grid">${charts.map(col).join('')}</div>`
+    + (notes.length ? `<p class="sub vc-note">${notes.map(esc).join(' ')}</p>` : '');
+}
+
 function chartStack(el, data) {
   const charts = (data && data.charts) || [];
   if (!charts.length) { el.innerHTML = '<p class="sub">No charts.</p>'; return; }
+  if (charts.length === 2 && charts.every(c => c.kind !== 'line')) { el.classList.add('vc-duo'); duo(el, data, charts); return; }
+  el.classList.remove('vc-duo');
   const notes = [...new Set(charts.map(c => c.note).filter(Boolean))];
   el.innerHTML = charts.map((c, k) => `<section class="vc-part"><div class="vc-head"><div><div class="eyebrow">${esc(c.title)}</div>${k === 0 ? `<div class="vc-range">${esc(rangeLabel(data.start || c.start, data.end || c.end))}</div>` : ''}</div><div class="vc-total"><b>${n(c.total)}</b><span>${esc(plural(c.total, c.unit || 'visitors'))}</span></div></div><div class="vc-body">${c.kind === 'line' ? lineChart(c) : barChart({ ...c, note: '' })}</div></section>`).join('')
     + (notes.length ? `<p class="sub vc-note">${notes.map(esc).join(' ')}</p>` : '');
