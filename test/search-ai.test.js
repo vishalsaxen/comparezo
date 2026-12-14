@@ -145,3 +145,13 @@ test('a failed store search is not saved and says so', async () => {
   await ps.find('Samsung Galaxy M36 5G 128GB', { ip: 'a' });
   assert.equal(n, 2, 'searched again, not served from saved');
 });
+
+test('an empty answer is searched again after an hour', async () => {
+  const db = openDb(':memory:'); let n = 0, now = NOW;
+  const ps = createPriceSearch(db, { search: async q => { n++; return { q, results: [], sources: [{ name: 'Google Shopping', ok: true, count: 0 }] }; }, clock: () => now });
+  await ps.find('Samsung Galaxy M36 5G 128GB', { ip: 'a' });
+  assert.equal((await ps.find('Samsung Galaxy M36 5G 128GB', { ip: 'a' })).cached, true);
+  now += 61 * 60_000;
+  assert.equal((await ps.find('Samsung Galaxy M36 5G 128GB', { ip: 'a' })).cached, false);
+  assert.equal(n, 2);
+});

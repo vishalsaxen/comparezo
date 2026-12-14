@@ -30,7 +30,7 @@ const PER_IP = 8, IP_WINDOW = 10 * 60_000;
 const DEFAULT_LIMIT = 20;
 const SEED_MAX = 30;             // products per seeding list
 const MIN_STORES = 3;            // a /price/ page needs this many different stores
-const RESULT_VERSION = 2;       // bump when the search rules change, so saved answers are redone
+const RESULT_VERSION = 3;       // bump when the search rules change, so saved answers are redone
 const WEB_BELOW = 3;             // fewer stores than this from Google Shopping: add normal Google results
 const DEAL_SHOW = 4, DEAL_STRONG = 0.75;   // own deals shown; a deal this close holds back the live search
 const indiaDay = t => new Date(t + 5.5 * 3_600_000).toISOString().slice(0, 10);
@@ -89,7 +89,8 @@ function createPriceSearch(db, { search, web = null, ai = null, ownDeals = null,
     const old = saved(key);
     // Answers saved before RESULT_VERSION (older search rules) are searched again, unless the daily limit is reached.
     const age = old && old.result.v === RESULT_VERSION ? clock() - Date.parse(old.at) : Infinity;
-    if (old && age < CACHE_HOURS * 3_600_000) {
+    // An empty answer is kept for only an hour: it may have been a bad moment for the store search.
+    if (old && age < (old.result.results && old.result.results.length ? CACHE_HOURS : 1) * 3_600_000) {
       count('cached');
       db.prepare('UPDATE price_searches SET hits = hits + 1 WHERE key = ?').run(key);
       return { q: old.q, key, cached: true, checkedAt: old.at, ...old.result, deals };
