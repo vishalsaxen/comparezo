@@ -25,7 +25,15 @@ function createBrightData({ apiKey = '', zone = '', fetch = globalThis.fetch, ca
   const connected = Boolean(apiKey && zone);
   const cache = new Map();
 
+  // Bright Data now and then sends Google's page instead of parsed JSON for one request; one retry fixes it.
   async function shopping(q, tbm = 'shop') {
+    try { return await shoppingOnce(q, tbm); } catch (e) {
+      if (!e.notJson) throw e;
+      console.log(`Bright Data "${q}": got a page instead of JSON (${e.sample}), trying once more.`);
+      return shoppingOnce(q, tbm);
+    }
+  }
+  async function shoppingOnce(q, tbm) {
     const url = `https://www.google.com/search?${new URLSearchParams({ q, ...(tbm ? { tbm } : {}), gl: 'in', hl: 'en', brd_json: '1' })}`;
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), timeoutMs);
@@ -40,7 +48,11 @@ function createBrightData({ apiKey = '', zone = '', fetch = globalThis.fetch, ca
       if (r.status === 401 || r.status === 403) throw new Error('Bright Data key or zone is not valid. Check BRIGHTDATA_API_KEY and BRIGHTDATA_ZONE.');
       if (r.status === 402 || r.status === 429) throw new Error('Bright Data requests for this month are used up.');
       if (!r.ok) throw new Error(`Bright Data answered ${r.status}${text ? `: ${text.slice(0, 120)}` : ''}`);
-      try { return JSON.parse(text); } catch { throw new Error('Bright Data sent a page instead of JSON. In the zone settings, turn on parsed JSON results.'); }
+      try { return JSON.parse(text); } catch {
+        const err = new Error('Bright Data sent a page instead of JSON. In the zone settings, turn on parsed JSON results.');
+        err.notJson = true; err.sample = text.replace(/\s+/g, ' ').slice(0, 160);
+        throw err;
+      }
     } catch (e) {
       if (e.name === 'AbortError') throw new Error('Bright Data took too long to answer.');
       throw e;

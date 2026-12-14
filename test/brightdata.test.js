@@ -64,3 +64,13 @@ test('Google Shopping uses SerpApi first and Bright Data when SerpApi fails', as
   await assert.rejects(both.findProducts('x'), /SerpApi failed.*Bright Data failed: down/);
   assert.equal(createShoppingSearch([]).connected, false);
 });
+
+test('a page instead of JSON is retried once', async () => {
+  const { createBrightData } = require('../server/brightdata');
+  let calls = 0;
+  const fetch = async () => { calls++; const body = calls === 1 ? '<html>Google</html>' : JSON.stringify({ shopping: [] }); return { ok: true, status: 200, text: async () => body }; };
+  const bd = createBrightData({ apiKey: 'k', zone: 'z', fetch });
+  const r = await bd.findProducts('Samsung Galaxy M36 5G 128GB');
+  assert.equal(calls, 2);
+  assert.deepEqual(r.results, []);
+});

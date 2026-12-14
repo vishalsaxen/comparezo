@@ -136,3 +136,12 @@ test('answers saved by older search rules are searched again', async () => {
   assert.equal((await ps.find('boAt Airdopes 141', { ip: 'a' })).cached, false);
   assert.equal(n, 2);
 });
+
+test('a failed store search is not saved and says so', async () => {
+  const db = openDb(':memory:'); let n = 0;
+  const ps = createPriceSearch(db, { search: async q => { n++; return { q, results: [], sources: [{ name: 'Google Shopping', ok: false, error: 'used up' }] }; }, clock: () => NOW });
+  const r = await ps.find('Samsung Galaxy M36 5G 128GB', { ip: 'a' });
+  assert.equal(r.unavailable, true);
+  await ps.find('Samsung Galaxy M36 5G 128GB', { ip: 'a' });
+  assert.equal(n, 2, 'searched again, not served from saved');
+});
