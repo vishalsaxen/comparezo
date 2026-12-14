@@ -1,9 +1,11 @@
-// The charts that flip on the home page (beside the search box), managed in Admin → Assistant.
+// Charts from Google Analytics and Comparezo's deal clicks.
 //
-//   country     Visitors per day by country (line)   Google Analytics
-//   city        Shoppers by city (bars)               Google Analytics; cities under 5 visitors left out
-//   categories  Most popular categories (bars)        Comparezo's own deal clicks
-//   stores      Most-clicked stores (bars)            Comparezo's own deal clicks
+//   Owner only (Admin → Assistant, "Your visitors"; never sent to shoppers):
+//     country     Visitors per day by country (line)   Google Analytics
+//     city        Shoppers by city (bars)               Google Analytics; cities under 5 visitors left out
+//   Home page, beside the search box (both shown together), managed in Admin → Assistant:
+//     categories  Most popular categories (bars)        Comparezo's own deal clicks
+//     stores      Most-clicked stores (bars)            Comparezo's own deal clicks
 //
 // The owner ticks the charts, picks "rolling: last 7 days" or fixed dates, and publishes. Shoppers only
 // ever see the published snapshot. A rolling snapshot is rebuilt when it is older than refreshHours:
@@ -11,13 +13,16 @@
 // sleeps, so the timer alone can't be trusted). Shoppers get the old snapshot while the new one builds.
 const { createVisitorChart, checkRange, addDays, todayIndia, TOP_ITEMS } = require('./analytics');
 
-const CHARTS = [
+const ALL = [
   { id: 'country', title: 'Visitors by country', source: 'Google Analytics' },
   { id: 'city', title: 'Shoppers by city', source: 'Google Analytics' },
   { id: 'categories', title: 'Most popular categories', source: 'deal clicks' },
   { id: 'stores', title: 'Most-clicked stores', source: 'deal clicks' },
 ];
+const OWNER_IDS = ['country', 'city'];                       // only on the admin page
+const CHARTS = ALL.filter(c => !OWNER_IDS.includes(c.id));   // the ones that can go on the home page
 const IDS = CHARTS.map(c => c.id);
+const INSIGHTS_MS = 60 * 60_000;                             // the owner's visitor charts are rebuilt at most hourly
 const REFRESH = [12, 24];
 const DEFAULTS = { charts: IDS, mode: 'rolling', start: null, end: null, refreshHours: 12 };
 const RETRY_MS = 30 * 60_000;   // after a failed refresh, wait before trying again
@@ -42,7 +47,11 @@ function createHomeCharts(db, { analytics, liveDeals = async () => [], clock = (
   const store = createVisitorChart(db);
   let building = null, lastTry = 0;
 
-  const settings = () => ({ ...DEFAULTS, ...(store.settings() || {}) });
+  const settings = () => {
+    const s = { ...DEFAULTS, ...(store.settings() || {}) };
+    const charts = (s.charts || []).filter(id => IDS.includes(id));   // older settings may still list country/city
+    return { ...s, charts: charts.length ? charts : IDS };
+  };
   const rangeOf = s => {
     if (s.mode === 'fixed') return { start: s.start, end: s.end };
     const end = todayIndia(clock());
@@ -90,7 +99,7 @@ function createHomeCharts(db, { analytics, liveDeals = async () => [], clock = (
   async function build(s) {
     const { start, end } = rangeOf(s);
     const one = async id => {
-      const meta = CHARTS.find(c => c.id === id);
+      const meta = ALL.find(c => c.id === id);
       try {
         if (id === 'country' || id === 'city') {
           const r = id === 'country' ? await analytics.report(start, end) : await analytics.cities(start, end);
@@ -160,8 +169,20 @@ function createHomeCharts(db, { analytics, liveDeals = async () => [], clock = (
     maybeRefresh();
     const p = published();
     if (!p || store.hidden()) return { show: false };
-    const charts = p.charts.filter(hasData);
+    const charts = p.charts.filter(c => IDS.includes(c.id) && hasData(c));   // never country/city
     return charts.length ? { show: true, start: p.start, end: p.end, publishedAt: p.publishedAt, charts } : { show: false };
+  }
+
+  // "Your visitors" on the admin page: country and city for the last 7 days, cached for an hour.
+  let insightsCache = null, insightsBuilding = null;
+  async function insights({ fresh = false } = {}) {
+    if (!fresh && insightsCache && clock() - insightsCache.at < INSIGHTS_MS) return insightsCache.result;
+    if (!insightsBuilding) {
+      insightsBuilding = build({ charts: OWNER_IDS, mode: 'rolling' })
+        .then(r => { insightsCache = { at: clock(), result: { ...r, builtAt: new Date(clock()).toISOString() } }; return insightsCache.result; })
+        .finally(() => { insightsBuilding = null; });
+    }
+    return insightsBuilding;
   }
 
   function state() {
@@ -169,7 +190,7 @@ function createHomeCharts(db, { analytics, liveDeals = async () => [], clock = (
       published: published(), hidden: store.hidden(), nextRefreshAt: nextRefreshAt() };
   }
 
-  return { preview, publish, maybeRefresh, forShoppers, state, setHidden: h => store.setHidden(h), CHARTS };
+  return { preview, publish, maybeRefresh, forShoppers, insights, state, setHidden: h => store.setHidden(h), CHARTS };
 }
 
 module.exports = { createHomeCharts, checkSettings, CHARTS };

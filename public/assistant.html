@@ -15,7 +15,7 @@
 <title>Shopping assistant · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-12a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-14a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body id="assistantPage">
@@ -63,12 +63,26 @@
       <p>The assistant uses Claude from Anthropic. On Render, open the Comparezo service → <strong>Environment</strong> and add <code>ANTHROPIC_API_KEY</code> with a key from <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">platform.claude.com → API keys</a>. Render restarts on its own, then reload this page.</p>
     </div>
 
+    <!-- Your visitors: visitors by country and by city (Google Analytics). Only you see these; they never go on the home page. -->
+    <section class="panel pad vc-admin" aria-labelledby="viTitle">
+      <div class="vc-state" style="margin-top:0; justify-content:space-between">
+        <h2 id="viTitle" style="margin:0">Your visitors <small class="sub">(only you see this)</small></h2>
+        <span><button class="btn btn-ghost small" type="button" id="viRefresh">Refresh</button> <span class="sub" id="viStatus" role="status"></span></span>
+      </div>
+      <p class="sub">Last 7 days from Google Analytics. Updated at most once an hour; press Refresh for the latest.</p>
+      <div class="vc-errs" id="viErrs" role="alert"></div>
+      <div class="vi-grid">
+        <div class="panel vc-card" id="viCountry"><p class="sub">Loading…</p></div>
+        <div class="panel vc-card" id="viCity"><p class="sub">Loading…</p></div>
+      </div>
+    </section>
+
     <section class="panel pad vc-admin" aria-labelledby="vcTitle">
       <div class="vc-state" style="margin-top:0; justify-content:space-between">
         <h2 id="vcTitle" style="margin:0">Charts on the home page</h2>
         <span class="as-status off" id="vcBadge">Not published</span>
       </div>
-      <p class="sub">Tick the charts to show in the grey area beside the search box. Shoppers flip between them with the arrows. Preview first, then publish. Hide takes them all off the home page without deleting anything.</p>
+      <p class="sub">Tick the charts to show in the grey area beside the search box on the home page; they show together, one under the other. Preview first, then publish. Hide takes them off the home page without deleting anything.</p>
       <div id="vcSetup" hidden>
         <p><strong>Country and city need Google Analytics:</strong> on Render, add <code>GA_SERVICE_ACCOUNT_JSON</code> (the whole service-account JSON key) and <code>GA_PROPERTY_ID</code> = <code>563502956</code>, and add the service account's email as a <strong>Viewer</strong> in Google Analytics. Categories and stores work without it.</p>
       </div>
@@ -123,7 +137,7 @@
 </main>
 <div class="toast-pop" id="toast" role="status" hidden></div>
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
-<script src="/visitors-chart.js?v=2026-12-08a"></script>
-<script src="/assistant-admin.js?v=2026-12-08a"></script>
+<script src="/visitors-chart.js?v=2026-12-14a"></script>
+<script src="/assistant-admin.js?v=2026-12-14a"></script>
 </body>
 </html>

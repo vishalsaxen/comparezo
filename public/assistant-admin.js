@@ -103,9 +103,26 @@ function renderVc(first) {
   const what = p ? `${p.charts.length} chart${p.charts.length === 1 ? '' : 's'}, ${p.start} to ${p.end}` : '';
   $('vcBadge').textContent = !p ? 'Not published' : on ? `On home page: ${what}` : `Hidden: ${what}`;
   $('vcBadge').classList.toggle('off', !on);
-  if (!vcPreviewed && p) { $('vcPreview').hidden = false; window.czHomeCharts($('vcPreview'), p); }
+  if (!vcPreviewed && p) { $('vcPreview').hidden = false; $('vcPreview').classList.add('vc-stack'); window.czChartStack($('vcPreview'), p); }
 }
-async function loadVc() { try { vc = await call('GET', '/api/admin/visitors'); renderVc(true); } catch (e) { /* the main load shows key errors */ } }
+// "Your visitors": country and city, owner only.
+async function loadVi(fresh) {
+  $('viRefresh').disabled = true; $('viStatus').textContent = fresh ? 'Asking Google Analytics…' : '';
+  try {
+    const r = await call('GET', '/api/admin/visitors/insights' + (fresh ? '?fresh=1' : ''));
+    $('viErrs').innerHTML = (r.errors || []).map(e => `<div>${esc(e.title)}: ${esc(e.error)}</div>`).join('');
+    for (const [id, el] of [['country', 'viCountry'], ['city', 'viCity']]) {
+      const c = (r.charts || []).find(x => x.id === id);
+      if (c) window.czHomeCharts($(el), { start: r.start, end: r.end, charts: [c] });
+      else $(el).innerHTML = '<p class="sub">Not available.</p>';
+    }
+    $('viStatus').textContent = r.builtAt ? `Updated ${when(r.builtAt)}` : '';
+  } catch (err) { $('viStatus').textContent = ''; $('viErrs').textContent = err.message; }
+  $('viRefresh').disabled = false;
+}
+$('viRefresh').addEventListener('click', () => loadVi(true));
+
+async function loadVc() { loadVi(false); try { vc = await call('GET', '/api/admin/visitors'); renderVc(true); } catch (e) { /* the main load shows key errors */ } }
 document.querySelectorAll('input[name="vcMode"]').forEach(r => r.addEventListener('change', vcModeUI));
 $('vcForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -114,10 +131,10 @@ $('vcForm').addEventListener('submit', async e => {
     vcPreviewed = await call('POST', '/api/admin/visitors/preview', vcSettings());
     showErrors(vcPreviewed.errors);
     $('vcPreview').hidden = !vcPreviewed.charts.length;
-    if (vcPreviewed.charts.length) window.czHomeCharts($('vcPreview'), vcPreviewed);
+    if (vcPreviewed.charts.length) { $('vcPreview').classList.add('vc-stack'); window.czChartStack($('vcPreview'), vcPreviewed); }
     $('vcPublish').disabled = !vcPreviewed.charts.length;
     busy();
-    $('vcStatus').textContent = vcPreviewed.charts.length ? 'Preview below (use the arrows). Publish to show it on the home page.' : '';
+    $('vcStatus').textContent = vcPreviewed.charts.length ? 'Preview below, as it will look on the home page. Publish to show it there.' : '';
   } catch (err) { busy(); $('vcStatus').textContent = ''; toast(err.message); }
   finally { $('vcLoad').disabled = false; }
 });

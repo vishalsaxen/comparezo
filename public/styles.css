@@ -1001,3 +1001,19 @@ body.sheet-open{overflow:hidden}
   .sp-all-btn span{color:#06231f}
   .sp-all-btn:hover{background:#7ad3c3}
 }
+
+/* Home page: popular categories and most-clicked stores shown together, compact (visitors-chart.js chartStack) */
+.vc-stack .vc-part + .vc-part{margin-top:10px; padding-top:10px; border-top:1px solid var(--line)}
+.vc-stack .vc-body{min-height:0}
+.vc-stack .vc-bars{margin-top:6px; gap:5px}
+.vc-stack .vc-bars li{font-size:12.5px}
+.vc-stack .vc-total b{font-size:18px}
+.vc-stack .vc-note{margin:8px 0 0; font-size:11.5px}
+@media (min-width:1100px){
+  .cz-hero.has-visits .vc-card.vc-stack{width:380px}
+  .cz-hero.has-visits:has(.vc-stack){min-height:480px}   /* room for both charts before the price search starts */
+  .cz-hero.has-visits > :not(.vc-card):not(.cat-strip){max-width:calc(100% - 410px)}
+}
+/* Admin → Assistant: "Your visitors" (country and city side by side; owner only) */
+.vi-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:14px; margin-top:12px}
+.vi-grid .vc-card{max-width:none; margin-top:0}
