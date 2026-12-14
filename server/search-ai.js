@@ -30,16 +30,19 @@ const rupeeAmounts = s => [...String(s || '').matchAll(/₹\s*([\d,]+)/g)].map(m
 
 // One listing per store: the cheapest exact match, else the cheapest close one. Listings without a
 // price (web results) come after the priced ones.
-function onePerStore(rows) {
+// For a kind of product ("redmi 5g phone") rather than one model, up to `perStore` listings per store.
+function onePerStore(rows, perStore = 1) {
   const rank = r => (r.match === 'exact' ? 0 : r.match === 'close' ? 1 : 2);
-  const best = new Map();
-  for (const r of rows) {
+  const sorted = [...rows].sort((a, b) => rank(a) - rank(b) || (a.price || Infinity) - (b.price || Infinity));
+  const n = new Map(), out = [];
+  for (const r of sorted) {
     const k = String(r.store || '').toLowerCase();
-    const b = best.get(k);
-    if (!b || rank(r) < rank(b) || (rank(r) === rank(b) && (r.price || Infinity) < (b.price || Infinity))) best.set(k, r);
+    if ((n.get(k) || 0) >= perStore) continue;
+    n.set(k, (n.get(k) || 0) + 1); out.push(r);
   }
-  return [...best.values()];
+  return out;
 }
+const BROAD_PER_STORE = 3, BROAD_MAX = 12;
 
 function createSearchAi({ apiKey = '', model = 'claude-haiku-5-5', fetch = globalThis.fetch, timeoutMs = 12000, onUse = null } = {}) {
   const connected = Boolean(apiKey);
@@ -85,8 +88,10 @@ function createSearchAi({ apiKey = '', model = 'claude-haiku-5-5', fetch = globa
   }
 
   // rows: [{ id, store, title, price, match }]. Returns { ids, summary, by }.
-  async function pick(q, rows) {
-    const simple = onePerStore(rows);
+  // broad: the shopper asked for a kind of product (no model number), so several models per store are fine.
+  async function pick(q, rows, { broad = false } = {}) {
+    const perStore = broad ? BROAD_PER_STORE : 1;
+    const simple = onePerStore(rows, perStore).slice(0, broad ? BROAD_MAX : undefined);
     const fallback = { ids: simple.map(r => r.id), summary: null, by: 'rules' };
     if (!connected || rows.length < 2) return fallback;
     try {
@@ -94,16 +99,20 @@ function createSearchAi({ apiKey = '', model = 'claude-haiku-5-5', fetch = globa
       const j = await ask([
         'You help an Indian price-comparison site. You get what the shopper searched for and store listings (price in rupees, null = price not shown).',
         'Reply with JSON only: {"ids": [numbers], "summary": string}.',
-        '"ids": for each store, the id of the ONE listing that is the product asked for (same model, size and pack). Leave a store out if none of its listings is that product. Never use accessories, cases, refurbished or other models.',
-        '"summary": one or two short sentences for the shopper: which store is cheapest for this product and by how much versus the next store, plus anything worth checking (e.g. seller, colour). Use only the stores and prices in the listings, written like ₹1,299. No links.',
+        broad
+          ? `"ids": the shopper asked for a kind of product, not one model. Choose up to ${BROAD_MAX} listings that fit what they asked (different models are welcome), at most ${BROAD_PER_STORE} per store, good value first. Never use accessories, cases, refurbished or listings that do not fit.`
+          : '"ids": for each store, the id of the ONE listing that is the product asked for (same model, size and pack). Leave a store out if none of its listings is that product. Never use accessories, cases, refurbished or other models.',
+        broad
+          ? '"summary": one or two short sentences for the shopper: the cheapest good option (model, store, price) and one other worth a look. Use only the stores, models and prices in the listings, written like ₹1,299. No links.'
+          : '"summary": one or two short sentences for the shopper: which store is cheapest for this product and by how much versus the next store, plus anything worth checking (e.g. seller, colour). Use only the stores and prices in the listings, written like ₹1,299. No links.',
       ].join('\n'), JSON.stringify({ searched: q, listings: list }), 400);
       const known = new Set(rows.map(r => r.id));
       const ids = [...new Set((j && Array.isArray(j.ids) ? j.ids : []).map(Number).filter(id => known.has(id)))];
-      // At most one listing per store, even if Claude picked two.
-      const seenStore = new Set(), kept = [];
+      // At most perStore listings per store, even if Claude picked more.
+      const perStoreN = new Map(), kept = [];
       for (const id of ids) {
         const s = String(rows.find(r => r.id === id).store).toLowerCase();
-        if (!seenStore.has(s)) { seenStore.add(s); kept.push(id); }
+        if ((perStoreN.get(s) || 0) < perStore) { perStoreN.set(s, (perStoreN.get(s) || 0) + 1); kept.push(id); }
       }
       if (!kept.length) return fallback;
       let summary = String(j.summary || '').replace(/\s+/g, ' ').trim().slice(0, 320) || null;
@@ -122,4 +131,4 @@ function createSearchAi({ apiKey = '', model = 'claude-haiku-5-5', fetch = globa
   return { connected, model, plan, pick };
 }
 
-module.exports = { createSearchAi, priceCap, onePerStore, CHATTY };
+module.exports = { createSearchAi, priceCap, onePerStore, CHATTY, BROAD_PER_STORE, BROAD_MAX };

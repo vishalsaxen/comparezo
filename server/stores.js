@@ -11,6 +11,10 @@ const SEARCH = {
   'FirstCry': q => `https://www.firstcry.com/search?q=${encodeURIComponent(q)}`,
   'Nykaa': q => `https://www.nykaa.com/search/result/?q=${encodeURIComponent(q)}`,
   'Snapdeal': q => `https://www.snapdeal.com/search?keyword=${encodeURIComponent(q)}`,
+  'Croma': q => `https://www.croma.com/searchB?q=${encodeURIComponent(q)}%3Arelevance&text=${encodeURIComponent(q)}`,
+  'Tata CLiQ': q => `https://www.tatacliq.com/search/?searchCategory=all&text=${encodeURIComponent(q)}`,
+  'Reliance Digital': q => `https://www.reliancedigital.in/products?q=${encodeURIComponent(q)}`,
+  'Shopsy': q => `https://www.shopsy.in/search?q=${encodeURIComponent(q)}`,
 };
 
 function buyUrl(offer, productName) {
