@@ -977,6 +977,16 @@ body.sheet-open{overflow:hidden}
 .top-row > .like-btn + .logo{margin-left:-16px}
 @media (max-width:720px){.top-row > .like-btn + .logo{margin-left:-6px}}
 
+/* Deals grabbed counter beside the thumb (like.js) */
+.grab-n{display:flex; flex-direction:column; align-items:center; gap:1px; padding:4px 6px 0; margin:.4em 2px 0 -4px; color:var(--marigold); align-self:center; flex:none}
+.grab-n svg{width:24px; height:24px; display:block; fill:currentColor}
+.grab-n .grab-l{font-size:10px; font-weight:700; line-height:1; color:var(--muted); letter-spacing:.02em}
+.grab-n.pop svg{animation:like-pop .45s ease}
+@media (prefers-reduced-motion:reduce){.grab-n.pop svg{animation:none}}
+@media (max-width:720px){.grab-n svg{width:20px; height:20px} .grab-n{padding:2px 3px 0} .grab-n .grab-l{font-size:9px}}
+.top-row > .grab-n + .logo{margin-left:-10px}
+@media (max-width:720px){.top-row > .grab-n + .logo{margin-left:-4px}}
+
 /* WhatsApp share buttons (gate.js czShare) and the price-drop alert form (price-search.js) */
 .wa-btn{display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:999px; background:#25d366; color:#06371b; font-weight:700; font-size:13px; text-decoration:none; white-space:nowrap}
 .wa-btn:hover{background:#1ebe5a}

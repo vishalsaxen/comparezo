@@ -12,7 +12,7 @@ const DEDUPE_MS = 30 * 1000;   // the same shopper clicking the same deal twice 
 
 const indiaDay = (t = Date.now()) => new Date(t + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 const subidFor = deal => `deals-${String(deal).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100)}`;
-const networkOf = deal => (deal.startsWith('admitad-') ? 'Admitad' : deal.startsWith('cuelinks-') ? 'Cuelinks' : 'Your deal');
+const networkOf = deal => (deal.startsWith('admitad-') ? 'Admitad' : deal.startsWith('cuelinks-') ? 'Cuelinks' : deal.startsWith('seller-') ? 'Seller Catalog' : deal.startsWith('price-') ? 'Price search' : 'Your deal');
 
 function createDealClicks(db, { now = () => Date.now(), onClick = null } = {}) {
   const upsert = db.prepare(`INSERT INTO deal_clicks (deal, day, clicks, title, store, last_at, category) VALUES (?, ?, 1, ?, ?, ?, ?)
@@ -62,7 +62,10 @@ function createDealClicks(db, { now = () => Date.now(), onClick = null } = {}) {
     return { days, from, to: today, totals, perDay, deals, liveDeals: live.length, clickedDeals: deals.length };
   }
 
-  return { record, report };
+  // Every counted deal click ever (all tabs): the "deals grabbed" counter beside the thumb.
+  const total = () => db.prepare('SELECT COALESCE(SUM(clicks), 0) AS n FROM deal_clicks').get().n;
+
+  return { record, report, total };
 }
 
 module.exports = { createDealClicks, subidFor, indiaDay, BOT };
