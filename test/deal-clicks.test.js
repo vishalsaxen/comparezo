@@ -98,3 +98,21 @@ test('Super Saver Deals: own deals are counted even with no affiliate network co
     assert.deepEqual(s.earnings.admitad, { connected: false, error: null, currency: 'INR', pending: 0, confirmed: 0, deals: 0 });
   });
 });
+
+test('deals grabbed: total of all deal clicks, and Seller Catalog clicks count', async () => {
+  const os = require('node:os'), path = require('node:path'), fs = require('node:fs');
+  const { openDb } = require('../server/db');
+  const { createApp } = require('../server/app');
+  const db = openDb(':memory:');
+  const giazonest = { list: async () => ({ items: [{ id: 'g1', name: 'Kids bag', category: 'Bags', url: 'https://example.com/shop.html?d=abc' }] }), thumb: () => null };
+  const server = createApp(db, { uploadsDir: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cz-grab-')), 'u'), giazonest }).listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    assert.equal((await (await fetch(base + '/api/clicks/total')).json()).total, 0);
+    const go = await fetch(base + '/api/go/seller/g1', { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0' } });
+    assert.equal(go.status, 302);
+    assert.equal(go.headers.get('location'), 'https://example.com/shop.html?d=abc');
+    assert.equal((await (await fetch(base + '/api/clicks/total')).json()).total, 1);
+    assert.equal((await fetch(base + '/api/go/seller/nope', { redirect: 'manual' })).status, 404);
+  } finally { server.close(); }
+});

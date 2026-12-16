@@ -158,6 +158,14 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   // already shows the same products to anyone on its shop page.
   app.get('/api/seller-catalog', async (_req, res) => res.json(await giazonest.list()));
   app.post('/api/admin/seller-catalog/refresh', requireAdmin, async (_req, res) => res.json(await giazonest.list({ refresh: true })));
+  // "View on GiaZoNest" goes through here so the click counts (deals grabbed counter, Linezo).
+  app.get('/api/go/seller/:id', async (req, res) => {
+    const { items = [] } = await giazonest.list();
+    const x = items.find(i => String(i.id) === String(req.params.id));
+    if (!x) return res.status(404).type('text/plain').send('This product is no longer on GiaZoNest.');
+    dealClicks.record(req, { deal: `seller-${x.id}`, title: x.name, store: 'GiaZoNest', category: x.category });
+    res.set('Cache-Control', 'no-store').redirect(302, x.url);
+  });
   app.get('/api/seller-catalog/thumb/:id', async (req, res) => {
     await giazonest.list();
     const t = giazonest.thumb(req.params.id);
@@ -430,6 +438,8 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   }
   const dealClicks = createDealClicks(db, { onClick: onChange });
   app.get('/api/deals', async (_req, res) => res.json(await allDeals()));
+  // "Deals grabbed": all deal clicks on Super Saver Deals, Comparezo (price search) and Seller Catalog.
+  app.get('/api/clicks/total', (_req, res) => { res.set('Cache-Control', 'public, max-age=60'); res.json({ total: dealClicks.total() }); });
 
   // Spin to win (see spin.js). The page asks /api/spin/config whether it is switched on, the shopper
   // verifies their number with a Firebase phone OTP, and POST /api/spin checks the Firebase ID token,

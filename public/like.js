@@ -41,3 +41,22 @@ btn.addEventListener('click', async () => {
   if (liked && want && window.gtag) window.gtag('event', 'like_comparezo');
 });
 })();
+
+// Deals grabbed: every deal click on Super Saver Deals, Comparezo and Seller Catalog, counted on the server
+// (/api/go/... links). Goes up at once on this visitor's own click, so it feels alive.
+(() => {
+const box = document.getElementById('grabBox'), n = document.getElementById('grabN');
+if (!box || !n) return;
+const API = window.CZ_API || '';
+const fmt = c => c >= 1e6 ? (c / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : c >= 1e4 ? Math.round(c / 1e3) + 'K' : c >= 1e3 ? (c / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(c);
+let total = null;
+const show = () => { if (total == null) return; n.textContent = fmt(total); box.hidden = false; box.setAttribute('aria-label', `${total} deals grabbed by shoppers`); };
+const load = () => fetch(`${API}/api/clicks/total`).then(r => r.ok ? r.json() : null).then(d => { if (d && Number.isFinite(d.total) && d.total >= (total || 0)) { total = d.total; show(); } }).catch(() => {});
+load(); setInterval(load, 120000);
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-get-deal]');
+  if (!a || total == null) return;
+  total += 1; show();
+  box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+});
+})();

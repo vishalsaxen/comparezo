@@ -518,7 +518,7 @@ function renderSeller() {
         <div class="price num">${inr(x.sellingPrice)}${x.discount ? ` <s class="strike">${inr(x.price)}</s>` : ''}</div>
         <div class="sub sc-seller">${CzCat.icon('shop', 'ci sm')}${esc(x.seller)}${x.city ? ' · ' + esc(x.city) : ''}</div>
         <div class="sub${x.stock <= 10 ? ' low' : ''}">${x.stock ? `${x.stock} in stock` : 'Out of stock'}${x.sold ? ` · ${x.sold} sold` : ''}</div>
-        <div class="row"><a class="btn btn-brand small" href="${esc(x.url)}" target="_blank" rel="noopener">View on GiaZoNest ${CzCat.icon('ext', 'ci sm')}</a></div></div></article>`;
+        <div class="row"><a class="btn btn-brand small" href="${esc(`${api0}/api/go/seller/${encodeURIComponent(x.id)}`)}" target="_blank" rel="noopener" data-get-deal="GiaZoNest">View on GiaZoNest ${CzCat.icon('ext', 'ci sm')}</a></div></div></article>`;
   }).join('');
   $('scEmpty').hidden = list.length > 0;
   $('scEmpty').textContent = items.length ? 'No products match. Try another category or word.' : catalog.error ? 'GiaZoNest could not be read just now. Try Sync now in a minute.' : 'No live products on GiaZoNest yet.';
