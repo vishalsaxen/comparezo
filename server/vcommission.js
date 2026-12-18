@@ -32,7 +32,18 @@ function storeName(name) {
     .replace(/\s*[\[(][^\])]*[\])]\s*/g, ' ')
     .replace(/\s*[-–|:]\s*(cps|cpa|cpl|cpi|cpr|cpo|cpv|app|web|india|in|new user|all users?)\b.*$/i, '')
     .replace(/\b(cps|cpa|cpl|cpi)\b/ig, '')
+    .replace(/\s+(e-?commerce|fashion|beauty|travel|finance|food|grocery|electronics|lifestyle|health|education|gaming|app|web|india)\b.*$/i, '')
+    .replace(/\.(co\.in|com|in|co|shop|store|net|org|io)$/i, '')
     .replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+
+// vCommission descriptions are an internal brief ("Name: … Channel: … Description: … Conversion Flow: …").
+// Shoppers only see the brand's own blurb from the "Description:" part; the rest is left out.
+function shopperBlurb(text) {
+  const t = plain(text);
+  const m = t.match(/Description:\s*(.+?)(?=\s*(Conversion Flow|Tracking Information|Promotion Methods|Payout|Detailed KPI)\s*:|$)/i);
+  if (m) return m[1].trim();
+  return /\b(Channel|Conversion Type|Incentive)\s*:/i.test(t) ? '' : t;
 }
 
 // Tracking links may hold placeholders like aff_sub={aff_sub}; those are dropped so the link stays valid.
@@ -53,7 +64,7 @@ function toDeal(o) {
   const name = pick(o, 'name', 'title', 'campaign_name', 'campaignName', 'offer_name', 'offerName', 'advertiser_name', 'advertiser.name', 'brand');
   if (!url || !name) return null;
   const store = storeName(name) || plain(name).slice(0, 60);
-  const desc = plain(pick(o, 'short_description', 'shortDescription', 'description', 'offer_description', 'details'));
+  const desc = shopperBlurb(pick(o, 'short_description', 'shortDescription', 'description', 'offer_description', 'details'));
   const ends = pick(o, 'end_date', 'endDate', 'expiry_date', 'expiryDate', 'expires_at', 'valid_till');
   const cat = pick(o, 'category', 'categories', 'vertical', 'verticals', 'category_name', 'categoryName');
   return {
@@ -129,4 +140,4 @@ function createVcommission({ apiKey = '', fetch = globalThis.fetch, now = () => 
   return { list, check, connected: !!apiKey };
 }
 
-module.exports = { createVcommission, toDeal, listOf, storeName };
+module.exports = { createVcommission, toDeal, listOf, storeName, shopperBlurb };
