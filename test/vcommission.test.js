@@ -77,3 +77,17 @@ test('Super Saver Deals: vCommission campaigns listed, clicks counted and sent t
     assert.equal(c.shown, 2);
   } finally { server.close(); }
 });
+
+test('vCommission cards show the brand name and its own blurb, not the internal brief', () => {
+  const { toDeal } = require('../server/vcommission');
+  const d = toDeal({
+    id: 14715,
+    title: 'LetsBeco.com Ecommerce CPS - India',
+    description: '<p>Name:&nbsp;LetsBeco.com Ecommerce CPS - India<br>Channel: Web+mWeb<br>Incentive: Incent<br>Description:&nbsp;<span>BECO is an Indian sustainable home and personal care brand.</span><br>Conversion Flow:<br>* User clicks on the tracking URL</p>',
+    tracking_link: 'https://track.vcommission.com/click?campaign_id=14715&pub_id=134547',
+    preview_url: 'https://www.letsbeco.com/',
+  });
+  assert.equal(d.store, 'LetsBeco');
+  assert.equal(d.title, 'Latest offers on LetsBeco');
+  assert.equal(d.description, 'BECO is an Indian sustainable home and personal care brand.');
+});
