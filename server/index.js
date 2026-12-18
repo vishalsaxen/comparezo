@@ -12,6 +12,7 @@ const { createAnalytics } = require('./analytics');
 const { createQuickCommerce } = require('./quickcommerce');
 const { createPartnerize } = require('./partnerize');
 const { createAffAlliances } = require('./affalliances');
+const { createVcommission } = require('./vcommission');
 const { createInrDeals } = require('./inrdeals');
 const { createLinkRouting } = require('./link-routing');
 const { loadCatalog } = require('./catalog');
@@ -101,6 +102,7 @@ async function main() {
     assistantOptions: { apiKey: (process.env.ANTHROPIC_API_KEY || '').trim(), model: (process.env.ASSISTANT_MODEL || 'claude-haiku-5-5').trim() },
     admitad: createAdmitad({ clientId: (process.env.ADMITAD_CLIENT_ID || '').trim(), clientSecret: (process.env.ADMITAD_CLIENT_SECRET || '').trim(), websiteId: (process.env.ADMITAD_WEBSITE_ID || '').trim() }),
     partnerize: createPartnerize({ appKey: (process.env.PARTNERIZE_APP_KEY || '').trim(), apiKey: (process.env.PARTNERIZE_API_KEY || '').trim(), publisherId: (process.env.PARTNERIZE_PUBLISHER_ID || '').trim() }),
+    vcommission: createVcommission({ apiKey: (process.env.VCOMMISSION_API_KEY || '').trim() }),
     affalliances: createAffAlliances({ links: process.env.AFFALLIANCES_LINKS || '' }),
     inrdeals: createInrDeals({ links: process.env.INRDEALS_LINKS || '' }),
     linkRouting: createLinkRouting({ cuelinksSkip: process.env.CUELINKS_SKIP || '', redirectHosts: process.env.AFFILIATE_REDIRECT_HOSTS || '' }),

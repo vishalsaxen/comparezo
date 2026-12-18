@@ -19,7 +19,7 @@
 const { indiaDay } = require('./deal-clicks');
 
 const CHECK_MS = 30 * 60 * 1000;
-const NETWORKS = { mine: 'Your deal', admitad: 'Admitad', cuelinks: 'Cuelinks' };
+const NETWORKS = { mine: 'Your deal', admitad: 'Admitad', cuelinks: 'Cuelinks', vcommission: 'vCommission' };
 const CHANGES = ['added', 'back', 'paused', 'expired', 'deleted'];
 
 function createDealChanges(db, { now = () => Date.now(), onChange = null } = {}) {

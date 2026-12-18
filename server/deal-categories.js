@@ -183,7 +183,7 @@ function createDealCategories(db) {
 
   // Remember a mapping. Returns { saved } or { error }.
   function save({ source, name, category, subCategory }) {
-    if (!['admitad', 'cuelinks'].includes(source)) return { error: 'Unknown deal source.' };
+    if (!['admitad', 'cuelinks', 'vcommission'].includes(source)) return { error: 'Unknown deal source.' };
     const k = String(name || '').trim().toLowerCase().slice(0, 120);
     if (!k) return { error: 'Which category name is this for?' };
     const p = cats.checkDealPath(db, category, subCategory);

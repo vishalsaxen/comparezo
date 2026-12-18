@@ -14,6 +14,7 @@ const { createDealImages } = require('./deal-images');
 const { createEarnKaro } = require('./earnkaro');
 const { createAdmitad } = require('./admitad');
 const { createPartnerize } = require('./partnerize');
+const { createVcommission } = require('./vcommission');
 const { createAffAlliances } = require('./affalliances');
 const { createInrDeals } = require('./inrdeals');
 const { createEarnings } = require('./earnings');
@@ -45,7 +46,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), vcommission = createVcommission(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -344,7 +345,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   // popular categories and stores (deal clicks). Managed on /assistant.html; shoppers see the published snapshot.
   const homeCharts = createHomeCharts(db, {
     analytics, clock, onChange, autoRun: homeChartsAutoRun,
-    liveDeals: async () => (await allDeals()).deals.map(d => ({ key: d.own || String(d.id).startsWith('admitad-') ? String(d.id) : `cuelinks-${d.id}`, category: d.category })),
+    liveDeals: async () => (await allDeals()).deals.map(d => ({ key: d.own || prefixed(d.id) ? String(d.id) : `cuelinks-${d.id}`, category: d.category })),
   });
   app.get('/api/visitors', (_req, res) => {
     res.set('Cache-Control', 'public, max-age=300');
@@ -417,24 +418,27 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   const dealCats = createDealCategories(db);
   const admitadDeal = d => ({ ...d, url: `/api/go/admitad/${encodeURIComponent(String(d.id).replace(/^admitad-/, ''))}` });
   const cuelinksDeal = d => ({ ...d, url: `/api/go/cuelinks/${encodeURIComponent(d.id)}` });
+  const vcommissionDeal = d => ({ ...d, url: `/api/go/vcommission/${encodeURIComponent(String(d.id).replace(/^vcommission-/, ''))}` });
+  const prefixed = id => /^(admitad|vcommission)-/.test(String(id));
   // Order: the owner's own deals, then Admitad, then Cuelinks.
   const dealChanges = createDealChanges(db, { onChange });
   const dealImages = createDealImages(db, { onChange, ...dealImageOptions });
   app.get('/api/admin/deal-images', requireAdmin, (_req, res) => res.json(dealImages.status()));
   async function allDeals({ forceCheck = false } = {}) {
-    const [ad, r] = await Promise.all([admitad.list(), deals.list()]);
+    const [ad, r, vc] = await Promise.all([admitad.list(), deals.list(), vcommission.list()]);
     const mine = myDealRows().filter(d => !d.ends_at || d.ends_at >= today()).map(d => ({ ...myDeal(d), page: d.url }));
     // Compare with what we saw last time, for the daily deal changes report in Linezo (deal-changes.js).
     try {
-      dealChanges.observe({ mine: { connected: true, deals: mine }, admitad: ad,
+      dealChanges.observe({ mine: { connected: true, deals: mine }, admitad: ad, vcommission: vc,
         cuelinks: { ...r, deals: r.deals.map(d => ({ ...d, id: `cuelinks-${d.id}` })) } }, { force: forceCheck });
     } catch (e) { console.error('Deal changes check failed:', e.message); }
     // Feed deals get their Comparezo category from the remembered mapping (deal-categories.js).
     // Deals without a picture get one from their store page (deal-images.js); page is the store link to look at.
     const pics = dealImages.fill([...mine, ...dealCats.apply('admitad', ad.deals).map(d => ({ ...d, page: d.site })),
+      ...dealCats.apply('vcommission', vc.deals).map(d => ({ ...d, page: d.site })),
       ...dealCats.apply('cuelinks', r.deals).map(d => ({ ...d, page: d.url }))]);
-    return { connected: r.connected || ad.connected || mine.length > 0,
-      deals: pics.map(d => d.own ? d : String(d.id).startsWith('admitad-') ? admitadDeal(d) : cuelinksDeal(d)) };
+    return { connected: r.connected || ad.connected || vc.connected || mine.length > 0,
+      deals: pics.map(d => d.own ? d : String(d.id).startsWith('admitad-') ? admitadDeal(d) : String(d.id).startsWith('vcommission-') ? vcommissionDeal(d) : cuelinksDeal(d)) };
   }
   const dealClicks = createDealClicks(db, { onClick: onChange });
   app.get('/api/deals', async (_req, res) => res.json(await allDeals()));
@@ -559,6 +563,13 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     dealClicks.record(req, { deal, title: d.title, store: d.store, category: dealCats.apply('admitad', [d])[0].category });
     res.set('Cache-Control', 'no-store').redirect(302, withSubid(d.url, subidFor(deal)));
   });
+  app.get('/api/go/vcommission/:id', async (req, res) => {
+    const deal = `vcommission-${req.params.id}`;
+    const d = (await vcommission.list()).deals.find(x => x.id === deal);
+    if (!d) return gone(res);
+    dealClicks.record(req, { deal, title: d.title, store: d.store, category: dealCats.apply('vcommission', [d])[0].category });
+    res.set('Cache-Control', 'no-store').redirect(302, d.url);
+  });
   app.get('/api/go/cuelinks/:id', async (req, res) => {
     const d = (await deals.list()).deals.find(x => x.id === req.params.id);
     if (!d) return gone(res);
@@ -664,8 +675,8 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   });
   // "Needs a category": feed-deal categories not mapped yet, and own deals without a category.
   app.get('/api/admin/deal-categories', requireAdmin, async (_req, res) => {
-    const [ad, r] = await Promise.all([admitad.list(), deals.list()]);
-    res.json({ ...dealCats.pending({ admitad: dealCats.apply('admitad', ad.deals), cuelinks: dealCats.apply('cuelinks', r.deals) }), mapped: dealCats.list() });
+    const [ad, r, vc] = await Promise.all([admitad.list(), deals.list(), vcommission.list()]);
+    res.json({ ...dealCats.pending({ admitad: dealCats.apply('admitad', ad.deals), vcommission: dealCats.apply('vcommission', vc.deals), cuelinks: dealCats.apply('cuelinks', r.deals) }), mapped: dealCats.list() });
   });
   app.post('/api/admin/deal-categories', requireAdmin, (req, res) => {
     const r = dealCats.save(req.body || {});
@@ -677,6 +688,12 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     res.json({ ok: true });
   });
   app.get('/api/admin/deals/check', requireAdmin, async (_req, res) => res.json(await deals.check()));
+  // vCommission: what its API sends back (fields, two sample campaigns, how they map), to check the mapping.
+  app.get('/api/admin/vcommission/check', requireAdmin, async (_req, res) => res.json(await vcommission.check()));
+  app.post('/api/admin/vcommission/refresh', requireAdmin, async (_req, res) => {
+    const r = await vcommission.list({ refresh: true });
+    res.json({ connected: r.connected, count: r.deals.length, error: r.error || null });
+  });
   app.post('/api/admin/deals/refresh', requireAdmin, async (_req, res) => res.json(await deals.list({ refresh: true })));
 
   // Earnings page: money earned per affiliate network (see earnings.js). Owner only.

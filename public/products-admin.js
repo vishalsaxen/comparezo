@@ -927,7 +927,7 @@ async function loadNeeds() {
   try { needs = await call('GET', '/api/admin/deal-categories'); } catch (err) { $('needs').innerHTML = `<p class="sub err">${esc(err.message)}</p>`; return; }
   renderNeeds();
 }
-const NET = { admitad: 'Admitad', cuelinks: 'Cuelinks' };
+const NET = { admitad: 'Admitad', cuelinks: 'Cuelinks', vcommission: 'vCommission' };
 function renderNeeds() {
   const { feeds, mine, mapped } = needs;
   const withSugg = feeds.filter(g => g.suggestion).length + mine.filter(d => d.suggestion).length;
