@@ -68,3 +68,32 @@ test('Deal changes report is owner only and checks the live deals', async () => 
     assert.deepEqual(r.rows.map(x => [x.change, x.network, x.title, x.store]), [['added', 'Cuelinks', 'Nykaa 20% off', 'Nykaa'], ['paused', 'Cuelinks', 'Ajio sale', 'Ajio']]);
   } finally { server.close(); }
 });
+
+test('Deal changes: a network connected later shows its deals as added that day', () => {
+  const db = openDb(':memory:');
+  let t = at('2026-12-01');
+  const c = createDealChanges(db, { now: () => t });
+  c.observe({ mine: net(), cuelinks: net(['cuelinks-1']) });
+  t = at('2026-12-18');
+  c.observe({ mine: net(), cuelinks: net(['cuelinks-1']), vcommission: net(['vcommission-1'], ['vcommission-2']) });
+  const r = c.report({ day: '2026-12-18' });
+  assert.deepEqual(r.rows.map(x => [x.change, x.network, x.deal]), [['added', 'vCommission', 'vcommission-1'], ['added', 'vCommission', 'vcommission-2']]);
+  assert.equal(r.trackingSince.vCommission, '2026-12-18');
+});
+
+test('Deal changes: a later network recorded quietly before is reported as added on its first day, once', () => {
+  const db = openDb(':memory:');
+  let t = at('2026-12-01');
+  const c = createDealChanges(db, { now: () => t });
+  c.observe({ mine: net(), cuelinks: net(['cuelinks-1']) });
+  // As the old code did on 18 Dec: vCommission marked as started and its deals logged with no change rows.
+  db.prepare("INSERT INTO feed_state (key, value) VALUES ('deal-changes:vcommission', '2026-12-18')").run();
+  db.prepare("INSERT INTO deal_log (deal, network, title, store, first_day, live, changed_day) VALUES ('vcommission-1', 'vCommission', 'Old title', 'Myntra', '2026-12-18', 1, '2026-12-18')").run();
+  t = at('2026-12-19');
+  c.observe({ mine: net(), cuelinks: net(['cuelinks-1']), vcommission: net(['vcommission-1'], ['vcommission-2']) });
+  assert.deepEqual(c.report({ from: '2026-12-18', to: '2026-12-18' }).rows.map(x => [x.change, x.deal, x.title]), [['added', 'vcommission-1', 'Deal vcommission-1']]);
+  assert.deepEqual(c.report({ from: '2026-12-19', to: '2026-12-19' }).rows.map(x => [x.change, x.deal]), [['added', 'vcommission-2']]);
+  t += 3600 * 1000;
+  c.observe({ mine: net(), cuelinks: net(['cuelinks-1']), vcommission: net(['vcommission-1'], ['vcommission-2']) });
+  assert.equal(c.report({ from: '2026-12-18', to: '2026-12-19' }).rows.length, 2);   // not added twice
+});

@@ -667,7 +667,7 @@ async function loadDealChanges(check = false) {
   const live = Object.entries(r.liveNow).map(([n, k]) => `${esc(n)} ${k}`).join(' · ');
   const since = Object.values(r.trackingSince).sort()[0];
   $('dcNote').innerHTML = (live ? `Live now: ${live}. ` : '') + (since ? `Tracking since ${fmtDay(since)}; deals that were already there that day are not counted as added. ` : '')
-    + 'Admitad and Cuelinks only list active deals, so a paused deal and a removed one look the same. The site notices changes when it is opened, so a change made while nobody visited is dated the next day someone does.';
+    + 'Admitad, Cuelinks and vCommission only list active deals, so a paused deal and a removed one look the same. The site notices changes when it is opened, so a change made while nobody visited is dated the next day someone does.';
   renderDealChanges();
 }
 const dcRows = () => (dc.data ? dc.data.rows : []).filter(x => !dc.filter || (dc.filter === 'added' ? ['added', 'back'].includes(x.change) : !['added', 'back'].includes(x.change)));

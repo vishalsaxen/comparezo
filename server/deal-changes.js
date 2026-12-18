@@ -14,8 +14,9 @@
 // sleeps is noticed (and dated) the next time the site is opened.
 //
 // Safety: a network whose list failed (error) or came back empty when it had deals before is skipped,
-// so an outage never shows up as hundreds of removed deals. The first time a network is seen its
-// deals are recorded quietly, not reported as added.
+// so an outage never shows up as hundreds of removed deals. On the very first check (when tracking
+// began) the deals already there are recorded quietly, not reported as added. A network connected
+// later (vCommission, Dec 2026) is new to the site, so its deals show as added on the day it was connected.
 const { indiaDay } = require('./deal-clicks');
 
 const CHECK_MS = 30 * 60 * 1000;
@@ -29,6 +30,8 @@ function createDealChanges(db, { now = () => Date.now(), onChange = null } = {})
   const addChange = db.prepare(`INSERT OR IGNORE INTO deal_changes (day, deal, change, network, title, store, code, ends_at, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const startedOn = db.prepare('SELECT value FROM feed_state WHERE key = ?');
   const markStarted = db.prepare("INSERT OR IGNORE INTO feed_state (key, value) VALUES (?, ?)");
+  const loggedDeals = db.prepare('SELECT DISTINCT deal FROM deal_changes WHERE network = ?');
+  const startDays = () => Object.keys(NETWORKS).map(k => (startedOn.get(`deal-changes:${k}`) || {}).value).filter(Boolean).sort();
   let lastCheck = 0;
 
   const clip = (v, n) => (v == null ? '' : String(v).slice(0, n));
@@ -42,6 +45,7 @@ function createDealChanges(db, { now = () => Date.now(), onChange = null } = {})
     lastCheck = t;
     const day = indiaDay(t), at = new Date(t).toISOString();
     const out = { checked: true, day, skipped: {}, changes: 0 };
+    const began = startDays()[0] || null;   // the day tracking began (before this check)
     db.exec('BEGIN');
     try {
       for (const [key, network] of Object.entries(NETWORKS)) {
@@ -51,14 +55,23 @@ function createDealChanges(db, { now = () => Date.now(), onChange = null } = {})
         const wasLive = [...known.values()].filter(r => r.live).length;
         if (l.error) { out.skipped[network] = l.error; continue; }
         if (!l.deals.length && wasLive && key !== 'mine') { out.skipped[network] = 'the network sent no deals'; continue; }
-        // The first check of a network records its deals quietly (they were there before tracking began).
-        const first = !startedOn.get(`deal-changes:${key}`);
-        if (first) markStarted.run(`deal-changes:${key}`, day);
+        // The very first check records deals quietly (they were there before tracking began). A network
+        // connected after that is new to the site, so its first deals count as added.
+        const startedKey = startedOn.get(`deal-changes:${key}`);
+        const first = !startedKey && !began;
+        if (!startedKey) markStarted.run(`deal-changes:${key}`, day);
+        const startDay = startedKey ? startedKey.value : day;
+        // Deals of a later-connected network that were recorded quietly before this rule existed are
+        // reported as added on the day the network was connected (once; deals with any change row are skipped).
+        const backfill = began && startDay > began ? new Set(loggedDeals.all(network).map(r => r.deal)) : null;
         const live = new Map(l.deals.map(d => [String(d.id), d]));
         const log = (deal, change, d) => { addChange.run(day, deal, change, network, d.title, d.store, d.code, d.ends, at); out.changes++; };
         for (const [deal, raw] of live) {
           const d = norm(raw), k = known.get(deal);
           if (!k) { insertLog.run(deal, network, d.title, d.store, d.code, d.ends, day, day); if (!first) log(deal, 'added', d); }
+          else if (backfill && k.live && k.first_day === startDay && !backfill.has(deal)) {
+            addChange.run(startDay, deal, 'added', network, d.title, d.store, d.code, d.ends, at); out.changes++;
+          }
           else if (!k.live) { setLive.run(1, day, d.title, d.store, d.code, d.ends, deal); log(deal, 'back', d); }
         }
         for (const [deal, k] of known) {
