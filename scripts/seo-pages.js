@@ -22,6 +22,7 @@ const SITE = 'https://comparezo.giazonest.com';
 const API = 'https://comparezo.onrender.com';
 const ADSENSE = 'ca-pub-9696072089654134';   // Google AdSense publisher; ads are placed by AdSense Auto ads
 const GA_ID = 'G-JG5Y8YMFB9';
+const { PAGES: INFO_PAGES } = require('./info-pages');
 const WHOLE = 'Whole store';
 // A page needs this many live deals. Pages with one or two deals look "thin" to Google, which can
 // hurt how it sees the whole site. They come back on their own once the store or category has more.
@@ -125,7 +126,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd }
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/styles.css?v=2026-12-14d">
+<link rel="stylesheet" href="/styles.css?v=2026-12-19a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -149,7 +150,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd }
 ${crumbs(crumb)}
 ${body}
 </main>
-<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. Deals are checked every day; a store can end an offer early. · <a href="/stores/">All stores</a> · <a href="/deals/">All categories</a> · <a href="/compare/">Store comparisons</a> · Contact: <a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a> · <a href="https://www.instagram.com/giazonest/" target="_blank" rel="noopener me">Instagram</a></div></footer>
+<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. Deals are checked every day; a store can end an offer early. · <a href="/stores/">All stores</a> · <a href="/deals/">All categories</a> · <a href="/compare/">Store comparisons</a> · <a href="/about/">About</a> · <a href="/contact/">Contact</a> · <a href="/privacy/">Privacy policy</a> · <a href="https://www.instagram.com/giazonest/" target="_blank" rel="noopener me">Instagram</a></div></footer>
 </body>
 </html>
 `;
@@ -173,6 +174,9 @@ function buildPages({ deals, categories = [], pairs = [], names = {}, prices = [
   const files = {};
   const urls = [];
   const add = (urlPath, html, priority) => { files[urlPath.slice(1) + 'index.html'] = html; urls.push({ loc: SITE + urlPath, priority }); };
+
+  /* about, contact, privacy policy (scripts/info-pages.js) */
+  for (const p of INFO_PAGES) add(p.urlPath, page({ urlPath: p.urlPath, title: p.title, description: p.description, crumb: [['Comparezo', '/'], [p.name, p.urlPath]], body: p.body }), 0.3);
 
   /* stores */
   const storeDeals = new Map();
@@ -476,7 +480,7 @@ async function main(argv) {
   if (!Array.isArray(deals) || deals.length < 10) throw new Error(`Only ${Array.isArray(deals) ? deals.length : 0} deals came back, so the pages were not rebuilt.`);
   const { pairs, names } = JSON.parse(fs.readFileSync(PAIRS_FILE, 'utf8'));
   const r = buildPages({ deals, categories, pairs, names, prices });
-  for (const dir of ['stores', 'deals', 'compare', 'price']) fs.rmSync(path.join(out, dir), { recursive: true, force: true });
+  for (const dir of ['stores', 'deals', 'compare', 'price', 'about', 'contact', 'privacy']) fs.rmSync(path.join(out, dir), { recursive: true, force: true });
   for (const [rel, html] of Object.entries(r.files)) {
     fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true });
     fs.writeFileSync(path.join(out, rel), html);
