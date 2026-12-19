@@ -828,6 +828,15 @@ body.sheet-open{overflow:hidden}
 .sp-sec{margin-top:32px}
 .sp-sec h2{margin-bottom:10px}
 .sp-sec h2 a{color:inherit}
+/* About, Contact and Privacy policy (scripts/info-pages.js) */
+.info{max-width:76ch}
+.sp-sec.info h2{margin:28px 0 8px}
+.sp-sec.info h2:first-child{margin-top:0}
+.info p, .info li{line-height:1.65}
+.info ul{padding-left:20px; margin:6px 0}
+.info li{margin:4px 0}
+.info a{color:var(--brand); font-weight:600}
+.info-big{font-size:20px; font-weight:700}
 .sp-links{list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); gap:6px 16px}
 .sp-links a{color:var(--brand); font-weight:600}
 .sp-chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
