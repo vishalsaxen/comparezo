@@ -22,6 +22,7 @@ h2{font-size:20px}
 button,input,select,textarea{font:inherit; color:inherit}
 :focus-visible{outline:2px solid var(--marigold); outline-offset:2px}
 .num{font-family:var(--f-num); font-variant-numeric:tabular-nums}
+.count-up{font-variant-numeric:tabular-nums}
 .eyebrow{font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:600}
 .sub{font-size:13px; color:var(--muted)}
 .lede{color:var(--muted); max-width:60ch; margin:10px 0 0; font-size:16px}
