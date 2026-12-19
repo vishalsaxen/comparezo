@@ -126,8 +126,12 @@ test('price pages: one per searched product with 3+ stores, cheapest exact match
   assert.match(html, /href="https:\/\/comparezo\.onrender\.com\/api\/go\/price\/k1\/2" target="_blank" rel="sponsored nofollow noopener"/);
   assert.match(html, /close match: 128GB, not 256GB/);
   const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
-  const product = ld.find(x => x['@type'] === 'Product');
-  assert.deepEqual(product.offers, { '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: 99999, highPrice: 158900, offerCount: 4 });
+  const product = ld['@graph'].find(x => x['@type'] === 'Product');
+  const { offers: list, ...agg } = product.offers;
+  assert.deepEqual(agg, { '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: 99999, highPrice: 158900, offerCount: 4 });
+  assert.strictEqual(list.length, 4);
+  assert.ok(list.every(o => o['@type'] === 'Offer' && o.priceCurrency === 'INR' && o.price > 0 && o.seller.name));
+  assert.ok(ld['@graph'].some(x => x['@type'] === 'FAQPage'), 'price page FAQ');
   assert.ok(pr.urls.some(u => u.loc === `${SITE}/price/iphone-18-pro/`));
   assert.match(pr.home, /href="\/price\/iphone-18-pro\/"/);
   assert.strictEqual(pr.counts.prices, 1);
@@ -153,4 +157,31 @@ test('home links: each group ends with an "All …" button; product names lose t
   assert.ok(!/<li><a href="\/stores\/">All stores/.test(r.home), 'not a plain list link any more');
   assert.match(r.home, />Bluetooth Headphones price</);
   assert.ok(r.files['price/bluetooth-headphones/index.html']);
+});
+
+test('structured data: one @graph per page with the page, its breadcrumb, and FAQ / deal list where shown', () => {
+  for (const [rel, html] of Object.entries(r.files)) {
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+    const url = `${SITE}/${rel.replace(/index\.html$/, '')}`;
+    const pg = ld['@graph'].find(x => x['@id'] === `${url}#webpage`);
+    assert.ok(pg && pg.url === url && pg.isPartOf['@id'] === `${SITE}/#website`, `${rel}: WebPage`);
+    const bc = ld['@graph'].find(x => x['@type'] === 'BreadcrumbList');
+    assert.strictEqual(bc.itemListElement[bc.itemListElement.length - 1].item, url, `${rel}: breadcrumb ends at the page`);
+    assert.match(html, /<html lang="en-IN">/);
+    assert.match(html, /<meta name="robots" content="index, follow, max-image-preview:large/);
+    assert.match(html, /<meta name="twitter:title" content="/);
+  }
+  const store = JSON.parse(r.files['stores/myntra/index.html'].match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+  const faq = store.find(x => x['@type'] === 'FAQPage');
+  assert.ok(faq.mainEntity.length >= 3 && faq.mainEntity.every(q => q.name && q.acceptedAnswer.text));
+  assert.ok(r.files['stores/myntra/index.html'].includes(faq.mainEntity[0].name.replace(/'/g, '&#39;')), 'FAQ question is on the page');
+  const list = store.find(x => x['@type'] === 'ItemList');
+  assert.strictEqual(list.numberOfItems, 6);
+  assert.strictEqual(store.find(x => x['@type'] === 'CollectionPage').dateModified, '2026-12-06');
+});
+
+test('sitemap: daily pages carry the day; about, contact and privacy have no lastmod', () => {
+  const xml = sitemap(r.urls, '2026-12-06');
+  assert.match(xml, /<loc>https:\/\/comparezo\.giazonest\.com\/stores\/myntra\/<\/loc>\n    <lastmod>2026-12-06<\/lastmod>/);
+  assert.match(xml, /<loc>https:\/\/comparezo\.giazonest\.com\/about\/<\/loc>\n    <changefreq>monthly<\/changefreq>/);
 });

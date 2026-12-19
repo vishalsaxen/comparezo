@@ -112,7 +112,12 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
 }());
 `);
   });
-  app.use(express.static(path.join(__dirname, '..', 'public')));
+  // The shopper site lives at comparezo.giazonest.com (Firebase Hosting). This server serves the same pages at
+  // comparezo.onrender.com, and Google could index that copy as a duplicate that competes with the real site.
+  // So pages served from here say noindex; Google still follows their links and the /api/ data calls stay crawlable.
+  app.use(express.static(path.join(__dirname, '..', 'public'), {
+    setHeaders: (res, file) => { if (file.endsWith('.html')) res.set('X-Robots-Tag', 'noindex, follow'); },
+  }));
   app.use('/uploads', express.static(uploadsDir));
 
   const offersFor = db.prepare('SELECT * FROM offers WHERE product_id = ?');
