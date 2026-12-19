@@ -685,9 +685,11 @@ async function loadDealChanges(check = false) {
   $('dcDays').innerHTML = r.recentDays.length ? '<span class="sub">Days with changes:</span>' + r.recentDays.slice(0, 10).map(d =>
     `<button class="chip" data-day="${d.day}" aria-pressed="${dc.span === 1 && d.day === dc.day}">${fmtDay(d.day)} <span class="n">+${d.added} −${d.removed}</span></button>`).join('') : '';
   const live = Object.entries(r.liveNow).map(([n, k]) => `${esc(n)} ${k}`).join(' · ');
-  const since = Object.values(r.trackingSince).sort()[0];
+  const starts = Object.values(r.trackingSince).sort(), since = starts[0];
+  const later = Object.entries(r.trackingSince).filter(([, d]) => d > since).map(([n, d]) => `${esc(n)} since ${fmtDay(d)}`).join(', ');
   $('dcNote').innerHTML = (live ? `Live now: ${live}. ` : '') + (since ? `Tracking since ${fmtDay(since)}; deals that were already there that day are not counted as added. ` : '')
-    + 'Admitad and Cuelinks only list active deals, so a paused deal and a removed one look the same. The site notices changes when it is opened, so a change made while nobody visited is dated the next day someone does.';
+    + (later ? `Connected later: ${later} (its deals count as added that day). ` : '')
+    + 'The networks only list active deals, so a paused deal and a removed one look the same. The site notices changes when it is opened, so a change made while nobody visited is dated the next day someone does.';
   renderDealChanges();
 }
 const dcRows = () => (dc.data ? dc.data.rows : []).filter(x => !dc.filter || (dc.filter === 'added' ? ['added', 'back'].includes(x.change) : !['added', 'back'].includes(x.change)));
