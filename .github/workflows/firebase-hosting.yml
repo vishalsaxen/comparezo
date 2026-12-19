@@ -29,3 +29,8 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: comparezo
           channelId: live
+      # Tells Bing and the other IndexNow engines which pages changed (Google reads sitemap.xml instead).
+      # It can't fail the deploy: the site is already live by now.
+      - name: Ping IndexNow
+        continue-on-error: true
+        run: node scripts/indexnow.js

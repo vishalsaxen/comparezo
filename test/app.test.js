@@ -620,3 +620,15 @@ test('Stores Cuelinks does not pay for skip Cuelinks; own links and affiliate re
     assert.ok(!sent.includes(urls.bitly) && !sent.includes(urls.own), 'redirects and own links are not sent to EarnKaro');
   } finally { server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('pages served by this server (comparezo.onrender.com) say noindex, so they do not compete with the real site', () => withServer(async base => {
+  for (const p of ['/', '/index.html', '/products.html']) {
+    const r = await fetch(base + p);
+    assert.strictEqual(r.status, 200, p);
+    assert.strictEqual(r.headers.get('x-robots-tag'), 'noindex, follow', p);
+  }
+  const robots = await fetch(base + '/robots.txt');
+  assert.strictEqual(robots.headers.get('x-robots-tag'), null, 'robots.txt stays readable');
+  const api = await fetch(base + '/api/categories');
+  assert.strictEqual(api.headers.get('x-robots-tag'), null, 'API calls Google loads to render pages are untouched');
+}));

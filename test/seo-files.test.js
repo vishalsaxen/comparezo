@@ -46,3 +46,20 @@ test('home page JSON-LD parses and links the Instagram profile', () => {
   assert.ok(graph.some((x) => x['@type'] === 'WebSite' && x.url === `${SITE}/`));
   assert.ok(html.includes('href="https://www.instagram.com/giazonest/"'), 'footer link to Instagram');
 });
+
+test('IndexNow: key file is served at the site root and the ping sends only this site\'s sitemap URLs', () => {
+  const { payload, KEY, HOST } = require('../scripts/indexnow');
+  assert.strictEqual(fs.readFileSync(path.join(dir, `${KEY}.txt`), 'utf8').trim(), KEY);
+  const body = payload(`<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/stores/myntra/</loc></url><url><loc>https://other.example/</loc></url><url><loc>${SITE}/</loc></url></urlset>`);
+  assert.deepStrictEqual(body, { host: HOST, key: KEY, keyLocation: `${SITE}/${KEY}.txt`, urlList: [`${SITE}/`, `${SITE}/stores/myntra/`] });
+  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'firebase-hosting.yml'), 'utf8');
+  assert.ok(/Ping IndexNow\n\s+continue-on-error: true\n\s+run: node scripts\/indexnow\.js/.test(wf), 'runs after deploy and can never fail it');
+});
+
+test('home page: en-IN, large image previews allowed, WebPage in the JSON-LD graph', () => {
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  assert.ok(html.includes('<html lang="en-IN">'));
+  assert.ok(html.includes('<meta name="robots" content="index, follow, max-image-preview:large'));
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
+  assert.ok(graph.some((x) => x['@type'] === 'WebPage' && x.isPartOf['@id'] === `${SITE}/#website`));
+});

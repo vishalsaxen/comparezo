@@ -5,7 +5,8 @@
     "cleanUrls": false,
     "headers": [
       { "source": "**/*.@(js|css)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }] },
-      { "source": "**/*.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      { "source": "**/*.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "**/*.@(png|jpg|jpeg|svg|webp|ico)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
     ]
   }
 }
