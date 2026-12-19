@@ -68,3 +68,30 @@ test('Deal changes report is owner only and checks the live deals', async () => 
     assert.deepEqual(r.rows.map(x => [x.change, x.network, x.title, x.store]), [['added', 'Cuelinks', 'Nykaa 20% off', 'Nykaa'], ['paused', 'Cuelinks', 'Ajio sale', 'Ajio']]);
   } finally { server.close(); }
 });
+
+test('Deal changes: a network connected later reports its deals as added', () => {
+  const db = openDb(':memory:');
+  let t = at('2026-12-01');
+  const c = createDealChanges(db, { now: () => t });
+  c.observe({ mine: net(), cuelinks: net(['cuelinks-1']) });
+  t = at('2026-12-18');
+  c.observe({ mine: net(), cuelinks: net(['cuelinks-1']), vcommission: net(['vcommission-5'], ['vcommission-6']) });
+  const r = c.report({ from: '2026-12-18' });
+  assert.deepEqual(r.rows.map(x => [x.change, x.network, x.deal]), [['added', 'vCommission', 'vcommission-5'], ['added', 'vCommission', 'vcommission-6']]);
+  assert.equal(r.trackingSince.vCommission, '2026-12-18');
+});
+
+test('Deal changes: vCommission deals recorded quietly before the fix are added back on their first day', () => {
+  const db = openDb(':memory:');
+  db.prepare("INSERT INTO feed_state (key, value) VALUES ('deal-changes:mine', '2026-11-30'), ('deal-changes:vcommission', '2026-12-18')").run();
+  const row = db.prepare("INSERT INTO deal_log (deal, network, title, store, first_day, live, changed_day) VALUES (?, 'vCommission', ?, 'Ajio', ?, 1, ?)");
+  row.run('vcommission-1', 'Ajio', '2026-12-18', '2026-12-18');
+  row.run('vcommission-2', 'Nykaa', '2026-12-19', '2026-12-19');   // a later day: already logged normally
+  let t = at('2026-12-19');
+  const c = createDealChanges(db, { now: () => t });
+  c.observe({ mine: net(), vcommission: net(['vcommission-1'], ['vcommission-2']) });
+  assert.deepEqual(c.report({ from: '2026-12-18', to: '2026-12-18' }).rows.map(x => [x.change, x.deal]), [['added', 'vcommission-1']]);
+  t += DAY;   // runs once; a second process start adds nothing twice
+  createDealChanges(db, { now: () => t }).observe({ mine: net(), vcommission: net(['vcommission-1'], ['vcommission-2']) });
+  assert.equal(c.report({ from: '2026-12-18', to: '2026-12-20' }).rows.length, 1);
+});

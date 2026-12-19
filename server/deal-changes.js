@@ -7,15 +7,17 @@
 //   added    a deal we have never seen before
 //   back     a deal that had gone and is live again (the network un-paused it)
 //   paused   a deal that is no longer in the network's list before its end date
-//            (both Admitad and Cuelinks only list active offers, so paused and removed look the same)
+//            (Admitad, Cuelinks and vCommission only list active offers, so paused and removed look the same)
 //   expired  a deal that went on or after its end date
 //   deleted  one of your own deals that you deleted on Add products
 // The day is India time. Render's free plan sleeps when nobody visits, so a change made while it
 // sleeps is noticed (and dated) the next time the site is opened.
 //
 // Safety: a network whose list failed (error) or came back empty when it had deals before is skipped,
-// so an outage never shows up as hundreds of removed deals. The first time a network is seen its
-// deals are recorded quietly, not reported as added.
+// so an outage never shows up as hundreds of removed deals. On the very first check (when tracking
+// began) the deals already there are recorded quietly, not reported as added. A network connected
+// later (vCommission, 18 Dec 2026) is different: its deals really are new on Super Saver Deals that
+// day, so they are reported as added on the day it was first seen.
 const { indiaDay } = require('./deal-clicks');
 
 const CHECK_MS = 30 * 60 * 1000;
@@ -29,7 +31,14 @@ function createDealChanges(db, { now = () => Date.now(), onChange = null } = {})
   const addChange = db.prepare(`INSERT OR IGNORE INTO deal_changes (day, deal, change, network, title, store, code, ends_at, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const startedOn = db.prepare('SELECT value FROM feed_state WHERE key = ?');
   const markStarted = db.prepare("INSERT OR IGNORE INTO feed_state (key, value) VALUES (?, ?)");
-  let lastCheck = 0;
+  const earliestStart = db.prepare("SELECT MIN(value) AS d FROM feed_state WHERE key LIKE 'deal-changes:%'");
+  // vCommission's first deals were recorded quietly before the rule above existed: add them as
+  // 'added' on the day it was first seen. Only vCommission, so older history is left as it was.
+  // INSERT OR IGNORE keeps it one-off.
+  const backfill = db.prepare(`INSERT OR IGNORE INTO deal_changes (day, deal, change, network, title, store, code, ends_at, at)
+    SELECT first_day, deal, 'added', network, title, store, code, ends_at, first_day || 'T12:00:00.000Z' FROM deal_log
+    WHERE network = ? AND first_day = ? AND NOT EXISTS (SELECT 1 FROM deal_changes c WHERE c.deal = deal_log.deal AND c.change = 'added')`);
+  let lastCheck = 0, backfilled = false;
 
   const clip = (v, n) => (v == null ? '' : String(v).slice(0, n));
   const norm = d => ({ title: clip(d.title, 160), store: clip(d.store, 60), code: d.code ? clip(d.code, 40) : null, ends: d.endsAt ? String(d.endsAt).slice(0, 10) : null });
@@ -44,6 +53,12 @@ function createDealChanges(db, { now = () => Date.now(), onChange = null } = {})
     const out = { checked: true, day, skipped: {}, changes: 0 };
     db.exec('BEGIN');
     try {
+      const began = earliestStart.get().d;
+      if (!backfilled) {
+        backfilled = true;
+        const s = (startedOn.get('deal-changes:vcommission') || {}).value;
+        if (s && began && s > began) out.changes += Number(backfill.run(NETWORKS.vcommission, s).changes);
+      }
       for (const [key, network] of Object.entries(NETWORKS)) {
         const l = lists[key];
         if (!l || !l.connected) continue;
@@ -51,14 +66,16 @@ function createDealChanges(db, { now = () => Date.now(), onChange = null } = {})
         const wasLive = [...known.values()].filter(r => r.live).length;
         if (l.error) { out.skipped[network] = l.error; continue; }
         if (!l.deals.length && wasLive && key !== 'mine') { out.skipped[network] = 'the network sent no deals'; continue; }
-        // The first check of a network records its deals quietly (they were there before tracking began).
+        // The first check of a network records its deals quietly (they were there before tracking began),
+        // unless tracking already ran for other networks: then this network is new and its deals are added.
         const first = !startedOn.get(`deal-changes:${key}`);
         if (first) markStarted.run(`deal-changes:${key}`, day);
+        const quiet = first && (!began || began >= day);
         const live = new Map(l.deals.map(d => [String(d.id), d]));
         const log = (deal, change, d) => { addChange.run(day, deal, change, network, d.title, d.store, d.code, d.ends, at); out.changes++; };
         for (const [deal, raw] of live) {
           const d = norm(raw), k = known.get(deal);
-          if (!k) { insertLog.run(deal, network, d.title, d.store, d.code, d.ends, day, day); if (!first) log(deal, 'added', d); }
+          if (!k) { insertLog.run(deal, network, d.title, d.store, d.code, d.ends, day, day); if (!quiet) log(deal, 'added', d); }
           else if (!k.live) { setLive.run(1, day, d.title, d.store, d.code, d.ends, deal); log(deal, 'back', d); }
         }
         for (const [deal, k] of known) {
