@@ -439,7 +439,7 @@ function renderDeals() {
   // Whole-store sales sit under the list, so they show once the last page of deals is in.
   $('dealWhole').hidden = true;
   pagedGrid($('dealGrid'), list, () => { $('dealWhole').hidden = !whole.length; });
-  $('dealCount').textContent = list.length.toLocaleString('en-IN');
+  countUp($('dealCount'), list.length);
   $('dealEmpty').hidden = list.length > 0;
   $('dealEmpty').textContent = at.cat || at.store ? 'No deals here right now. Try another category.' : 'No deals right now. Check back soon.';
   $('dealWholeGrid').innerHTML = whole.map(dealCard).join('');
@@ -564,6 +564,26 @@ function loadCompareCounts() {
   compareCounts = countByCat(allDeals);
   renderStrip();
 }
+/* ---------- Deal count: counts up 1, 2, 3 … to the total ---------- */
+// Runs from the number on screen (0 on first load) to the new total in about 1.2 s, fast at first and
+// slowing near the end, so big totals don't take ages. People who ask for less motion see the total at once.
+const fmtCount = n => n.toLocaleString('en-IN');
+function countUp(el, to) {
+  cancelAnimationFrame(el._czCount || 0);
+  const from = Number(el.dataset.n || 0);
+  el.dataset.n = to;
+  el.setAttribute('aria-label', fmtCount(to));
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still || from === to || document.hidden) { el.textContent = fmtCount(to); return; }
+  const ms = Math.min(1600, 600 + Math.abs(to - from) * 2), t0 = performance.now();
+  const step = now => {
+    const p = Math.min(1, (now - t0) / ms), eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmtCount(Math.round(from + (to - from) * eased));
+    if (p < 1) el._czCount = requestAnimationFrame(step);
+  };
+  el._czCount = requestAnimationFrame(step);
+}
+
 /* ---------- Linezo: trends ---------- */
 const lz = { days: 30, category: '' };
 async function loadTrends() {
