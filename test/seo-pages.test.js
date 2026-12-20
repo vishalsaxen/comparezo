@@ -185,3 +185,41 @@ test('sitemap: daily pages carry the day; about, contact and privacy have no las
   assert.match(xml, /<loc>https:\/\/comparezo\.giazonest\.com\/stores\/myntra\/<\/loc>\n    <lastmod>2026-12-06<\/lastmod>/);
   assert.match(xml, /<loc>https:\/\/comparezo\.giazonest\.com\/about\/<\/loc>\n    <changefreq>monthly<\/changefreq>/);
 });
+
+test('store and category pages carry their own text, so they are more than a list of deals', () => {
+  const ldOf = html => JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+  const faqOf = html => ldOf(html).find(x => x['@type'] === 'FAQPage').mainEntity.map(q => q.name);
+  // Myntra has hand-written text in seo-content.js.
+  const myntra = r.files['stores/myntra/index.html'];
+  assert.match(myntra, /<h2>About Myntra<\/h2>/);
+  assert.match(myntra, /<h2>When Myntra has its biggest sales<\/h2>[\s\S]*End of Reason Sale/);
+  assert.match(myntra, /<h2>How to use a Myntra coupon code<\/h2>[\s\S]*MYN200/);
+  assert.ok(faqOf(myntra).includes('When is the next Myntra End of Reason Sale?'), 'hand-written FAQ is in the structured data');
+  // Ajio's text comes from seo-content.js too; a store with no entry gets text made from its deals.
+  const r2 = buildPages({ deals: [1, 2, 3].map(i => deal(`p${i}`, 'Plain', { category: 'Fashion & Clothing', subCategory: 'Footwear' })), now });
+  const plain = r2.files['stores/plain/index.html'];
+  assert.match(plain, /<h2>About Plain deals<\/h2>[\s\S]*mostly on footwear/);
+  assert.match(plain, /<h2>How to get these Plain offers<\/h2>/);
+  assert.doesNotMatch(plain, /biggest sales/);
+  // Category pages: hand-written text and a FAQ with FAQPage data; sub-category pages: text made from their deals only.
+  const cat = r.files['deals/fashion-and-clothing/index.html'];
+  assert.match(cat, /<h2>Shopping for fashion &amp; clothing online in India<\/h2>/);
+  assert.match(cat, /<h2>Which store is best for fashion &amp; clothing deals\?<\/h2>[\s\S]*Widest choice of brands/);
+  assert.ok(faqOf(cat).includes('Which store has the most fashion & clothing deals today?'));
+  assert.ok(faqOf(cat).includes('When are clothes cheapest online in India?'));
+  const sub = r.files['deals/fashion-and-clothing/mens-wear/index.html'];
+  assert.match(sub, /<h2>About these men&#39;s wear deals<\/h2>/);
+  assert.doesNotMatch(sub, /When are clothes cheapest/, 'sub-category pages do not repeat the category text');
+  assert.ok(faqOf(sub).length >= 2);
+});
+
+test('seo-content.js keys match real store addresses and categories', () => {
+  const { STORES, CATEGORIES } = require('../scripts/seo-content');
+  for (const [k, v] of Object.entries(STORES)) {
+    assert.match(k, /^[a-z0-9-]+$/, k);
+    assert.ok(Array.isArray(v.about) && v.about.length, `${k}: about`);
+    for (const list of ['facts', 'sales', 'faq']) for (const row of v[list] || []) assert.ok(row.every(x => typeof x === 'string' && x), `${k}: ${list}`);
+  }
+  const names = require('../server/category-sets/giazonest').map(c => (Array.isArray(c) ? c[0] : c));
+  for (const k of Object.keys(CATEGORIES)) assert.ok(names.includes(k), `${k} is a category`);
+});

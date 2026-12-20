@@ -23,6 +23,7 @@ const API = 'https://comparezo.onrender.com';
 const ADSENSE = 'ca-pub-9696072089654134';   // Google AdSense publisher; ads are placed by AdSense Auto ads
 const GA_ID = 'G-JG5Y8YMFB9';
 const { PAGES: INFO_PAGES } = require('./info-pages');
+const CONTENT = require('./seo-content');
 const WHOLE = 'Whole store';
 // A page needs this many live deals. Pages with one or two deals look "thin" to Google, which can
 // hurt how it sees the whole site. They come back on their own once the store or category has more.
@@ -152,7 +153,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd, 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/styles.css?v=2026-12-19a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-20a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -181,7 +182,17 @@ ${body}
 </html>
 `;
 }
-const linkList = items => `<ul class="sp-links">${items.map(([name, href, note]) => `<li><a href="${href}">${esc(name)}</a>${note ? ` <span class="sub">${esc(note)}</span>` : ''}</li>`).join('')}</ul>`;
+/* ---------- the text that makes each store and category page its own (scripts/seo-content.js) ---------- */
+// Google skips pages that are only a list of deals, so each page also gets an "About" part, a sale
+// calendar, tips and FAQs. Hand-written where seo-content.js has an entry, made from the live deals where not.
+const aboutSec = (heading, paras, facts = []) => `<section class="sp-sec"><h2>${esc(heading)}</h2><div class="sp-about"><div>${paras.map(p => `<p>${esc(p)}</p>`).join('')}</div>`
+  + (facts.length ? `<dl class="sp-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '') + '</div></section>';
+const salesSec = (heading, rows) => (rows && rows.length ? `<section class="sp-sec"><h2>${esc(heading)}</h2><div class="sp-cal">${rows.map(([when, name, what]) => `<div><span class="m">${esc(when)}</span><span class="n">${esc(name)}</span><span class="d">${esc(what)}</span></div>`).join('')}</div>`
+  + '<p class="sub">Dates move a little each year. Sale deals show on this page as soon as they go live.</p></section>' : '');
+const tipsSec = (heading, tips) => (tips && tips.length ? `<section class="sp-sec"><h2>${esc(heading)}</h2><ul class="sp-tips">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '');
+const stepsSec = (heading, steps) => `<section class="sp-sec"><h2>${esc(heading)}</h2><ol class="sp-steps">${steps.map(([b, t]) => `<li><b>${esc(b)}</b>${esc(t)}</li>`).join('')}</ol></section>`;
+const faqSec = (heading, faq) => `<section class="sp-sec sp-faq"><h2>${esc(heading)}</h2>${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}</section>`;
+const linkList = items =>`<ul class="sp-links">${items.map(([name, href, note]) => `<li><a href="${href}">${esc(name)}</a>${note ? ` <span class="sub">${esc(note)}</span>` : ''}</li>`).join('')}</ul>`;
 // The "All …" link under each home-page group: a button, so it stands apart from the item links.
 const allLink = (label, href) => `<p class="sp-all"><a class="sp-all-btn" href="${href}">${esc(label)} <span aria-hidden="true">→</span></a></p>`;
 const grid = list => `<div class="lgrid">${list.map(dealCard).join('')}</div>`;
@@ -274,6 +285,7 @@ function buildPages({ deals, categories = [], pairs = [], names = {}, prices = [
     // Stores sharing this store's main category, topped up with the biggest stores when there are few.
     const related = stores.filter(o => o !== s && sc.length && storeCats(o).includes(sc[0])).sort((x, y) => y.deals.length - x.deals.length).slice(0, 8);
     for (const o of popular) { if (related.length >= 8) break; if (o !== s && !related.includes(o)) related.push(o); }
+    const text = CONTENT.STORES[s.key] || {};
     const firstOrder = s.deals.filter(d => /first (order|purchase)|new (user|customer)/i.test(`${d.title} ${d.description || ''}`));
     const faq = [
       [`Does ${s.name} have a coupon code today?`, f.codes.length
@@ -284,16 +296,38 @@ function buildPages({ deals, categories = [], pairs = [], names = {}, prices = [
       ...(firstOrder.length ? [[`Is there a ${s.name} coupon code for the first order or new users?`,
         `Yes, ${plural(firstOrder.length, 'deal')} on this page ${firstOrder.length === 1 ? 'is' : 'are'} for new customers, for example “${clip(firstOrder[0].title, 90)}”${firstOrder[0].code ? ` with code ${firstOrder[0].code}` : ''}.`]] : []),
       [`How often are these ${s.name} offers updated?`, `Every day. This page was last updated on ${day.long}. Stores can end an offer early, so check the final price on ${s.name} before you pay.`],
+      ...(text.faq || []),
+      ...(f.codes.length ? [[`Why is my ${s.name} coupon code not working?`, `The usual reasons are a cart below the code's minimum order value, items the code leaves out, or a code that is only for new users. Check the deal's details on this page, then try another code from the list.`]] : []),
     ];
+    // Without hand-written text, the "About" part is made from today's deals: what they're on, how many need a code, when they end.
+    const subs = tally(s.deals.map(d => d.subCategory && d.subCategory !== 'Other' ? d.subCategory : null)).map(([x]) => x);
+    const endSoon = s.deals.filter(d => d.endsAt && String(d.endsAt).slice(0, 10) <= new Date(now.getTime() + 7 * 864e5).toISOString().slice(0, 10)).length;
+    const about = text.about || [`Comparezo checks ${s.name}'s offers every day and lists only the ones that are still live. `
+      + (subs.length || sc.length ? `Today's ${s.name} deals are mostly on ${listWords((subs.length ? subs : sc).slice(0, 3)).toLowerCase()}. ` : '')
+      + (f.codes.length ? `${f.codes.length === s.deals.length ? 'Every deal' : plural(f.codes.length, 'deal')} ${f.codes.length === 1 ? 'needs' : 'need'} a coupon code at checkout, and the rest apply when you open the deal.` : `None of them need a coupon code: the discount shows when you open the deal.`)
+      + (endSoon ? ` ${plural(endSoon, 'offer')} ${endSoon === 1 ? 'ends' : 'end'} within a week.` : '')];
+    const aboutFacts = text.facts || [['Live deals', String(s.deals.length)], ['With a code', String(f.codes.length)], ...(f.pct ? [['Biggest discount', `${f.pct}% off`]] : []), ...(sc.length ? [['Main category', sc[0]]] : [])];
+    const ex = f.codes[0];
+    const steps = ex
+      ? [['Copy the code', `Pick a deal with a code on this page, like ${ex.code}, and copy it.`], ['Fill your cart', `Open the deal and add items on ${s.name}. Check the deal's minimum order value.`],
+        ['Apply at checkout', `Paste the code in the coupon or promo code box at ${s.name}'s checkout.`], ['Check the price', 'The discount shows in the price details before you pay.']]
+      : [['Open the deal', `Tap "Get deal" to go to the offer on ${s.name}.`], ['Shop as usual', 'The discount is already in the price, with no code to type.'], ['Check the price', 'Look at the final price, with delivery, before you pay.']];
+    const tips = text.tips || [`Check the minimum order value and the end date of a ${s.name} deal before you fill your cart.`,
+      'Look for a bank card or wallet offer at checkout: it can often be added on top of a coupon.',
+      ...(related.length ? [`Compare the same item at ${related[0].name} before you pay.`] : [])];
     const body = `<section class="hero sp-hero"><div class="eyebrow">Store coupons · updated ${esc(day.long)}</div>
 <h1>${esc(s.name)} ${f.codes.length ? 'coupon codes and offers' : 'offers and deals'} today</h1>
 <p class="lede">${intro}</p>
 <p><a class="btn btn-ghost" href="/#deals/store/${slug(s.feed)}">See ${esc(s.name)} in Comparezo</a></p></section>
 ${grid(s.deals)}
+${aboutSec(text.about ? `About ${s.name}` : `About ${s.name} deals`, about, aboutFacts)}
+${stepsSec(ex ? `How to use a ${s.name} coupon code` : `How to get these ${s.name} offers`, steps)}
+${salesSec(`When ${s.name} has its biggest sales`, text.sales)}
+${tipsSec(`Tips to save more on ${s.name}`, tips)}
 ${compsOf(s).length ? `<section class="sp-sec"><h2>Compare ${esc(s.name)} with other stores</h2>${linkList(compsOf(s).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`]))}</section>` : ''}
 ${related.length ? `<section class="sp-sec"><h2>${sc.length ? `Stores like ${esc(s.name)}` : 'Popular stores'}</h2>${linkList(related.map(o => [o.name, `/stores/${o.key}/`, plural(o.deals.length, 'deal')]))}</section>` : ''}
 ${sc.filter(c => catByName.has(c)).length ? `<section class="sp-sec"><h2>Browse by category</h2>${linkList(sc.filter(c => catByName.has(c)).map(c => [`${c} deals`, `/deals/${catByName.get(c).key}/`]))}</section>` : ''}
-<section class="sp-sec sp-faq"><h2>${esc(s.name)} offers: common questions</h2>${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}</section>`;
+${faqSec(`${s.name} offers: common questions`, faq)}`;
     add(urlPath, page({ urlPath, title, description, body, appLink: `/#deals/store/${slug(s.feed)}`,
       type: 'CollectionPage', modified: day.iso, ld: [dealListLd(`${s.name} deals and coupon codes`, s.deals), faqLd(faq)],
       crumb: [['Comparezo', '/'], ['Stores', '/stores/'], [s.name, urlPath]] }), 0.8);
@@ -302,38 +336,65 @@ ${sc.filter(c => catByName.has(c)).length ? `<section class="sp-sec"><h2>Browse 
   /* category and sub-category pages */
   // Category searches are "<category> offers" and "<category> offers today".
   const catTitle = (name, pct) => fitTitle(pct && `${name} Offers Today: Up to ${pct}% Off, ${day.month}`, `${name} Offers Today, ${day.month}`, `${name} Offers and Deals`);
-  const catBody = ({ name, parent, list, subs, urlPath, appLink }) => {
+  // text: the category's entry in seo-content.js (main categories only, so sub-category pages don't repeat it).
+  const catBody = ({ name, parent, list, subs, urlPath, appLink, text = {} }) => {
     const f = facts(list);
     const st = tally(list.map(d => d.store)).map(([n]) => storeByKey.get(storeSlug(n))).filter(Boolean);
     const topStores = tally(list.map(d => d.store)).slice(0, 4).map(([n]) => n);
-    const intro = `Comparezo found <b>${plural(list.length, 'live deal')}</b> on ${esc(name.toLowerCase())} on ${esc(day.long)}`
+    const lname = name.toLowerCase();
+    const intro = `Comparezo found <b>${plural(list.length, 'live deal')}</b> on ${esc(lname)} on ${esc(day.long)}`
       + (topStores.length ? ` from ${esc(listWords(topStores))}${tally(list.map(d => d.store)).length > 4 ? ' and more' : ''}` : '')
       + (f.pct ? `, with discounts of <b>up to ${f.pct}% off</b>` : '') + (f.codes.length ? ` and ${plural(f.codes.length, 'coupon code')}` : '') + '.';
-    return `<section class="hero sp-hero"><div class="eyebrow">${parent ? esc(parent) + ' · ' : ''}updated ${esc(day.long)}</div>
+    // Each store's deals in this category today: count, top discount, best deal.
+    const here = st.slice(0, 8).map(o => { const l = list.filter(d => storeSlug(d.store) === o.key); return { o, l, fx: facts(l) }; });
+    const blurb = o => (text.stores || {})[o.feed] || (text.stores || {})[o.name];
+    const storeCards = here.length >= 2 ? `<section class="sp-sec"><h2>Which store is best for ${esc(lname)} deals?</h2><div class="sp-stores">${here.map(({ o, l, fx }) => `<article><h3><a href="/stores/${o.key}/">${esc(o.name)}</a></h3>`
+      + `<p>${esc(blurb(o) || `Best deal today: ${clip(fx.best.title, 90)}.`)}</p><span class="sub">${plural(l.length, 'deal')} today${fx.pct ? `, up to ${fx.pct}% off` : ''}${fx.codes.length ? `, ${plural(fx.codes.length, 'code')}` : ''}</span></article>`).join('')}</div></section>` : '';
+    const lead = here[0];
+    const about = text.about || [`Comparezo checks ${plural(st.length, 'store')} for ${lname} deals every day and lists only the offers that are still live. `
+      + (lead ? `Today ${lead.o.name} has the most, with ${plural(lead.l.length, 'deal')}` + (here[1] ? `, followed by ${here[1].o.name} with ${here[1].l.length}` : '') + '. ' : '')
+      + (f.pct ? `The biggest discount is ${f.pct}% off, on “${clip(f.best.title, 90)}”` + (f.best.store ? ` at ${f.best.store}` : '') + '. ' : '')
+      + (f.codes.length ? `${plural(f.codes.length, 'deal')} ${f.codes.length === 1 ? 'needs a coupon code' : 'need a coupon code'}; the rest apply when you open the deal.` : 'None of them need a coupon code.')];
+    const aboutFacts = text.facts || [['Live deals', String(list.length)], ['Stores', String(st.length)], ['With a code', String(f.codes.length)], ...(f.pct ? [['Biggest discount', `${f.pct}% off`]] : [])];
+    const faq = [
+      ...(lead ? [[`Which store has the most ${lname} deals today?`, `${lead.o.name}, with ${plural(lead.l.length, 'live deal')} on ${lname} on ${day.long}` + (here[1] ? `, then ${here[1].o.name} with ${here[1].l.length}` : '') + '.']] : []),
+      [`Are there coupon codes for ${lname} today?`, f.codes.length
+        ? `Yes, ${plural(f.codes.length, 'deal')} on this page ${f.codes.length === 1 ? 'has a code' : 'have codes'}, for example ${f.codes[0].code} at ${f.codes[0].store || 'the store'}. The other deals apply without a code.`
+        : `Not today. The ${lname} deals on this page apply without a code: the price drops when you open the deal.`],
+      ...(text.faq || []),
+      [`How often are these ${lname} offers updated?`, `Every day. This page was last updated on ${day.long}, and offers that have ended are removed.`],
+    ];
+    const body = `<section class="hero sp-hero"><div class="eyebrow">${parent ? esc(parent) + ' · ' : ''}updated ${esc(day.long)}</div>
 <h1>${esc(name)} offers and deals today</h1>
 <p class="lede">${intro}</p>
 <p><a class="btn btn-ghost" href="${appLink}">See ${esc(name)} in Comparezo</a></p></section>
 ${subs && subs.length ? `<div class="chips sp-chips">${subs.map(x => `<a class="chip" href="${urlPath}${x.key}/">${esc(x.name)} <span class="n">${x.deals.length}</span></a>`).join('')}</div>` : ''}
 ${grid(list)}
-${st.length ? `<section class="sp-sec"><h2>Stores with ${esc(name.toLowerCase())} deals</h2>${linkList(st.slice(0, 16).map(o => [o.name, `/stores/${o.key}/`, plural(o.deals.length, 'deal')]))}</section>` : ''}`;
+${aboutSec(text.about ? `Shopping for ${lname} online in India` : `About these ${lname} deals`, about, aboutFacts)}
+${storeCards}
+${salesSec(`When the big ${lname} sales happen`, text.sales)}
+${tipsSec(`How to get the best ${lname} deal`, text.tips)}
+${st.length ? `<section class="sp-sec"><h2>Stores with ${esc(lname)} deals</h2>${linkList(st.slice(0, 16).map(o => [o.name, `/stores/${o.key}/`, plural(o.deals.length, 'deal')]))}</section>` : ''}
+${faqSec(`${name} offers: common questions`, faq)}`;
+    return { body, faq };
   };
   for (const c of cats) {
     const urlPath = `/deals/${c.key}/`;
     const f = facts(c.deals);
     const title = catTitle(c.name, f.pct);
     const description = clip(`${plural(c.deals.length, 'live deal')} on ${c.name.toLowerCase()} from Indian stores, checked ${day.long}.${f.pct ? ` Save up to ${f.pct}%.` : ''} Compare stores side by side on Comparezo.`, 160);
+    const cb = catBody({ name: c.name, list: c.deals, subs: c.subList, urlPath, appLink: `/#deals/${c.key}`, text: CONTENT.CATEGORIES[c.name] });
     add(urlPath, page({ urlPath, title, description, appLink: `/#deals/${c.key}`,
-      type: 'CollectionPage', modified: day.iso, ld: dealListLd(`${c.name} deals`, c.deals),
-      body: catBody({ name: c.name, list: c.deals, subs: c.subList, urlPath, appLink: `/#deals/${c.key}` }),
+      type: 'CollectionPage', modified: day.iso, ld: [dealListLd(`${c.name} deals`, c.deals), faqLd(cb.faq)], body: cb.body,
       crumb: [['Comparezo', '/'], ['Categories', '/deals/'], [c.name, urlPath]] }), 0.7);
     for (const x of c.subList) {
       const subPath = `${urlPath}${x.key}/`;
       const fx = facts(x.deals);
+      const xb = catBody({ name: x.name, parent: c.name, list: x.deals, urlPath: subPath, appLink: `/#deals/${c.key}/${x.key}` });
       add(subPath, page({ urlPath: subPath, appLink: `/#deals/${c.key}/${x.key}`,
-        type: 'CollectionPage', modified: day.iso, ld: dealListLd(`${x.name} deals`, x.deals),
+        type: 'CollectionPage', modified: day.iso, ld: [dealListLd(`${x.name} deals`, x.deals), faqLd(xb.faq)], body: xb.body,
         title: catTitle(x.name, fx.pct),
         description: clip(`${plural(x.deals.length, 'live deal')} on ${x.name.toLowerCase()} (${c.name}), checked ${day.long}.${fx.pct ? ` Save up to ${fx.pct}%.` : ''} Compare Indian stores on Comparezo.`, 160),
-        body: catBody({ name: x.name, parent: c.name, list: x.deals, urlPath: subPath, appLink: `/#deals/${c.key}/${x.key}` }),
         crumb: [['Comparezo', '/'], ['Categories', '/deals/'], [c.name, urlPath], [x.name, subPath]] }), 0.6);
     }
   }
