@@ -15,7 +15,7 @@
 <title>Shopping assistant · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-16a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-21a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body id="assistantPage">
@@ -62,6 +62,41 @@
       <h2>One step to set up</h2>
       <p>The assistant uses Claude from Anthropic. On Render, open the Comparezo service → <strong>Environment</strong> and add <code>ANTHROPIC_API_KEY</code> with a key from <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">platform.claude.com → API keys</a>. Render restarts on its own, then reload this page.</p>
     </div>
+
+    <!-- Offer banner: a picture beside the Super Saver Deals heading (banner-admin.js, server/offer-banner.js). -->
+    <section class="panel pad ob-admin" aria-labelledby="obTitle">
+      <div class="vc-state" style="margin-top:0; justify-content:space-between">
+        <h2 id="obTitle" style="margin:0">Offer banner on Super Saver Deals</h2>
+        <span class="as-status off" id="obBadge">No banner showing</span>
+      </div>
+      <p class="sub">A picture like “Christmas offer” or “New Year sale” in the space beside the Super Saver Deals heading (under it on phones). Best size: 1200 × 600 pixels (2:1), JPG or PNG. Add dates and it shows and hides itself; a banner for later can be uploaded now.</p>
+      <form id="obForm" class="ob-form">
+        <div class="ob-pick">
+          <label class="drop" id="obDrop" for="obFile">
+            <input id="obFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+            <span id="obDropText">Browse or drop a picture here</span>
+          </label>
+          <div class="ob-preview" id="obPreview" hidden><img alt="Banner preview" id="obPreviewImg"></div>
+          <label class="as-switch" style="margin-top:8px"><input type="checkbox" id="obFill" checked><span>Fill the whole space<span class="sub">Cuts the edges off a picture that isn't 2:1. Untick to show the whole picture.</span></span></label>
+        </div>
+        <div class="ob-fields">
+          <div class="field"><label for="obAlt">What the banner says (for screen readers and Google)</label><input id="obAlt" maxlength="160" placeholder="e.g. Christmas offer: up to 70% off"></div>
+          <div class="field"><label for="obLink">Link when tapped (optional)</label><input id="obLink" type="url" inputmode="url" placeholder="https://… or leave empty"></div>
+          <div class="as-two">
+            <div class="field"><label for="obStart">Show from (optional)</label><input id="obStart" type="date"></div>
+            <div class="field"><label for="obEnd">Until (optional, last day)</label><input id="obEnd" type="date"></div>
+          </div>
+          <div class="vc-row">
+            <button class="btn btn-brand" type="submit" id="obPublish" disabled>Publish</button>
+            <button class="btn btn-ghost" type="button" id="obDraft" disabled>Save, don't publish</button>
+            <span class="sub" id="obStatus" role="status"></span>
+          </div>
+        </div>
+      </form>
+      <h3 class="ob-list-h">Your banners</h3>
+      <p class="sub">Shoppers see the newest published banner whose dates include today (India time). Publishing an older one again puts it in front.</p>
+      <div class="ob-list" id="obList"><p class="sub">Loading…</p></div>
+    </section>
 
     <!-- Your visitors: visitors by country and by city (Google Analytics). Only you see these; they never go on the home page. -->
     <section class="panel pad vc-admin" aria-labelledby="viTitle">
@@ -138,6 +173,7 @@
 <div class="toast-pop" id="toast" role="status" hidden></div>
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
 <script src="/visitors-chart.js?v=2026-12-14c"></script>
-<script src="/assistant-admin.js?v=2026-12-14a"></script>
+<script src="/banner-admin.js?v=2026-12-21a"></script>
+<script src="/assistant-admin.js?v=2026-12-21a"></script>
 </body>
 </html>

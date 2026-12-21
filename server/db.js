@@ -186,6 +186,18 @@ CREATE TABLE IF NOT EXISTS deal_changes (
   at TEXT NOT NULL,               -- when the change was noticed (ISO time)
   PRIMARY KEY (day, deal, change)
 );
+-- Offer banners beside the Super Saver Deals heading (see offer-banner.js). image is a data: URL.
+CREATE TABLE IF NOT EXISTS offer_banners (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  image TEXT NOT NULL,
+  alt TEXT NOT NULL DEFAULT '',
+  link TEXT,
+  starts TEXT,                    -- YYYY-MM-DD, India time; NULL = from now
+  ends TEXT,                      -- YYYY-MM-DD, India time, last day shown; NULL = until unpublished
+  published INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  published_at TEXT
+);
 CREATE INDEX IF NOT EXISTS idx_offers_product ON offers(product_id);
 CREATE INDEX IF NOT EXISTS idx_purchases_time ON purchases(created_at);
 `;
