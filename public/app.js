@@ -190,7 +190,7 @@ function renderStore() {
   const b = g.best, where = state.cat ? catLabel(state.cat, state.sub) : '';
   $('detail').innerHTML = `
     <div class="d-bar"><button type="button" class="d-back" data-close-detail aria-label="Back to stores">‹ Back</button><span class="d-bar-t">${esc(g.store)} deals</span></div>
-    <div class="dhead">${storeTile(g.store)}<div class="info"><div class="eyebrow">${esc(where || (state.q ? 'Search: ' + state.q : 'All categories'))}</div><h2>${esc(g.store)}</h2><div class="sub">${g.deals.length} deal${g.deals.length === 1 ? '' : 's'}${g.codes ? ` · ${g.codes} with a coupon code` : ''}</div></div></div>
+    <div class="dhead">${storeTile(g.store)}<div class="info"><div class="eyebrow">${esc(where || (state.q ? 'Search: ' + state.q : 'All categories'))}</div><h2>${esc(g.store)}</h2><div class="sub">${g.deals.length} deal${g.deals.length === 1 ? '' : 's'}${g.codes ? ` · ${g.codes} with a coupon code` : ''}</div>${shareStore(g.store, (dealsLoaded || []).filter(d => d.store === g.store))}</div></div>
     <div class="verdict">
       <div class="v-main">
         <div class="eyebrow">Best deal at ${esc(g.store)}</div>
@@ -373,14 +373,31 @@ document.addEventListener('error', e => {
   box.classList.remove('logo');
   img.outerHTML = dealTileHtml(box.dataset.name);
 }, true);
-// "Share on WhatsApp" for a deal: the message names the deal and links to that store's deals on Comparezo.
+// WhatsApp sharing. Links go to the store's share page, /s/<store>/ (made by scripts/seo-pages.js), whose
+// preview shows that store's name, deal count and a deal picture, and which opens #deals/store/<store>.
 const SITE = 'https://comparezo.giazonest.com';
+const storeShareUrl = store => `${SITE}/s/${CzCat.slug(store)}/`;
+// "Share on WhatsApp" for a deal: the message names the deal and links to that store's deals on Comparezo.
 function shareDeal(d, cls = '') {
   if (!window.czShare || !d.store) return '';
-  const off = offLabel(d), url = `${SITE}/?utm_source=whatsapp&utm_medium=share#deals/store/${CzCat.slug(d.store)}`;
+  const off = offLabel(d), url = storeShareUrl(d.store);
   const text = `${off ? off + ': ' : ''}${d.title} at ${d.store}${d.code ? ` (code ${d.code})` : ''}. Found on Comparezo:`;
   return `<a class="wa-btn ${cls}" href="${esc(window.czShare(text, url))}" target="_blank" rel="noopener" data-share="deal" data-share-id="${esc(d.store)}" aria-label="Share this deal on WhatsApp" title="Share on WhatsApp">${window.czWaIcon}<span>Share</span></a>`;
 }
+// "Share <store> on WhatsApp" + "Copy link" for a whole store: every deal listed under it, for sending to customers.
+function shareStore(store, list) {
+  if (!window.czShare || !store || !list.length) return '';
+  const pct = Math.max(0, ...list.map(dealPct)), codes = list.filter(d => d.code).length;
+  const text = `${store} deals on Comparezo: ${list.length} offer${list.length === 1 ? '' : 's'}${pct ? `, up to ${pct}% off` : ''}${codes ? `, ${codes} with a coupon code` : ''}. See them all here:`;
+  return `<div class="store-share"><a class="wa-btn" href="${esc(window.czShare(text, storeShareUrl(store)))}" target="_blank" rel="noopener" data-share="store" data-share-id="${esc(store)}">${window.czWaIcon}<span>Share ${esc(store)} on WhatsApp</span></a>`
+    + `<button type="button" class="btn btn-ghost small" data-copy-link="${esc(storeShareUrl(store))}">Copy link</button></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy-link]');
+  if (!b) return;
+  const url = b.dataset.copyLink;
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Link copied. Paste it in WhatsApp.'), () => toast(url));
+});
 const dealCard = d => {
   const img = `<div class="img deal-img${d.image && d.imageKind === 'logo' ? ' logo' : ''}" data-name="${esc(d.store || d.title)}">${d.image
     ? `<img src="${esc(d.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : dealTileHtml(d.store || d.title)}</div>`;
@@ -431,6 +448,8 @@ function renderDeals() {
     : at.cat && at.cat !== WHOLE && at.sub !== 'Other' ? `/deals/${CzCat.slug(at.cat)}/${at.sub ? CzCat.slug(at.sub) + '/' : ''}` : '';
   if (pageHref) $('dealCrumb').innerHTML += ` <a class="crumb-page" href="${pageHref}">All ${esc(at.store || at.sub || at.cat)} ${at.store ? 'coupons' : 'deals'} on one page →</a>`;
   $('dealHeading').textContent = at.store ? `${at.store} deals` : at.cat ? `${at.sub || at.cat} deals` : 'Number of deals now';
+  $('dealShare').innerHTML = at.store ? shareStore(at.store, list) : '';
+  $('dealShare').hidden = !at.store || !list.length;
   // Sub-category chips under a category.
   const subs = at.cat ? Object.entries((countByCat(allDeals)[at.cat] || { subs: {} }).subs) : [];
   $('dealSubs').hidden = !subs.length;

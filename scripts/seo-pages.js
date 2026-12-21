@@ -153,7 +153,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd, 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/styles.css?v=2026-12-20a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-21a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -196,6 +196,75 @@ const linkList = items =>`<ul class="sp-links">${items.map(([name, href, note]) 
 // The "All …" link under each home-page group: a button, so it stands apart from the item links.
 const allLink = (label, href) => `<p class="sp-all"><a class="sp-all-btn" href="${href}">${esc(label)} <span aria-hidden="true">→</span></a></p>`;
 const grid = list => `<div class="lgrid">${list.map(dealCard).join('')}</div>`;
+
+/* ---------- WhatsApp share links for a store ---------- */
+// /s/jockey/ is the link the owner sends to customers. WhatsApp (and Facebook, Telegram…) read the page's
+// og: tags for the preview, so each store gets its own title, text and picture; a shopper who taps it is sent
+// straight to that store's deals in the app (/#deals/store/jockey). A "#" link can't do this on its own:
+// everything after # is ignored by link previews, so it always showed the home page.
+// The pages are noindex and left out of sitemap.xml: they are for sharing, /stores/<store>/ is for Google.
+// Every store with at least one live deal gets one (no 3-deal minimum), and /s/index.html answers for any
+// other /s/... link (firebase.json rewrite), so a link shared before a store's last deal ended still opens the app.
+const shareTarget = key => `/?utm_source=whatsapp&utm_medium=share&utm_campaign=store${key ? `#deals/store/${key}` : '#deals'}`;
+// /s/index.html: works out the store from the address (/s/jockey/ → #deals/store/jockey).
+const SHARE_FALLBACK = String.raw`var m = location.pathname.match(/^\/s\/([a-z0-9-]+)\/?$/); location.replace('/?utm_source=whatsapp&utm_medium=share&utm_campaign=store' + (m ? '#deals/store/' + m[1] : '#deals'));`;
+function sharePage({ key, title, description, image, alt }) {
+  const url = `${SITE}/s/${key ? key + '/' : ''}`;
+  const to = shareTarget(key);
+  return `<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<meta name="robots" content="noindex, follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Comparezo">
+<meta property="og:locale" content="en_IN">
+<meta property="og:url" content="${url}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:image" content="${esc(image)}">
+${image === `${SITE}/og-image.png` ? '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n' : ''}<meta property="og:image:alt" content="${esc(alt)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${esc(image)}">
+<meta name="theme-color" content="#0f5a4f">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<script>${key ? `location.replace(${JSON.stringify(to)});` : SHARE_FALLBACK}</script>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#f6f4ee;color:#14201d;text-align:center}a{color:#0f5a4f;font-weight:700}</style>
+</head>
+<body><p>Opening Comparezo…<br><a href="${esc(to)}">Tap here if it doesn't open</a></p></body>
+</html>
+`;
+}
+function sharePages(live, names = {}, day = indiaDate()) {
+  const by = new Map();
+  for (const d of live) {
+    const key = slug(d.store);   // the app's #deals/store/<key> (CzCat.slug of the store's feed name)
+    if (!key) continue;
+    if (!by.has(key)) by.set(key, { name: names[d.store] || d.store, deals: [] });
+    by.get(key).deals.push(d);
+  }
+  const files = {};
+  for (const [key, s] of by) {
+    const list = s.deals.sort(byScore);
+    const pct = Math.max(0, ...list.map(dealPct));
+    const codes = list.filter(d => d.code).length;
+    const n = list.length;
+    // The picture: a deal photo if there is one, else the store's logo, else the Comparezo card.
+    const pic = list.find(d => /^https:\/\//.test(d.image || '') && d.imageKind !== 'logo') || list.find(d => /^https:\/\//.test(d.image || ''));
+    const title = `${s.name}: ${plural(n, 'deal')}${pct ? `, up to ${pct}% off` : ''} | Comparezo`;
+    const description = clip(`All of today's ${s.name} offers in one place${codes ? `, ${plural(codes, 'coupon code')} included` : ''}. Best right now: ${list[0].title}. `
+      + `Checked ${day.long}.`, 200);
+    files[`s/${key}/index.html`] = sharePage({ key, title, description, image: pic ? pic.image : `${SITE}/og-image.png`, alt: pic ? `${s.name} deal: ${clip(pic.title, 90)}` : `${s.name} deals on Comparezo` });
+  }
+  files['s/index.html'] = sharePage({ key: '', title: 'Store deals on Comparezo', description: "Today's coupons and offers from Indian stores, checked every day.",
+    image: `${SITE}/og-image.png`, alt: 'Comparezo: compare store deals before you buy' });
+  return files;
+}
 
 /* ---------- the pages ---------- */
 // deals: the /api/deals list. categories: the /api/categories tree (only used for sub-category order).
@@ -318,7 +387,8 @@ function buildPages({ deals, categories = [], pairs = [], names = {}, prices = [
     const body = `<section class="hero sp-hero"><div class="eyebrow">Store coupons · updated ${esc(day.long)}</div>
 <h1>${esc(s.name)} ${f.codes.length ? 'coupon codes and offers' : 'offers and deals'} today</h1>
 <p class="lede">${intro}</p>
-<p><a class="btn btn-ghost" href="/#deals/store/${slug(s.feed)}">See ${esc(s.name)} in Comparezo</a></p></section>
+<p class="store-share"><a class="btn btn-ghost" href="/#deals/store/${slug(s.feed)}">See ${esc(s.name)} in Comparezo</a>
+<a class="wa-btn" href="https://wa.me/?text=${encodeURIComponent(`${s.name} deals on Comparezo: ${plural(s.deals.length, 'offer')}${f.pct ? `, up to ${f.pct}% off` : ''}. See them all here:\n${SITE}/s/${slug(s.feed)}/`)}" target="_blank" rel="noopener">Share on WhatsApp</a></p></section>
 ${grid(s.deals)}
 ${aboutSec(text.about ? `About ${s.name}` : `About ${s.name} deals`, about, aboutFacts)}
 ${stepsSec(ex ? `How to use a ${s.name} coupon code` : `How to get these ${s.name} offers`, steps)}
@@ -520,6 +590,9 @@ ${others.length ? `<section class="sp-sec"><h2>More price comparisons</h2>${link
 <p class="lede">Each page shows one product's price at every store we found, cheapest first. Don't see yours? <a href="/#compare">Search any product on Comparezo</a>.</p></section>
 <section class="sp-sec">${linkList(priceList.map(p => [`${p.name} price`, `/price/${p.key}/`, `${plural(p.nStores, 'store')}, from ${inr(p.best.price)}`]))}</section>` }), 0.8);
 
+  /* WhatsApp share links: /s/<store>/ for every store with a live deal (kept apart from the pages Google indexes) */
+  const shares = sharePages(live, names, day);
+
   /* the block on the home page (public/index.html, between the seo-links markers) */
   const home = `<section class="wrap sp-home" aria-label="Browse Comparezo">
   <h2>Browse coupons and deals</h2>
@@ -527,7 +600,7 @@ ${others.length ? `<section class="sp-sec"><h2>More price comparisons</h2>${link
   ${linkList([...popular.slice(0, 12).map(o => [`${o.name} coupons`, `/stores/${o.key}/`])])}${allLink('All stores', '/stores/')}
 ${comps.length ? `  <h3>Compare stores</h3>\n  ${linkList([...comps.slice(0, 6).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`])])}${allLink('All comparisons', '/compare/')}\n` : ''}${priceList.length ? `  <h3>Compare prices</h3>\n  ${linkList([...priceList.slice(0, 8).map(p => [`${p.name} price`, `/price/${p.key}/`])])}${allLink('All price comparisons', '/price/')}\n` : ''}${cats.length ? `  <h3>Deals by category</h3>\n  ${linkList([...[...cats].sort((x, y) => y.deals.length - x.deals.length).slice(0, 8).map(c => [`${c.name} deals`, `/deals/${c.key}/`])])}${allLink('All categories', '/deals/')}\n` : ''}</section>`;
 
-  return { files, urls, day, home, counts: { prices: priceList.length, stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
+  return { files, shares, urls, day, home, counts: { shares: Object.keys(shares).length - 1, prices: priceList.length, stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
 }
 
 function sitemap(urls, today) {
@@ -576,8 +649,8 @@ async function main(argv) {
   if (!Array.isArray(deals) || deals.length < 10) throw new Error(`Only ${Array.isArray(deals) ? deals.length : 0} deals came back, so the pages were not rebuilt.`);
   const { pairs, names } = JSON.parse(fs.readFileSync(PAIRS_FILE, 'utf8'));
   const r = buildPages({ deals, categories, pairs, names, prices });
-  for (const dir of ['stores', 'deals', 'compare', 'price', 'about', 'contact', 'privacy']) fs.rmSync(path.join(out, dir), { recursive: true, force: true });
-  for (const [rel, html] of Object.entries(r.files)) {
+  for (const dir of ['stores', 'deals', 'compare', 'price', 'about', 'contact', 'privacy', 's']) fs.rmSync(path.join(out, dir), { recursive: true, force: true });
+  for (const [rel, html] of Object.entries({ ...r.files, ...r.shares })) {
     fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true });
     fs.writeFileSync(path.join(out, rel), html);
   }
@@ -588,9 +661,9 @@ async function main(argv) {
   const marked = /(<!-- seo-links:start -->)[\s\S]*?(<!-- seo-links:end -->)/;
   if (marked.test(index)) fs.writeFileSync(indexFile, index.replace(marked, (_, a, b) => `${a}\n${r.home}\n${b}`));
   else console.log('public/index.html has no seo-links markers, so the home page links were not updated.');
-  console.log(`Wrote ${Object.keys(r.files).length} pages from ${deals.length} deals: ${r.counts.prices} price pages, ${r.counts.stores} stores, ${r.counts.categories} categories, `
+  console.log(`Wrote ${Object.keys(r.files).length} pages from ${deals.length} deals: ${r.counts.shares} store share links, ${r.counts.prices} price pages, ${r.counts.stores} stores, ${r.counts.categories} categories, `
     + `${r.counts.subcategories} sub-categories, ${r.counts.comparisons} comparisons, plus the hubs and sitemap.xml.`);
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(e => { console.error(e.message); process.exit(1); });
-module.exports = { buildPages, sitemap, slug, dealPct, productName, MIN_DEALS };
+module.exports = { buildPages, sharePages, sitemap, slug, dealPct, productName, MIN_DEALS };
