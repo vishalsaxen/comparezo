@@ -59,8 +59,8 @@ function choose(file) {
   const img = new Image();
   img.onload = () => {
     source = img;
-    // Only a picture that is already about 2:1 fills the space; any other shape is shown whole, so nothing is cut off.
-    $('obFill').checked = Math.abs(img.naturalWidth / img.naturalHeight / 2 - 1) < 0.12;
+    // Every picture is shrunk to fit whole; nothing is cut off unless the owner ticks Crop.
+    $('obFill').checked = false;
     $('obDropText').textContent = `${file.name} (${img.naturalWidth} × ${img.naturalHeight}). Browse to change.`;
     if (!$('obAlt').value) $('obAlt').value = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
     redraw();
