@@ -3,6 +3,7 @@
     "public": "public",
     "ignore": ["**/.*"],
     "cleanUrls": false,
+    "rewrites": [{ "source": "/s/**", "destination": "/s/index.html" }],
     "headers": [
       { "source": "**/*.@(js|css)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }] },
       { "source": "**/*.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },

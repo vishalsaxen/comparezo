@@ -223,3 +223,26 @@ test('seo-content.js keys match real store addresses and categories', () => {
   const names = require('../server/category-sets/giazonest').map(c => (Array.isArray(c) ? c[0] : c));
   for (const k of Object.keys(CATEGORIES)) assert.ok(names.includes(k), `${k} is a category`);
 });
+
+test('WhatsApp share links: every store with a live deal gets /s/<store>/ with its own preview, opening its deals', () => {
+  const s = r.shares;
+  for (const k of ['myntra', 'ajio', 'tiny-store']) assert.ok(s[`s/${k}/index.html`], k);   // no 3-deal minimum here
+  assert.ok(!s['s/old-store/index.html'], 'expired deals do not count');
+  assert.ok(s['s/index.html'], 'fallback for any other /s/ link');
+  const html = s['s/myntra/index.html'];
+  assert.match(html, /<meta property="og:title" content="Myntra: 6 deals, up to 50% off \| Comparezo">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/comparezo\.giazonest\.com\/s\/myntra\/">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/comparezo\.giazonest\.com\/og-image\.png">/);
+  assert.match(html, /<meta name="robots" content="noindex/);
+  assert.match(html, /location\.replace\("\/\?utm_source=whatsapp&utm_medium=share&utm_campaign=store#deals\/store\/myntra"\)/);
+  assert.ok(!r.urls.some(u => u.loc.includes('/s/')), 'share links stay out of sitemap.xml');
+  assert.ok(!Object.keys(r.files).some(f => f.startsWith('s/')), 'and out of the indexable pages');
+});
+
+test('a store share link previews with a deal photo when there is one', () => {
+  const { sharePages } = require('../scripts/seo-pages');
+  const f = sharePages([deal('j1', 'Jockey', { image: 'https://img.example/logo.png', imageKind: 'logo' }),
+    deal('j2', 'Jockey', { image: 'https://img.example/vest.jpg', title: 'Vests 30% off' }), deal('j3', 'Jockey', { image: 'http://insecure/x.jpg' })]);
+  assert.match(f['s/jockey/index.html'], /og:image" content="https:\/\/img\.example\/vest\.jpg"/);
+  assert.match(f['s/jockey/index.html'], /Best right now: Vests 30% off/);
+});
