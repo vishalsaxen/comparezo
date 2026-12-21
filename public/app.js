@@ -463,6 +463,21 @@ function renderDeals() {
   $('dealEmpty').textContent = at.cat || at.store ? 'No deals here right now. Try another category.' : 'No deals right now. Check back soon.';
   $('dealWholeGrid').innerHTML = whole.map(dealCard).join('');
 }
+// The offer banner beside the Super Saver Deals heading, if the owner has published one for today.
+async function loadBanner() {
+  const { banner } = await api('/api/banner');
+  const box = $('offerBanner');
+  box.hidden = !banner;
+  box.closest('.deals-hero').classList.toggle('has-banner', !!banner);
+  if (!banner) return;
+  const img = box.querySelector('img');
+  img.src = (window.CZ_API || '') + banner.image;
+  img.alt = banner.alt || 'Offer';
+  if (banner.link) {
+    box.href = banner.link;
+    if (/^https?:/.test(banner.link)) { box.target = '_blank'; box.rel = 'noopener sponsored'; }
+  } else box.removeAttribute('href');
+}
 async function loadDeals() {
   const data = await api('/api/deals');
   allDeals = data.deals;
@@ -767,7 +782,7 @@ window.addEventListener('focus', () => loadCategories().then(changed => { if (ch
   route();
   booted = true;
   renderCompare();
-  await Promise.all([loadDeals(), loadNewArrivals().catch(() => {})]);
+  await Promise.all([loadDeals(), loadNewArrivals().catch(() => {}), loadBanner().catch(() => {})]);
   window.czOpenGate();
 })().catch(err => {
   $('detail').innerHTML = `<div class="empty">Could not load data: ${esc(err.message)}. Is the server running?</div>`;

@@ -53,6 +53,7 @@ async function load(quiet) {
     const d = await call('GET', '/api/admin/assistant');
     $('keyForm').hidden = true; $('board').hidden = false; $('controls').hidden = false;
     render(d);
+    if (!quiet && window.czBannerAdmin) window.czBannerAdmin.load(key);
   } catch (e) {
     if (e.status === 401 || e.status === 403) { keyStore.clear(); key = ''; return locked(e.message); }
     if (!quiet) toast(e.message);

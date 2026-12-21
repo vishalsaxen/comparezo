@@ -26,6 +26,7 @@ const { createQuickCommerce } = require('./quickcommerce');
 const { createAssistant } = require('./assistant');
 const { createAnalytics, todayIndia, addDays } = require('./analytics');
 const { createHomeCharts } = require('./home-charts');
+const { createOfferBanners, BannerError } = require('./offer-banner');
 const { createPriceSearch } = require('./price-search');
 const { createSearchAi } = require('./search-ai');
 const { createLikes } = require('./likes');
@@ -383,6 +384,30 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     homeCharts.setHidden(hidden);
     res.json(homeCharts.state());
   });
+
+  // ---------- Offer banner beside the Super Saver Deals heading (server/offer-banner.js), managed on /assistant.html.
+  const banners = createOfferBanners(db, { clock });
+  const bannerEdit = fn => (req, res) => {
+    try { res.json(fn(req)); } catch (e) {
+      if (e instanceof BannerError) return res.status(e.status).json({ error: e.message });
+      throw e;
+    }
+  };
+  app.get('/api/banner', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ banner: banners.current() });
+  });
+  app.get('/api/banner/:id/image', (req, res) => {
+    const img = banners.image(Number(req.params.id));
+    if (!img) return res.status(404).end();
+    // The URL carries the picture's version, so browsers can keep it for good.
+    res.set('Cache-Control', req.query.v === img.version ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
+    res.type(img.type).send(img.body);
+  });
+  app.get('/api/admin/banners', requireAdmin, (_req, res) => res.json({ banners: banners.list() }));
+  app.post('/api/admin/banners', requireAdmin, bannerEdit(req => banners.add(req.body || {})));
+  app.patch('/api/admin/banners/:id', requireAdmin, bannerEdit(req => banners.update(Number(req.params.id), req.body || {})));
+  app.delete('/api/admin/banners/:id', requireAdmin, bannerEdit(req => { banners.remove(Number(req.params.id)); return { ok: true }; }));
 
   // Edit a product: send only the fields to change, or all of them (see updateProduct in catalog.js).
   app.patch('/api/admin/products/:id', requireAdmin, (req, res) => {
