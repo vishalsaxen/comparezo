@@ -1118,6 +1118,7 @@ a.offer-banner[href]:hover{border-color:var(--brand)}
 }
 /* Admin → Assistant → Offer banner */
 .ob-form{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; margin-top:12px}
+.ob-pick .drop{display:block}
 .ob-fields{display:flex; flex-direction:column; gap:12px}
 .ob-preview{margin-top:10px; aspect-ratio:2/1; border-radius:var(--r); overflow:hidden; border:1px solid var(--line); background:var(--bg)}
 .ob-preview img{display:block; width:100%; height:100%; object-fit:contain}
