@@ -59,6 +59,8 @@ function choose(file) {
   const img = new Image();
   img.onload = () => {
     source = img;
+    // Only a picture that is already about 2:1 fills the space; any other shape is shown whole, so nothing is cut off.
+    $('obFill').checked = Math.abs(img.naturalWidth / img.naturalHeight / 2 - 1) < 0.12;
     $('obDropText').textContent = `${file.name} (${img.naturalWidth} × ${img.naturalHeight}). Browse to change.`;
     if (!$('obAlt').value) $('obAlt').value = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
     redraw();
@@ -117,7 +119,7 @@ async function save(publish) {
       image: picture, alt: $('obAlt').value, link: $('obLink').value,
       starts: $('obStart').value || null, ends: $('obEnd').value || null, publish,
     });
-    $('obForm').reset(); $('obFill').checked = true; source = picture = null;
+    $('obForm').reset(); $('obFill').checked = false; source = picture = null;
     $('obPreview').hidden = true; $('obDropText').textContent = 'Browse or drop a picture here';
     $('obStatus').textContent = '';
     toast(!publish ? 'Saved. Publish it from Your banners when you are ready.'
