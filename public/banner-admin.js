@@ -1,11 +1,13 @@
 // Admin → Assistant → Offer banner: upload a picture, preview it, and publish it beside the Super Saver Deals
 // heading (server/offer-banner.js). The picture is redrawn here at 1200 × 600 (2:1, the shape of the space on
 // the page) and squeezed under the server's size limit, so any photo from a phone works.
+// Animated GIF and WebP pictures are the exception: redrawing would keep only the first frame, so they are
+// uploaded exactly as they are (when they fit under the size limit) and keep moving on the page.
 (() => {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const W = 1200, H = 600, MAX = 740_000;   // MAX matches MAX_IMAGE in server/offer-banner.js (with a little room)
-let key = '', source = null, picture = null;
+let key = '', source = null, picture = null, animated = false;
 
 let toastTimer;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3200); }
@@ -45,17 +47,56 @@ function draw(img, fill) {
   }
   return null;
 }
+// True for a GIF or WebP with more than one frame.
+function isAnimated(bytes, type) {
+  if (type === 'image/gif') {
+    let frames = 0;                                     // each frame has a Graphic Control Extension: 21 F9 04
+    for (let i = 0; i < bytes.length - 2 && frames < 2; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xF9 && bytes[i + 2] === 0x04) frames++;
+    return frames > 1;
+  }
+  if (type === 'image/webp') {                         // animated WebP has an ANIM chunk near the start
+    const head = String.fromCharCode(...bytes.subarray(0, 64));
+    return head.includes('ANIM') || /VP8X/.test(head) && (bytes[20] & 0x02) === 0x02;
+  }
+  return false;
+}
+const asDataUrl = file => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(file); });
+const kb = n => `${Math.round(n / 1024)} KB`;
+function showPicture(note) {
+  $('obPreview').hidden = !picture;
+  if (picture) $('obPreviewImg').src = picture;
+  $('obPublish').disabled = $('obDraft').disabled = !picture;
+  $('obStatus').textContent = note || '';
+}
 function redraw() {
-  if (!source) return;
+  if (!source || animated) return;
   picture = draw(source, $('obFill').checked);
   $('obPreview').hidden = !picture;
   if (picture) $('obPreviewImg').src = picture;
   $('obPublish').disabled = $('obDraft').disabled = !picture;
   $('obStatus').textContent = picture ? '' : 'This picture is too detailed to fit. Try a smaller one.';
 }
-function choose(file) {
+async function choose(file) {
   if (!file) return;
   if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('Choose a JPG, PNG, WebP or GIF picture.');
+  animated = false;
+  $('obFill').disabled = false;
+  let note = '';
+  if (file.type === 'image/gif' || file.type === 'image/webp') {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (isAnimated(bytes, file.type)) {
+      const url = await asDataUrl(file);
+      if (url.length <= MAX) {
+        // Keep the file exactly as it is, so it keeps moving. It is shown whole in the space (no crop).
+        animated = true; picture = url; source = null;
+        $('obFill').checked = false; $('obFill').disabled = true;
+        $('obDropText').textContent = `${file.name} (animated, ${kb(file.size)}). Browse to change.`;
+        if (!$('obAlt').value) $('obAlt').value = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
+        return showPicture('Animated picture: it is uploaded as it is and keeps moving on the page.');
+      }
+      note = `This animated picture is ${kb(file.size)}; animated pictures must be under 540 KB to keep moving, so it will show as a still picture. Use a smaller GIF to keep the animation.`;
+    }
+  }
   const img = new Image();
   img.onload = () => {
     source = img;
@@ -64,6 +105,7 @@ function choose(file) {
     $('obDropText').textContent = `${file.name} (${img.naturalWidth} × ${img.naturalHeight}). Browse to change.`;
     if (!$('obAlt').value) $('obAlt').value = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim();
     redraw();
+    if (note && picture) $('obStatus').textContent = note;
     URL.revokeObjectURL(img.src);
   };
   img.onerror = () => toast('Could not open that picture.');
@@ -119,7 +161,7 @@ async function save(publish) {
       image: picture, alt: $('obAlt').value, link: $('obLink').value,
       starts: $('obStart').value || null, ends: $('obEnd').value || null, publish,
     });
-    $('obForm').reset(); $('obFill').checked = false; source = picture = null;
+    $('obForm').reset(); $('obFill').checked = false; $('obFill').disabled = false; source = picture = null; animated = false;
     $('obPreview').hidden = true; $('obDropText').textContent = 'Browse or drop a picture here';
     $('obStatus').textContent = '';
     toast(!publish ? 'Saved. Publish it from Your banners when you are ready.'
