@@ -1169,3 +1169,32 @@ a.offer-banner[href]:hover{border-color:var(--brand)}
   .top-deals .td-go{font-size:13px; font-weight:800; color:var(--brand)}
   .top-deals .td-go b{background:var(--marigold-soft); color:var(--ink); padding:1px 6px; border-radius:6px; letter-spacing:.3px}
 }
+
+/* Weekly site check panel (Admin → Assistant, site-check-admin.js) */
+.sc-flow{list-style:none; padding:0; margin:14px 0 18px; display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; counter-reset:sc}
+.sc-flow li{position:relative; background:var(--brand-soft); border-radius:14px; padding:12px 12px 12px; display:grid; gap:4px; font-size:13px}
+.sc-flow li b{font-size:14px}
+.sc-flow li span:last-child{color:var(--muted)}
+.sc-flow .sc-ic{font-size:22px}
+.sc-flow li:not(:last-child)::after{content:"→"; position:absolute; right:-12px; top:50%; transform:translateY(-50%); font-weight:800; color:var(--brand); z-index:1}
+@media (max-width:760px){
+  .sc-flow{grid-template-columns:1fr}
+  .sc-flow li{grid-template-columns:auto 1fr; column-gap:10px; align-items:center}
+  .sc-flow .sc-ic{grid-row:span 2}
+  .sc-flow li:not(:last-child)::after{content:"↓"; right:auto; left:22px; top:auto; bottom:-15px; transform:none}
+}
+.sc-top{display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin-bottom:12px}
+.sc-score{width:104px; height:104px; border-radius:50%; display:grid; place-items:center; align-content:center; border:8px solid var(--line); flex:none}
+.sc-score b{font-family:var(--f-display); font-size:36px; line-height:1}
+.sc-score span{font-size:12px; color:var(--muted)}
+.sc-score.good{border-color:#2e9e6a} .sc-score.ok{border-color:var(--marigold)} .sc-score.bad{border-color:#d64545}
+.sc-meta{flex:1; min-width:240px; display:grid; gap:10px}
+.sc-hist{display:flex; align-items:flex-end; gap:4px; height:48px}
+.sc-hist span{width:14px; border-radius:4px 4px 0 0; background:var(--line)}
+.sc-hist span.good{background:#2e9e6a} .sc-hist span.ok{background:var(--marigold)} .sc-hist span.bad{background:#d64545}
+.sc-email{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.sc-email input{flex:1; min-width:180px}
+.sc-area{border-top:1px solid var(--line); padding:8px 0}
+.sc-area summary{cursor:pointer; padding:4px 0}
+.sc-item{display:grid; grid-template-columns:24px 1fr; gap:6px; padding:6px 0; font-size:14px}
+.sc-fix{font-size:13px; color:var(--brand); margin-top:2px}

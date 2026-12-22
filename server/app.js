@@ -15,6 +15,7 @@ const { createEarnKaro } = require('./earnkaro');
 const { createAdmitad } = require('./admitad');
 const { createPartnerize } = require('./partnerize');
 const { freshDeals } = require('./deal-freshness');
+const { createSiteCheck } = require('./site-check');
 const { createVcommission } = require('./vcommission');
 const { createAffAlliances } = require('./affalliances');
 const { createInrDeals } = require('./inrdeals');
@@ -49,7 +50,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), vcommission = createVcommission(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), vcommission = createVcommission(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, siteCheckAutoRun = false, siteCheckFetch = globalThis.fetch, mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -494,6 +495,23 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   }
   const dealClicks = createDealClicks(db, { onClick: onChange });
   app.get('/api/deals', async (_req, res) => res.json(await allDeals()));
+
+  // Weekly site check (site-check.js): every Monday morning, shown in Admin → Assistant and emailed.
+  const siteCheck = createSiteCheck(db, { fetch: siteCheckFetch, mailer, clock, onChange, autoRun: siteCheckAutoRun,
+    getDeals: () => allDeals(),
+    getNetworks: async () => {
+      const [ad, cl, vc] = await Promise.all([admitad.list(), deals.list(), vcommission.list()]);
+      return { Admitad: ad, Cuelinks: cl, vCommission: vc };
+    } });
+  app.get('/api/admin/site-check', requireAdmin, (_req, res) => res.json(siteCheck.latest()));
+  app.post('/api/admin/site-check/run', requireAdmin, async (req, res) => {
+    try { await siteCheck.run({ email: req.body?.email !== false }); res.json(siteCheck.latest()); }
+    catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/admin/site-check/settings', requireAdmin, (req, res) => {
+    try { siteCheck.setEmail(req.body?.email); res.json(siteCheck.latest()); }
+    catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  });
   // "Deals grabbed": all deal clicks on Super Saver Deals, Comparezo (price search) and Seller Catalog.
   app.get('/api/clicks/total', (_req, res) => { res.set('Cache-Control', 'public, max-age=60'); res.json({ total: dealClicks.total() }); });
 
