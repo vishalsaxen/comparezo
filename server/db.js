@@ -134,6 +134,8 @@ CREATE TABLE IF NOT EXISTS price_search_usage (day TEXT PRIMARY KEY, fresh INTEG
 CREATE TABLE IF NOT EXISTS price_search_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- "Like Comparezo" thumb (server/likes.js): one row per liker, keyed by a hash of the browser's random id.
 CREATE TABLE IF NOT EXISTS site_likes (visitor TEXT PRIMARY KEY, at TEXT NOT NULL);
+-- "Did this deal work?" votes on Super Saver Deals (server/deal-votes.js): one per browser (hashed id) per deal.
+CREATE TABLE IF NOT EXISTS deal_votes (deal TEXT NOT NULL, visitor TEXT NOT NULL, worked INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (deal, visitor));
 -- Price-drop email alerts (server/price-alerts.js). status: pending (waiting for the email to be confirmed), on, off.
 CREATE TABLE IF NOT EXISTS price_alerts (
   id TEXT PRIMARY KEY,            -- random; also the secret in the confirm and stop links

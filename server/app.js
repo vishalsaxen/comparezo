@@ -30,6 +30,7 @@ const { createOfferBanners, BannerError } = require('./offer-banner');
 const { createPriceSearch } = require('./price-search');
 const { createSearchAi } = require('./search-ai');
 const { createLikes } = require('./likes');
+const { createDealVotes } = require('./deal-votes');
 const { createPriceAlerts } = require('./price-alerts');
 const { createMailer } = require('./mailer');
 const { createPhoneAuth, createSpins } = require('./spin');
@@ -452,6 +453,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   const prefixed = id => /^(admitad|vcommission)-/.test(String(id));
   // Order: the owner's own deals, then Admitad, then Cuelinks.
   const dealChanges = createDealChanges(db, { onChange });
+  const dealVotes = createDealVotes(db, { clock, onChange });
   const dealImages = createDealImages(db, { onChange, ...dealImageOptions });
   app.get('/api/admin/deal-images', requireAdmin, (_req, res) => res.json(dealImages.status()));
   async function allDeals({ forceCheck = false } = {}) {
@@ -467,8 +469,25 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     const pics = dealImages.fill([...mine, ...dealCats.apply('admitad', ad.deals).map(d => ({ ...d, page: d.site })),
       ...dealCats.apply('vcommission', vc.deals).map(d => ({ ...d, page: d.site })),
       ...dealCats.apply('cuelinks', r.deals).map(d => ({ ...d, page: d.url }))]);
+    const list = pics.map(d => d.own ? d : String(d.id).startsWith('admitad-') ? admitadDeal(d) : String(d.id).startsWith('vcommission-') ? vcommissionDeal(d) : cuelinksDeal(d));
     return { connected: r.connected || ad.connected || vc.connected || mine.length > 0,
-      deals: pics.map(d => d.own ? d : String(d.id).startsWith('admitad-') ? admitadDeal(d) : String(d.id).startsWith('vcommission-') ? vcommissionDeal(d) : cuelinksDeal(d)) };
+      deals: withTrust(list, { admitad: ad.checkedAt, vcommission: vc.checkedAt, cuelinks: r.checkedAt }) };
+  }
+  // What each deal card shows to earn trust (public/app.js):
+  //   key        the deal's id everywhere else (my-1, admitad-2, vcommission-3, cuelinks-4)
+  //   checkedAt  when its network last listed it as active (own deals: verified, you added them)
+  //   addedOn    the day it was added (deal changes report; deals there before tracking began have none)
+  //   grabs      Get deal clicks, all time
+  //   worked / failed   shoppers' "Did it work?" votes (deal-votes.js)
+  function withTrust(list, checked) {
+    const grabs = new Map(db.prepare('SELECT deal, SUM(clicks) AS n FROM deal_clicks GROUP BY deal').all().map(x => [x.deal, x.n]));
+    const added = new Map(db.prepare("SELECT deal, MAX(day) AS day FROM deal_changes WHERE change IN ('added', 'back') GROUP BY deal").all().map(x => [x.deal, x.day]));
+    const votes = dealVotes.all();
+    return list.map(d => {
+      const key = d.own || prefixed(d.id) ? String(d.id) : `cuelinks-${d.id}`;
+      const net = key.slice(0, key.indexOf('-')), v = votes.get(key) || { worked: 0, failed: 0 };
+      return { ...d, key, checkedAt: d.own ? null : checked[net] || null, addedOn: added.get(key) || null, grabs: grabs.get(key) || 0, worked: v.worked, failed: v.failed };
+    });
   }
   const dealClicks = createDealClicks(db, { onClick: onChange });
   app.get('/api/deals', async (_req, res) => res.json(await allDeals()));
@@ -561,6 +580,13 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   app.post('/api/admin/price-search/seed', requireAdmin, (req, res) => {
     const r = priceSearch.seed((req.body || {}).queries);
     if (r.error) return res.status(400).json({ error: r.error });
+    res.json(r);
+  });
+  // ---------- "Did this deal work?" votes on deal cards (server/deal-votes.js) ----------
+  app.get('/api/deal-votes', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ mine: dealVotes.mine(String(req.query.id || '')) }); });
+  app.post('/api/deal-votes', (req, res) => {
+    const r = dealVotes.vote(req.body || {}, clientIp(req));
+    if (r.error) return res.status(r.status).json({ error: r.error });
     res.json(r);
   });
   // ---------- "Like Comparezo" thumb beside the logo (server/likes.js) ----------

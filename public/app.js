@@ -127,7 +127,7 @@ function compareGroups() {
   // In a category, a store's whole-store sales also apply, so they are listed with that store.
   const whole = state.cat && state.cat !== WHOLE ? allDeals.filter(d => d.category === WHOLE && by.has(d.store) && matchDeal(d, words.filter(w => !d.store.toLowerCase().includes(w)))) : [];
   const groups = [...by].map(([store, deals]) => {
-    deals.sort((x, y) => dealScore(y) - dealScore(x));
+    deals.sort((x, y) => lowRated(x) - lowRated(y) || dealScore(y) - dealScore(x));
     const extra = whole.filter(d => d.store === store && !deals.includes(d));
     return { store, deals, whole: extra, best: deals[0], pct: Math.max(...deals.map(dealPct)), codes: deals.filter(d => d.code).length };
   });
@@ -179,6 +179,7 @@ function dealRow(d, isBest) {
       <div class="o-tags">${isBest ? '<span class="tag tag-best">Best deal</span>' : ''}${off ? `<span class="o-off">${esc(off)}</span>` : ''}${d.category === WHOLE ? '<span class="tag tag-fast">Whole store</span>' : ''}</div>
       <div class="do-t">${esc(d.title)}</div>
       <div class="sub">${[d.category && d.category !== WHOLE ? esc(catLabel(d.category, d.subCategory)) : '', ends].filter(Boolean).join(' · ')}</div>
+      ${trustLine(d)}${voteBox(d)}
     </div>
     <div class="do-code">${d.code ? `<button type="button" class="code-chip" data-copy="${esc(d.code)}" title="Copy coupon code">${esc(d.code)} <span aria-hidden="true">⧉</span></button>` : '<span class="sub">No code needed</span>'}</div>
     <div class="o-buy">${getBtn(d, isBest ? 'btn-brand' : 'btn-ghost')}</div>
@@ -398,13 +399,113 @@ document.addEventListener('click', e => {
   const url = b.dataset.copyLink;
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Link copied. Paste it in WhatsApp.'), () => toast(url));
 });
+// ---------- Trust on deal cards: "Checked today", New, grabbed, and "Did it work?" votes ----------
+// The server adds key, checkedAt, addedOn, grabs, worked and failed to every deal (withTrust in server/app.js).
+const indiaToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+const dayShift = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const NEW_DAYS = 3, ENDING_DAYS = 3;
+const isNew = d => !!d.addedOn && d.addedOn >= dayShift(indiaToday(), -NEW_DAYS);
+const endingSoon = d => !!d.endsAt && d.endsAt.slice(0, 10) <= dayShift(indiaToday(), ENDING_DAYS);
+const votes = d => (d.worked || 0) + (d.failed || 0);
+const workedPct = d => votes(d) ? Math.round(100 * (d.worked || 0) / votes(d)) : null;
+// A code most shoppers say failed (3+ votes, under 40% worked) moves to the bottom of the list.
+const lowRated = d => votes(d) >= 3 && d.worked / votes(d) < 0.4;
+function checkedLabel(d) {
+  if (d.own) return 'Verified by Comparezo';
+  if (!d.checkedAt) return '';
+  const day = new Date(Date.parse(d.checkedAt) + 5.5 * 3600e3).toISOString().slice(0, 10), today = indiaToday();
+  return day === today ? 'Checked today' : day === dayShift(today, -1) ? 'Checked yesterday' : `Checked ${fmtDay(day)}`;
+}
+function trustLine(d) {
+  const checked = checkedLabel(d);
+  const bits = [checked ? `<span class="tr-ok" title="${d.own ? 'Added and checked by Comparezo' : 'The store’s affiliate network lists this offer as active'}">✓ ${esc(checked)}</span>` : '',
+    isNew(d) ? '<span class="tr-new">New</span>' : '',
+    d.grabs ? `<span class="tr-grab" title="Times shoppers tapped Get deal">🔥 ${d.grabs.toLocaleString('en-IN')} grabbed</span>` : ''].filter(Boolean);
+  return bits.length ? `<div class="trust">${bits.join('')}</div>` : '';
+}
+// This browser's votes, kept on the server by a random id (the same one the Like thumb uses).
+const voteStore = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+function visitorId() {
+  let id = voteStore.get('cz-like-id');
+  if (!id) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9-]/gi, '');
+    voteStore.set('cz-like-id', id);
+  }
+  return id;
+}
+let myVotes = {};
+function voteBox(d) {
+  if (!d.key) return '';
+  const mine = myVotes[d.key], pct = workedPct(d), n = votes(d);
+  // With 3+ votes the question becomes the score ("91% say it worked"); the buttons stay for voting.
+  const q = n >= 3 ? `<span class="v-q v-score${pct < 40 ? ' low' : ''}">${pct}% say it worked</span>` : `<span class="v-q">${d.code ? 'Code worked?' : 'Deal worked?'}</span>`;
+  return `<div class="vote" data-vote-deal="${esc(d.key)}">${q}
+    <button type="button" class="v-btn" data-vote="worked" aria-pressed="${mine === 'worked'}" aria-label="It worked${d.worked ? `, ${d.worked} said so` : ''}">👍<span class="num">${d.worked || ''}</span></button>
+    <button type="button" class="v-btn" data-vote="failed" aria-pressed="${mine === 'failed'}" aria-label="It didn't work${d.failed ? `, ${d.failed} said so` : ''}">👎<span class="num">${d.failed || ''}</span></button></div>`;
+}
+const redrawVotes = d => document.querySelectorAll(`[data-vote-deal="${CSS.escape(d.key)}"]`).forEach(el => { el.outerHTML = voteBox(d); });
+let voteBusy = false;
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-vote]');
+  if (!b || voteBusy) return;
+  const key = b.closest('[data-vote-deal]').dataset.voteDeal, d = allDeals.find(x => x.key === key);
+  if (!d) return;
+  const was = myVotes[key], v = was === b.dataset.vote ? null : b.dataset.vote;
+  const before = { worked: d.worked, failed: d.failed };
+  // Show it straight away; the server's counts replace these when it answers.
+  if (was) d[was] = Math.max(0, (d[was] || 0) - 1);
+  if (v) d[v] = (d[v] || 0) + 1;
+  if (v) myVotes[key] = v; else delete myVotes[key];
+  redrawVotes(d);
+  voteBusy = true;
+  try {
+    const r = await api('/api/deal-votes', { body: { id: visitorId(), deal: key, vote: v } });
+    d.worked = r.worked; d.failed = r.failed; redrawVotes(d);
+    if (v) toast(v === 'worked' ? 'Thanks! Glad it worked.' : 'Thanks for telling us. Other shoppers will see it.');
+  } catch (err) {
+    Object.assign(d, before); if (was) myVotes[key] = was; else delete myVotes[key]; redrawVotes(d);
+    toast(err.message);
+  } finally { voteBusy = false; }
+});
+async function loadMyVotes() {
+  try { myVotes = (await api('/api/deal-votes?id=' + encodeURIComponent(visitorId()))).mine || {}; } catch { return; }
+  allDeals.forEach(d => { if (myVotes[d.key]) redrawVotes(d); });
+}
+// Filter buttons above the deal cards. Each keeps the store or category you are in.
+const DEAL_FILTERS = [
+  ['all', 'All', () => true, null],
+  ['ending', 'Ending soon', endingSoon, (x, y) => x.endsAt.localeCompare(y.endsAt)],
+  ['new', 'New', isNew, (x, y) => y.addedOn.localeCompare(x.addedOn)],
+  ['codes', 'Codes only', d => !!d.code, null],
+  ['grabbed', 'Most grabbed', d => d.grabs > 0, (x, y) => y.grabs - x.grabs],
+];
+let dealFilter = 'all';
+function filterDeals(list) {
+  const [, , keep, order] = DEAL_FILTERS.find(f => f[0] === dealFilter) || DEAL_FILTERS[0];
+  const out = list.filter(keep);
+  if (order) out.sort(order);
+  // Codes most shoppers say failed go last (sort is stable, so the order is otherwise kept).
+  return out.sort((x, y) => lowRated(x) - lowRated(y));
+}
+function dealFilterChips(list) {
+  return DEAL_FILTERS.map(([k, label, keep]) => {
+    const n = k === 'all' ? list.length : list.filter(keep).length;
+    return `<button type="button" class="chip${n ? '' : ' zero'}" data-deal-filter="${k}" aria-pressed="${dealFilter === k}">${label} <span class="n">${n}</span></button>`;
+  }).join('');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-deal-filter]');
+  if (!b) return;
+  dealFilter = b.dataset.dealFilter;
+  renderDeals();
+});
 const dealCard = d => {
   const img = `<div class="img deal-img${d.image && d.imageKind === 'logo' ? ' logo' : ''}" data-name="${esc(d.store || d.title)}">${d.image
     ? `<img src="${esc(d.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : dealTileHtml(d.store || d.title)}</div>`;
   const ends = d.endsAt ? ` · ends ${esc(fmtDay(d.endsAt.slice(0, 10)))}` : '';
   const code = d.code ? `<span class="chip" title="Coupon code">${esc(d.code)}</span>` : '<span class="sub">No code needed</span>';
   const path = d.category ? `<div class="card-path">${esc(d.category === WHOLE ? 'Whole store sale' : catLabel(d.category, d.subCategory))}</div>` : '';
-  return `<article class="lcard">${img}${shareDeal(d, 'icon-only on-img')}<div class="body">${path}<div class="t">${esc(d.title)}</div><div class="sub">${d.store ? sdot(d.store) + esc(d.store) : ''}${ends}</div><div class="row">${code}<a class="btn" href="${esc((d.url.startsWith('/api/') ? (window.CZ_API || '') : '') + d.url)}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(d.store || '')}" data-deal-cat="${esc(d.category || '')}">Get deal</a></div></div></article>`;
+  return `<article class="lcard">${img}${shareDeal(d, 'icon-only on-img')}<div class="body">${path}<div class="t">${esc(d.title)}</div><div class="sub">${d.store ? sdot(d.store) + esc(d.store) : ''}${ends}</div>${trustLine(d)}<div class="row">${code}<a class="btn" href="${esc((d.url.startsWith('/api/') ? (window.CZ_API || '') : '') + d.url)}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(d.store || '')}" data-deal-cat="${esc(d.category || '')}">Get deal</a></div>${voteBox(d)}</div></article>`;
 };
 // Deal cards are drawn only while Super Saver Deals is open, a page at a time: drawing all of them
 // (over a thousand) on the home page made phones freeze while it loaded. More are added as you scroll.
@@ -457,10 +558,13 @@ function renderDeals() {
     subs.map(([n, k]) => `<a class="chip" href="#deals/${CzCat.slug(at.cat)}/${CzCat.slug(n)}" aria-pressed="${at.sub === n}">${esc(n)} <span class="n">${k}</span></a>`).join('') : '';
   // Whole-store sales sit under the list, so they show once the last page of deals is in.
   $('dealWhole').hidden = true;
-  pagedGrid($('dealGrid'), list, () => { $('dealWhole').hidden = !whole.length; });
+  $('dealFilter').innerHTML = list.length ? dealFilterChips(list) : '';
+  const shown = filterDeals(list);
+  if (dealFilter !== 'all') whole = [];
+  pagedGrid($('dealGrid'), shown, () => { $('dealWhole').hidden = !whole.length; });
   countUp($('dealCount'), list.length);
-  $('dealEmpty').hidden = list.length > 0;
-  $('dealEmpty').textContent = at.cat || at.store ? 'No deals here right now. Try another category.' : 'No deals right now. Check back soon.';
+  $('dealEmpty').hidden = shown.length > 0;
+  $('dealEmpty').textContent = list.length ? 'No deals match this filter here. Try All.' : at.cat || at.store ? 'No deals here right now. Try another category.' : 'No deals right now. Check back soon.';
   $('dealWholeGrid').innerHTML = whole.map(dealCard).join('');
 }
 // The offer banner beside the Super Saver Deals heading, if the owner has published one for today.
@@ -483,6 +587,7 @@ async function loadDeals() {
   allDeals = data.deals;
   dealsLoaded = data.deals;
   renderDeals();
+  loadMyVotes();
   loadCompareCounts(); renderCompare();
   if (location.hash.startsWith('#deals')) offerSpin();
 }

@@ -32,6 +32,7 @@ const TABLES = [
   ['price_search_usage', ['day']],
   ['price_search_settings', ['key']],
   ['site_likes', ['visitor']],
+  ['deal_votes', ['deal', 'visitor']],
   ['price_alerts', ['id']],
   ['price_alert_usage', ['day']],
   ['offer_banners', ['id']],

@@ -1135,3 +1135,23 @@ a.offer-banner[href]:hover{border-color:var(--brand)}
 .ob-item .as-status{align-self:flex-start; font-size:12px; padding:2px 8px}
 .ob-item.showing{border-color:var(--brand); box-shadow:0 0 0 2px var(--brand-soft)}
 @media (max-width:760px){.ob-form{grid-template-columns:1fr}}
+
+/* Trust on deal cards: Checked today / Verified, New, grabbed, and "Did it work?" votes (app.js trustLine, voteBox). */
+.trust{display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; font-size:12px; font-weight:600; margin-top:2px}
+.trust .tr-ok{color:var(--good)}
+.trust .tr-new{background:var(--marigold-soft); color:var(--warn); border-radius:4px; padding:1px 6px; font-size:11px; text-transform:uppercase; letter-spacing:.05em}
+.trust .tr-grab{color:var(--muted)}
+.vote{display:flex; align-items:center; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); font-size:12px; color:var(--muted)}
+.vote .v-q{margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+.v-btn{flex:none}
+.v-btn{display:inline-flex; align-items:center; gap:4px; border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:3px 9px; font-size:13px; cursor:pointer; color:var(--muted); line-height:1.2}
+.v-btn .num{font-size:12px; font-weight:600}
+.v-btn:hover{border-color:var(--brand)}
+.v-btn[data-vote="worked"][aria-pressed="true"]{border-color:var(--good); background:var(--good-soft); color:var(--good)}
+.v-btn[data-vote="failed"][aria-pressed="true"]{border-color:var(--bad); color:var(--bad)}
+.v-score{font-weight:700; color:var(--good)}
+.v-score.low{color:var(--bad)}
+.deal-filter{margin-top:12px}
+.deal-offer .vote{border-top:0; padding-top:0; margin-top:4px; justify-content:flex-start}
+.deal-offer .vote .v-q{margin-right:4px}
+@media (max-width:599px){ .lcard .vote{flex-wrap:wrap} .lcard .vote .v-q{flex:1 1 100%; white-space:normal} }
