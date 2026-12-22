@@ -21,6 +21,11 @@ function render(d) {
   $('scScore').className = 'sc-score ' + (!l ? '' : l.score >= 85 ? 'good' : l.score >= 60 ? 'ok' : 'bad');
   $('scWhen').innerHTML = (l ? `Last check: <b>${esc(fmt(l.ranAt))}</b>${l.emailed ? ` · emailed ${esc(l.emailed)}` : ''}. ` : 'No check yet. ') + `Next: ${esc(d.nextRun)}.`;
   $('scHist').innerHTML = d.history.map(h => `<span title="Week of ${esc(h.week)}: ${h.score}/100" style="height:${Math.max(6, h.score * 0.44)}px" class="${h.score >= 85 ? 'good' : h.score >= 60 ? 'ok' : 'bad'}"></span>`).join('');
+  // The last summary email failed: say so, with Brevo's reason, until an email goes out again.
+  const ee = d.emailError;
+  $('scEmailErr').hidden = !ee;
+  if (ee) $('scEmailErr').innerHTML = `<b>Email failed</b> (${esc(fmt(ee.at))}, to ${esc(ee.to)}): ${esc(ee.error)}`
+    + (/401|unauthori|key not found/i.test(ee.error) ? '<br>Brevo doesn\'t recognise the key: make a new <b>API key</b> (starts <code>xkeysib-</code>) in Brevo → SMTP &amp; API → API Keys, put it in Render as <code>BREVO_API_KEY</code>, then press Run now.' : '');
   if (document.activeElement !== $('scEmail')) $('scEmail').value = d.email || '';
   $('scEmail').title = d.emailReady ? '' : 'Email sending needs BREVO_API_KEY and ALERT_FROM_EMAIL on Render.';
   if (!l) { $('scList').innerHTML = '<p class="sub">Press <b>Run now</b> for the first report.</p>'; $('scCopy').hidden = true; return; }

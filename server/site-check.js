@@ -128,7 +128,12 @@ function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null,
     const thisWeek = sumClicks(d0(clock() - 7 * 86400000), d0(clock() + 86400000)), prevWeek = sumClicks(d0(clock() - 14 * 86400000), d0(clock() - 7 * 86400000));
     add('Shoppers', 'grabs', '"Get deal" taps', prevWeek > 10 && thisWeek < prevWeek * 0.6 ? 'warn' : 'pass',
       `${thisWeek.toLocaleString('en-IN')} in the last 7 days, ${prevWeek.toLocaleString('en-IN')} the 7 days before.`, prevWeek > 10 && thisWeek < prevWeek * 0.6 ? 'Taps dropped a lot: check the deals page and your traffic sources.' : '');
-    add('Shoppers', 'email', 'Price-drop alert emails can be sent', mailer && mailer.configured ? 'pass' : 'warn', mailer && mailer.configured ? 'Brevo is set up.' : 'Email is not set up.', 'Set BREVO_API_KEY and ALERT_FROM_EMAIL on Render.');
+    // Ask Brevo whether the key works (a wrong or deleted key means no alert emails and no Monday summary).
+    const mail = !mailer || !mailer.configured ? { ok: false, error: 'Email is not set up.' }
+      : mailer.check ? await mailer.check() : { ok: true };
+    add('Shoppers', 'email', 'Emails can be sent (price-drop alerts, this summary)', mail.ok ? 'pass' : mailer && mailer.configured ? 'fail' : 'warn',
+      mail.ok ? 'Brevo accepts the key.' : mail.error,
+      mail.ok ? '' : /401|unauthori|key not found/i.test(mail.error || '') ? 'Brevo doesn\'t recognise BREVO_API_KEY: make a new API key (starts xkeysib-) in Brevo → SMTP & API → API Keys and put it in Render.' : 'Set BREVO_API_KEY and ALERT_FROM_EMAIL on Render.');
 
     const pass = checks.filter(c => c.status === 'pass').length, warn = checks.filter(c => c.status === 'warn').length;
     const score = checks.length ? Math.round(100 * (pass + warn / 2) / checks.length) : 0;
@@ -144,7 +149,11 @@ function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null,
 
   async function sendEmail({ week, score, report }) {
     const to = reportEmail();
-    if (!to || !mailer || !mailer.configured) return null;
+    if (!to) return null;
+    if (!mailer || !mailer.configured) {
+      setSetting('email-error', JSON.stringify({ at: new Date(clock()).toISOString(), to, error: 'Email is not set up (BREVO_API_KEY and ALERT_FROM_EMAIL on Render).' }));
+      return null;
+    }
     const todo = report.checks.filter(c => c.status !== 'pass');
     const icon = s => (s === 'fail' ? '🔴' : s === 'warn' ? '🟠' : '✅');
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -154,11 +163,15 @@ function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null,
       <table style="border-collapse:collapse">${rows}</table>
       <p>${report.checks.length - todo.length} of ${report.checks.length} checks passed. Full report: <a href="${site}/assistant.html">Admin → Assistant</a>.</p></div>`;
     const text = `Comparezo weekly site check: ${score}/100 (week of ${week})\n\n` + todo.map(c => `${c.status.toUpperCase()}: ${c.title}. ${c.detail} ${c.fix}`).join('\n');
+    let error;
     try {
       const r = await mailer.send({ to, subject: `Comparezo site check: ${score}/100${todo.length ? `, ${todo.length} to fix` : ', all good'}`, html, text });
-      if (r.ok) { db.prepare('UPDATE site_checks SET emailed = ? WHERE week = ?').run(to, week); return to; }
-      console.error('Site check email failed:', r.error);
-    } catch (e) { console.error('Site check email failed:', e.message); }
+      if (r.ok) { db.prepare('UPDATE site_checks SET emailed = ? WHERE week = ?').run(to, week); setSetting('email-error', ''); return to; }
+      error = r.error;
+    } catch (e) { error = e.message; }
+    console.error('Site check email failed:', error);
+    // Remembered so Admin → Assistant can say "Email failed: …" (cleared by the next email that goes out).
+    setSetting('email-error', JSON.stringify({ at: new Date(clock()).toISOString(), to, error: String(error).slice(0, 300) }));
     return null;
   }
 
@@ -168,6 +181,7 @@ function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null,
     return {
       latest: top ? { week: top.week, ranAt: top.ran_at, score: top.score, emailed: top.emailed, ...JSON.parse(top.report) } : null,
       history: rows.map(r => ({ week: r.week, score: r.score })).reverse(),
+      emailError: (() => { try { return JSON.parse(getSetting('email-error') || 'null'); } catch { return null; } })(),
       email: reportEmail(), emailReady: !!(mailer && mailer.configured),
       nextRun: nextRunText(),
     };
