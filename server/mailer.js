@@ -15,7 +15,17 @@ function createMailer({ apiKey = '', from = '', fromName = 'Comparezo', fetch: f
     const body = await r.text().catch(() => '');
     return { ok: false, error: `Brevo ${r.status}: ${body.slice(0, 200)}` };
   }
-  return { configured, from, send };
+  // Asks Brevo whether the API key works, without sending anything (GET /v3/account).
+  async function check() {
+    if (!configured) return { ok: false, error: 'Email is not set up (BREVO_API_KEY and ALERT_FROM_EMAIL).' };
+    try {
+      const r = await fetchFn('https://api.brevo.com/v3/account', { headers: { 'api-key': apiKey, accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+      if (r.ok) return { ok: true };
+      const body = await r.text().catch(() => '');
+      return { ok: false, error: `Brevo ${r.status}: ${body.slice(0, 200)}` };
+    } catch (e) { return { ok: false, error: `Could not reach Brevo: ${e.message}` }; }
+  }
+  return { configured, from, send, check };
 }
 
 module.exports = { createMailer };

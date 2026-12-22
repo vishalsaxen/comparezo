@@ -92,3 +92,22 @@ test('the 404 check recognises Comparezo\'s page even though it mentions Firebas
     assert.equal(r.checks.find(c => c.id === 'not-found').status, want);
   }
 });
+
+test('a rejected Brevo key fails the email check and the panel gets the reason', async () => {
+  const db = openDb(':memory:');
+  const err = 'Brevo 401: {"message":"Key not found","code":"unauthorized"}';
+  const mailer = { configured: true, check: async () => ({ ok: false, error: err }), send: async () => ({ ok: false, error: err }) };
+  const c = createSiteCheck(db, { fetch: fakeFetch(GOOD), mailer, defaultEmail: 'gizee@giazonest.com', clock: () => IST('2026-12-28T09:00:00') });
+  const r = await c.run();
+  const e = r.checks.find(x => x.id === 'email');
+  assert.equal(e.status, 'fail');
+  assert.match(e.fix, /xkeysib-/);
+  assert.equal(r.emailed, null);
+  const l = c.latest();
+  assert.equal(l.emailError.to, 'gizee@giazonest.com');
+  assert.match(l.emailError.error, /Key not found/);
+  // Once sending works again the message goes away.
+  mailer.send = async () => ({ ok: true }); mailer.check = async () => ({ ok: true });
+  await c.run();
+  assert.equal(c.latest().emailError, null);
+});
