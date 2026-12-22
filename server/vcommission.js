@@ -78,6 +78,8 @@ function toDeal(o) {
     site: https(pick(o, 'preview_url', 'previewUrl', 'landing_page', 'landingPage', 'website', 'website_url', 'url')),
     endsAt: ends ? String(ends) : null,
     sourceCategory: (v => { const x = Array.isArray(v) ? v[0] : v; const n = x && typeof x === 'object' ? x.name || x.title : x; return typeof n === 'string' && n.trim() ? n.trim().slice(0, 120) : null; })(cat),
+    // Countries the campaign is for, e.g. ['IN'] (deal-freshness.js keeps only India).
+    regions: Array.isArray(o.countries) && o.countries.length ? o.countries.map(String) : null,
   };
 }
 

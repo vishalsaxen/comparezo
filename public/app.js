@@ -582,11 +582,28 @@ async function loadBanner() {
     if (/^https?:/.test(banner.link)) { box.target = '_blank'; box.rel = 'noopener sponsored'; }
   } else box.removeAttribute('href');
 }
+// Three of today's deals right under the home search box: the owner's own first, then the most grabbed,
+// preferring deals with a coupon or a number in the title. Shown on phones (styles.css), so the first
+// screen has a real offer on it.
+function renderTopDeals() {
+  const box = $('topDeals'); if (!box) return;
+  const score = d => (d.own ? 1e6 : 0) + (d.grabs || 0) * 10 + (d.code ? 5 : 0) + (/\d+\s*%|₹\s*\d|rs\.?\s*\d|flat|buy\s*\d/i.test(d.title) ? 3 : 0);
+  const seen = new Set();
+  const pick = [...allDeals].filter(d => d.category !== WHOLE).sort((a, b) => score(b) - score(a))
+    .filter(d => { const k = (d.store || '').toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
+  if (!pick.length) { box.hidden = true; return; }
+  box.innerHTML = `<div class="td-head">🔥 Top deals today <a href="#deals">See all ${allDeals.length.toLocaleString('en-IN')} →</a></div>`
+    + pick.map(d => `<a class="td" href="${esc((d.url.startsWith('/api/') ? (window.CZ_API || '') : '') + d.url)}" target="_blank" rel="noopener sponsored" data-get-deal="${esc(d.store || '')}" data-deal-cat="${esc(d.category || '')}">`
+      + `<span class="td-store">${d.store ? sdot(d.store) + esc(d.store) : ''}</span><span class="td-t">${esc(d.title)}</span>`
+      + `<span class="td-go">${d.code ? `Code <b>${esc(d.code)}</b> · ` : ''}Get deal ↗</span></a>`).join('');
+  box.hidden = false;
+}
 async function loadDeals() {
   const data = await api('/api/deals');
   allDeals = data.deals;
   dealsLoaded = data.deals;
   renderDeals();
+  renderTopDeals();
   loadMyVotes();
   loadCompareCounts(); renderCompare();
   if (location.hash.startsWith('#deals')) offerSpin();

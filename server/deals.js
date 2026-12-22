@@ -49,6 +49,8 @@ function toDeal(o) {
     endsAt: ends ? String(ends) : null,
     // Cuelinks' own category for the offer (mapped to a Comparezo category, see deal-categories.js).
     sourceCategory: categoryName(pick(o, 'categories', 'category', 'category_name', 'campaign.categories', 'campaign.category')),
+    // Countries the offer is for, when Cuelinks says (deal-freshness.js keeps only India).
+    regions: (v => Array.isArray(v) ? v.map(x => typeof x === 'string' ? x : x && (x.code || x.iso || x.name)).filter(Boolean) : typeof v === 'string' && v.trim() ? v.split(/[,|]/).map(x => x.trim()) : null)(pick(o, 'countries', 'country', 'campaign.countries', 'geo')),
   };
 }
 // The first name in a list like [{ id, name }] or ['Fashion'], or a plain string.

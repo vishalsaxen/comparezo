@@ -37,6 +37,13 @@ function firstName(v) {
   return typeof n === 'string' && n.trim() ? n.trim().slice(0, 120) : null;
 }
 
+// Admitad gives regions as ['IN', 'RU'] or [{ region: 'IN' }].
+function regionList(v) {
+  if (!Array.isArray(v)) return null;
+  const out = v.map(x => typeof x === 'string' ? x : x && (x.region || x.code || x.name)).filter(Boolean).map(String);
+  return out.length ? out : null;
+}
+
 function toDeal(c) {
   const url = httpsUrl(c && c.goto_link);
   if (!url || !c.name) return null;
@@ -55,6 +62,8 @@ function toDeal(c) {
     discount: discount.slice(0, 20) || null,
     // Admitad's own category for the coupon (mapped to a Comparezo category, see deal-categories.js).
     sourceCategory: firstName(c.categories),
+    // Countries the coupon is for, e.g. ['IN'] (deal-freshness.js keeps only India).
+    regions: regionList(c.regions),
   };
 }
 
