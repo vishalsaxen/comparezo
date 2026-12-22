@@ -36,6 +36,7 @@ const TABLES = [
   ['price_alerts', ['id']],
   ['price_alert_usage', ['day']],
   ['offer_banners', ['id']],
+  ['site_checks', ['week']],
 ];
 
 const docId = (key, row) => key.length === 1 && Number.isInteger(row[key[0]])

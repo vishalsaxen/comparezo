@@ -94,6 +94,9 @@ async function main() {
       cacheHours: Number(process.env.SERPAPI_CACHE_HOURS || 6),
     }),
     homeChartsAutoRun: true,
+    siteCheckAutoRun: true,
+    // The Monday site check summary goes here unless another address is saved in Admin → Assistant.
+    siteCheckEmail: (process.env.SITE_CHECK_EMAIL || 'gizee@giazonest.com').trim(),
     publicQuickCommerce: process.env.PUBLIC_SEARCH_QCOM === '1',
     mailer: createMailer({ apiKey: (process.env.BREVO_API_KEY || '').trim(), from: (process.env.ALERT_FROM_EMAIL || '').trim(), fromName: (process.env.ALERT_FROM_NAME || 'Comparezo').trim() }),
     priceAlertsAutoRun: true,

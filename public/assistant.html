@@ -15,7 +15,7 @@
 <title>Shopping assistant · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-21a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-23a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body id="assistantPage">
@@ -62,6 +62,36 @@
       <h2>One step to set up</h2>
       <p>The assistant uses Claude from Anthropic. On Render, open the Comparezo service → <strong>Environment</strong> and add <code>ANTHROPIC_API_KEY</code> with a key from <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">platform.claude.com → API keys</a>. Render restarts on its own, then reload this page.</p>
     </div>
+
+    <!-- Weekly site check (site-check-admin.js, server/site-check.js): every Monday 8:30 AM IST the server checks the site, scores it and emails you. -->
+    <section class="panel pad sc-admin" aria-labelledby="scTitle">
+      <div class="vc-state" style="margin-top:0; justify-content:space-between">
+        <h2 id="scTitle" style="margin:0">Weekly site check</h2>
+        <span><button class="btn btn-brand small" type="button" id="scRun">Run now</button> <span class="sub" id="scStatus" role="status"></span></span>
+      </div>
+      <p class="sub">Every Monday morning Comparezo checks itself the way a site audit would (pages, deals, networks, shoppers), gives a score out of 100 and emails you what to fix. Nothing on the site is changed by the check.</p>
+      <ol class="sc-flow" aria-label="How the weekly check works">
+        <li><span class="sc-ic">⏰</span><b>Monday 8:30 AM</b><span>The server wakes the check (or the first time it's up after that)</span></li>
+        <li><span class="sc-ic">🔎</span><b>Checks 15+ things</b><span>Pages &amp; tags, ads.txt, sitemap, deals, networks, taps</span></li>
+        <li><span class="sc-ic">💯</span><b>Scores the site</b><span>✅ pass, 🟠 warning, 🔴 fix now, saved week by week</span></li>
+        <li><span class="sc-ic">📧</span><b>Emails you</b><span>And shows the full report here</span></li>
+        <li><span class="sc-ic">🛠️</span><b>You fix</b><span>Or “Copy for Claude” and ask for a PR</span></li>
+      </ol>
+      <div class="sc-top">
+        <div class="sc-score" id="scScore" aria-live="polite"><b>–</b><span>/100</span></div>
+        <div class="sc-meta">
+          <div id="scWhen" class="sub">Loading…</div>
+          <div class="sc-hist" id="scHist" aria-label="Score by week"></div>
+          <form class="sc-email" id="scEmailForm">
+            <label for="scEmail" class="sub">Email the report to</label>
+            <input id="scEmail" type="email" placeholder="you@example.com" autocomplete="email">
+            <button class="btn btn-ghost small" type="submit">Save</button>
+          </form>
+        </div>
+      </div>
+      <div class="sc-list" id="scList"></div>
+      <div class="vc-row"><button class="btn btn-ghost small" type="button" id="scCopy" hidden>Copy for Claude</button></div>
+    </section>
 
     <!-- Offer banner: a picture beside the Super Saver Deals heading (banner-admin.js, server/offer-banner.js). -->
     <section class="panel pad ob-admin" aria-labelledby="obTitle">
@@ -174,6 +204,7 @@
 <script src="/assistant-widget.js?v=2026-11-29a"></script>
 <script src="/visitors-chart.js?v=2026-12-14c"></script>
 <script src="/banner-admin.js?v=2026-12-21d"></script>
-<script src="/assistant-admin.js?v=2026-12-21a"></script>
+<script src="/assistant-admin.js?v=2026-12-23a"></script>
+<script src="/site-check-admin.js?v=2026-12-23a"></script>
 </body>
 </html>

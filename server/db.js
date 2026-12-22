@@ -188,6 +188,14 @@ CREATE TABLE IF NOT EXISTS deal_changes (
   at TEXT NOT NULL,               -- when the change was noticed (ISO time)
   PRIMARY KEY (day, deal, change)
 );
+-- Weekly site check reports (see site-check.js), one row per week (its Monday, India time).
+CREATE TABLE IF NOT EXISTS site_checks (
+  week TEXT PRIMARY KEY,
+  ran_at TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  report TEXT NOT NULL,
+  emailed TEXT
+);
 -- Offer banners beside the Super Saver Deals heading (see offer-banner.js). image is a data: URL.
 CREATE TABLE IF NOT EXISTS offer_banners (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
