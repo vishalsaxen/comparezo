@@ -8,7 +8,9 @@ function createMailer({ apiKey = '', from = '', fromName = 'Comparezo', fetch: f
     const r = await fetchFn('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to }], subject, htmlContent: html, textContent: text, headers }),
+      // Brevo rejects an empty headers object ("headers is blank"), so it is only sent when there are some.
+      body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to }], subject, htmlContent: html, textContent: text,
+        ...(headers && Object.keys(headers).length ? { headers } : {}) }),
       signal: AbortSignal.timeout(15000),
     });
     if (r.ok) return { ok: true };
