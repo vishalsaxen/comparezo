@@ -81,3 +81,14 @@ test('the summary goes to the default address until another is saved', async () 
   assert.equal(c.latest().email, '');
   assert.equal((await c.run()).emailed, null);
 });
+
+test('the 404 check recognises Comparezo\'s page even though it mentions Firebase', async () => {
+  const db = openDb(':memory:');
+  const ours = '<!doctype html><head><!-- Firebase Hosting shows this page for any address that doesn\'t exist --><title>Page not found | Comparezo</title>';
+  const theirs = '<!DOCTYPE html><html><head><title>Page Not Found</title></head><body>Firebase Hosting</body>';
+  for (const [body, want] of [[ours, 'pass'], [theirs, 'warn']]) {
+    const f = async u => new URL(u).pathname.startsWith('/zz-') ? { status: 404, text: async () => body } : fakeFetch(GOOD)(u);
+    const r = await createSiteCheck(db, { fetch: f, clock: () => IST('2026-12-28T09:00:00') }).run({ email: false });
+    assert.equal(r.checks.find(c => c.id === 'not-found').status, want);
+  }
+});

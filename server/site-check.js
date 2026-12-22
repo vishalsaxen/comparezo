@@ -85,7 +85,9 @@ function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null,
     for (const p of ['/about/', '/contact/', '/privacy/']) { const r = await get(p); if (r.status !== 200) info.push(`${p} (${r.status || 'no answer'})`); }
     add('Pages', 'info-pages', 'About, Contact and Privacy pages', info.length ? 'fail' : 'pass', info.length ? `Not loading: ${info.join(', ')}.` : 'All three load.', info.length ? 'AdSense needs these; check the page build.' : '');
     const nf = await get(`/zz-site-check-${clock().toString(36)}`);
-    const ownNotFound = nf.status === 404 && /Comparezo/.test(nf.body) && !/firebase/i.test(nf.body.slice(0, 2000));
+    // Ours has "Comparezo" in its <title>; Firebase's own page is titled just "Page Not Found".
+    // (Don't look for the word "Firebase": public/404.html mentions it in a comment.)
+    const ownNotFound = nf.status === 404 && /<title>[^<]*Comparezo[^<]*<\/title>/i.test(nf.body);
     add('Pages', 'not-found', 'Unknown addresses show Comparezo\'s "Page not found"', ownNotFound ? 'pass' : 'warn',
       ownNotFound ? 'Yes.' : nf.status === 404 ? "Firebase's own error page shows instead." : `It answered ${nf.status || 'nothing'}.`, 'public/404.html is the page Firebase shows.');
 
