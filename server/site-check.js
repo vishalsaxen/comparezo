@@ -132,7 +132,7 @@ function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null,
     const mail = !mailer || !mailer.configured ? { ok: false, error: 'Email is not set up.' }
       : mailer.check ? await mailer.check() : { ok: true };
     add('Shoppers', 'email', 'Emails can be sent (price-drop alerts, this summary)', mail.ok ? 'pass' : mailer && mailer.configured ? 'fail' : 'warn',
-      mail.ok ? 'Brevo accepts the key.' : mail.error,
+      mail.ok ? (mail.limited ? 'Brevo accepts the key (a sending-only key, which is all Comparezo needs).' : 'Brevo accepts the key.') : mail.error,
       mail.ok ? '' : /401|unauthori|key not found/i.test(mail.error || '') ? 'Brevo doesn\'t recognise BREVO_API_KEY: make a new API key (starts xkeysib-) in Brevo → SMTP & API → API Keys and put it in Render.' : 'Set BREVO_API_KEY and ALERT_FROM_EMAIL on Render.');
 
     const pass = checks.filter(c => c.status === 'pass').length, warn = checks.filter(c => c.status === 'warn').length;
