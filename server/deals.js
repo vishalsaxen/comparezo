@@ -71,7 +71,7 @@ function createDeals({ apiKey = '', fetch = globalThis.fetch, now = () => Date.n
 
   async function list({ refresh = false } = {}) {
     if (!apiKey) return { connected: false, deals: [] };
-    if (!refresh && cache && now() - cache.at < TTL_MS) return { connected: true, deals: cache.deals, error: cache.error };
+    if (!refresh && cache && now() - cache.at < TTL_MS) return { connected: true, deals: cache.deals, error: cache.error, checkedAt: cache.okAt ? new Date(cache.okAt).toISOString() : null };
     try {
       // Read every page Cuelinks has. Stop on an empty page, a page with nothing new (some APIs
       // repeat the last page), the last page named in meta, or maxPages as a safety limit.
@@ -90,12 +90,12 @@ function createDeals({ apiKey = '', fetch = globalThis.fetch, now = () => Date.n
         const last = Number(meta.total_pages || meta.last_page || meta.pages);
         if (!raw.length || !fresh || (last && page >= last) || meta.next_page === null) break;
       }
-      cache = { at: now(), deals };
+      cache = { at: now(), okAt: now(), deals };
     } catch (e) {
       // Keep showing the last good list if Cuelinks is down; try again in 5 minutes.
-      cache = { at: now() - TTL_MS + 5 * 60 * 1000, deals: cache ? cache.deals : [], error: e.message };
+      cache = { at: now() - TTL_MS + 5 * 60 * 1000, deals: cache ? cache.deals : [], okAt: cache ? cache.okAt : null, error: e.message };
     }
-    return { connected: true, deals: cache.deals, error: cache.error };
+    return { connected: true, deals: cache.deals, error: cache.error, checkedAt: cache.okAt ? new Date(cache.okAt).toISOString() : null };
   }
 
   // For the admin: checks the key and shows what Cuelinks sends back, so the field mapping can be checked.

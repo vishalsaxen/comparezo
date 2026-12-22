@@ -98,7 +98,7 @@ function createVcommission({ apiKey = '', fetch = globalThis.fetch, now = () => 
 
   async function list({ refresh = false } = {}) {
     if (!apiKey) return { connected: false, deals: [] };
-    if (!refresh && cache && now() - cache.at < TTL_MS) return { connected: true, deals: cache.deals, error: cache.error };
+    if (!refresh && cache && now() - cache.at < TTL_MS) return { connected: true, deals: cache.deals, error: cache.error, checkedAt: cache.okAt ? new Date(cache.okAt).toISOString() : null };
     try {
       const today = new Date(now()).toISOString().slice(0, 10);
       const seen = new Set(), deals = [];
@@ -117,11 +117,11 @@ function createVcommission({ apiKey = '', fetch = globalThis.fetch, now = () => 
         const hasNext = meta.next_page || meta.nextPage || meta.has_more || meta.hasMore || (last && page < last);
         if (!raw.length || !fresh || !hasNext) break;
       }
-      cache = { at: now(), deals };
+      cache = { at: now(), okAt: now(), deals };
     } catch (e) {
-      cache = { at: now() - TTL_MS + 5 * 60 * 1000, deals: cache ? cache.deals : [], error: e.message };
+      cache = { at: now() - TTL_MS + 5 * 60 * 1000, deals: cache ? cache.deals : [], okAt: cache ? cache.okAt : null, error: e.message };
     }
-    return { connected: true, deals: cache.deals, error: cache.error };
+    return { connected: true, deals: cache.deals, error: cache.error, checkedAt: cache.okAt ? new Date(cache.okAt).toISOString() : null };
   }
 
   // For the admin: what vCommission sends back, to check the mapping. The key is never included.
