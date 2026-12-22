@@ -24,6 +24,9 @@ function createMailer({ apiKey = '', from = '', fromName = 'Comparezo', fetch: f
       const r = await fetchFn('https://api.brevo.com/v3/account', { headers: { 'api-key': apiKey, accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
       if (r.ok) return { ok: true };
       const body = await r.text().catch(() => '');
+      // 403 "not authorized for resource account": the key is real but limited to sending email (a
+      // restricted key). That's all Comparezo needs, so it counts as working. 401 means a wrong key.
+      if (r.status === 403 && /permission_denied|not authori[sz]ed for resource/i.test(body)) return { ok: true, limited: true };
       return { ok: false, error: `Brevo ${r.status}: ${body.slice(0, 200)}` };
     } catch (e) { return { ok: false, error: `Could not reach Brevo: ${e.message}` }; }
   }
