@@ -14,6 +14,7 @@ const { createDealImages } = require('./deal-images');
 const { createEarnKaro } = require('./earnkaro');
 const { createAdmitad } = require('./admitad');
 const { createPartnerize } = require('./partnerize');
+const { freshDeals } = require('./deal-freshness');
 const { createVcommission } = require('./vcommission');
 const { createAffAlliances } = require('./affalliances');
 const { createInrDeals } = require('./inrdeals');
@@ -469,7 +470,9 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     const pics = dealImages.fill([...mine, ...dealCats.apply('admitad', ad.deals).map(d => ({ ...d, page: d.site })),
       ...dealCats.apply('vcommission', vc.deals).map(d => ({ ...d, page: d.site })),
       ...dealCats.apply('cuelinks', r.deals).map(d => ({ ...d, page: d.url }))]);
-    const list = pics.map(d => d.own ? d : String(d.id).startsWith('admitad-') ? admitadDeal(d) : String(d.id).startsWith('vcommission-') ? vcommissionDeal(d) : cuelinksDeal(d));
+    // Network deals naming a sale that is over (Black Friday in December…) or meant for another country
+    // are left out (deal-freshness.js). The deal changes report above still sees them all.
+    const list = freshDeals(pics, clock()).map(d => d.own ? d : String(d.id).startsWith('admitad-') ? admitadDeal(d) : String(d.id).startsWith('vcommission-') ? vcommissionDeal(d) : cuelinksDeal(d));
     return { connected: r.connected || ad.connected || vc.connected || mine.length > 0,
       deals: withTrust(list, { admitad: ad.checkedAt, vcommission: vc.checkedAt, cuelinks: r.checkedAt }) };
   }
