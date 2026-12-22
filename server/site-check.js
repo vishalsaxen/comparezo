@@ -33,7 +33,7 @@ function dueThisWeek(ms) {
 }
 
 function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null, getDeals = async () => ({ deals: [] }),
-  getNetworks = async () => ({}), clock = () => Date.now(), site = SITE, autoRun = false, onChange = null } = {}) {
+  getNetworks = async () => ({}), clock = () => Date.now(), site = SITE, autoRun = false, onChange = null, defaultEmail = '' } = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS site_checks (
     week TEXT PRIMARY KEY,        -- the Monday (India time) of the week, YYYY-MM-DD
     ran_at TEXT NOT NULL,
@@ -42,6 +42,9 @@ function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null,
     emailed TEXT
   )`);
   const getSetting = k => (db.prepare('SELECT value FROM feed_state WHERE key = ?').get(`site-check:${k}`) || {}).value || '';
+  // Where the Monday summary goes: the address saved in Admin → Assistant, else the owner's default
+  // (SITE_CHECK_EMAIL). Saving an empty box there turns the email off.
+  const reportEmail = () => { const row = db.prepare('SELECT value FROM feed_state WHERE key = ?').get('site-check:email'); return row ? row.value || '' : defaultEmail; };
   const setSetting = (k, v) => db.prepare(`INSERT INTO feed_state (key, value, updated_at) VALUES (?, ?, datetime('now'))
     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).run(`site-check:${k}`, v);
 
@@ -138,7 +141,7 @@ function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null,
   }
 
   async function sendEmail({ week, score, report }) {
-    const to = getSetting('email');
+    const to = reportEmail();
     if (!to || !mailer || !mailer.configured) return null;
     const todo = report.checks.filter(c => c.status !== 'pass');
     const icon = s => (s === 'fail' ? '🔴' : s === 'warn' ? '🟠' : '✅');
@@ -163,7 +166,7 @@ function createSiteCheck(db, { fetch: fetchFn = globalThis.fetch, mailer = null,
     return {
       latest: top ? { week: top.week, ranAt: top.ran_at, score: top.score, emailed: top.emailed, ...JSON.parse(top.report) } : null,
       history: rows.map(r => ({ week: r.week, score: r.score })).reverse(),
-      email: getSetting('email'), emailReady: !!(mailer && mailer.configured),
+      email: reportEmail(), emailReady: !!(mailer && mailer.configured),
       nextRun: nextRunText(),
     };
   }

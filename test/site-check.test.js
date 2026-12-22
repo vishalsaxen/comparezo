@@ -70,3 +70,14 @@ test('tick runs once a week', async () => {
   now = IST('2026-12-29T09:00:00'); await c.tick(); assert.equal(runs, 1);   // already done this week
   now = IST('2027-01-04T08:45:00'); await c.tick(); assert.equal(runs, 2);   // next Monday
 });
+
+test('the summary goes to the default address until another is saved', async () => {
+  const db = openDb(':memory:'); const sent = [];
+  const mailer = { configured: true, send: async m => { sent.push(m); return { ok: true }; } };
+  const c = createSiteCheck(db, { fetch: fakeFetch(GOOD), mailer, defaultEmail: 'gizee@giazonest.com', clock: () => IST('2026-12-28T09:00:00') });
+  assert.equal(c.latest().email, 'gizee@giazonest.com');
+  assert.equal((await c.run()).emailed, 'gizee@giazonest.com');
+  c.setEmail('');                                   // empty box: no email
+  assert.equal(c.latest().email, '');
+  assert.equal((await c.run()).emailed, null);
+});

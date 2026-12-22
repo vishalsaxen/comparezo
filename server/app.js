@@ -50,7 +50,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), vcommission = createVcommission(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, siteCheckAutoRun = false, siteCheckFetch = globalThis.fetch, mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), vcommission = createVcommission(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, siteCheckAutoRun = false, siteCheckFetch = globalThis.fetch, siteCheckEmail = '', mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -497,7 +497,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   app.get('/api/deals', async (_req, res) => res.json(await allDeals()));
 
   // Weekly site check (site-check.js): every Monday morning, shown in Admin → Assistant and emailed.
-  const siteCheck = createSiteCheck(db, { fetch: siteCheckFetch, mailer, clock, onChange, autoRun: siteCheckAutoRun,
+  const siteCheck = createSiteCheck(db, { fetch: siteCheckFetch, mailer, clock, onChange, autoRun: siteCheckAutoRun, defaultEmail: siteCheckEmail,
     getDeals: () => allDeals(),
     getNetworks: async () => {
       const [ad, cl, vc] = await Promise.all([admitad.list(), deals.list(), vcommission.list()]);
