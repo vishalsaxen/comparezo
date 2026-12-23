@@ -243,4 +243,64 @@ function deleteCategory(db, id) {
   return { ok: true };
 }
 
-module.exports = { seedCategories, categoryTree, findTop, checkPath, checkDealPath, WHOLE_STORE, addCategory, renameCategory, moveCategory, deleteCategory, setIcon, fillDefaultIcons, ICONS, CategoryError };
+// ---------- Merging duplicate categories ----------
+// The first "starter" set (Electronics, Mobiles, Kitchen, Home, Beauty) overlaps the GiaZoNest set added later,
+// so deals ended up split between near-duplicates ("Beauty" and "Beauty & Personal Care"). Each pair below
+// is merged once: everything filed under the first moves to the second (into the given sub-category when the
+// first had none), its own sub-categories move across, and the first is removed.
+const MERGES = [
+  ['merge:2026-12-starter', [
+    ['Beauty', 'Beauty & Personal Care', null],
+    ['Electronics', 'Electrical & Electronics', 'Electronics'],
+    ['Mobiles', 'Mobile & Computer', 'Mobile Phones'],
+    ['Kitchen', 'Home & Kitchen', 'Kitchenware'],
+    ['Home', 'Home & Kitchen', null],
+  ]],
+];
+
+// Moves everything from the top-level category `fromName` into `intoName` (sub-category `intoSub` for
+// items that had none) and deletes `fromName`. Returns false when either category is missing.
+function mergeCategory(db, fromName, intoName, intoSub = null) {
+  const top = n => db.prepare('SELECT * FROM categories WHERE parent_id IS NULL AND name = ? COLLATE NOCASE').get(n);
+  const from = top(fromName), into = top(intoName);
+  if (!from || !into || from.id === into.id) return false;
+  const subOf = (pid, n) => db.prepare('SELECT * FROM categories WHERE parent_id = ? AND name = ? COLLATE NOCASE').get(pid, n);
+  const sub = intoSub && subOf(into.id, intoSub) ? subOf(into.id, intoSub).name : null;
+  const subsInto = !!db.prepare('SELECT 1 FROM categories WHERE parent_id = ? LIMIT 1').get(into.id);
+  // Products and listings need a sub-category when the category has them: "Other" when nothing fits.
+  const fallback = sub || (subsInto && subOf(into.id, 'Other') ? 'Other' : null);
+  for (const t of ['products', 'listings']) if (hasTable(db, t))
+    db.prepare(`UPDATE ${t} SET category = ?, sub_category = COALESCE(sub_category, ?) WHERE category = ? COLLATE NOCASE`).run(into.name, fallback, from.name);
+  if (hasTable(db, 'purchases')) db.prepare('UPDATE purchases SET category = ? WHERE category = ? COLLATE NOCASE').run(into.name, from.name);
+  for (const t of ['my_deals', 'deal_category_map']) if (hasTable(db, t))
+    db.prepare(`UPDATE ${t} SET category = ?, sub_category = COALESCE(sub_category, ?) WHERE category = ? COLLATE NOCASE`).run(into.name, sub, from.name);
+  // Its own sub-categories move across; one that already exists there takes the other's types.
+  for (const s of db.prepare('SELECT * FROM categories WHERE parent_id = ?').all(from.id)) {
+    const same = subOf(into.id, s.name);
+    if (!same) { db.prepare('UPDATE categories SET parent_id = ?, position = (SELECT COALESCE(MAX(position), -1) + 1 FROM categories WHERE parent_id = ?) WHERE id = ?').run(into.id, into.id, s.id); continue; }
+    for (const ty of db.prepare('SELECT * FROM categories WHERE parent_id = ?').all(s.id))
+      if (!subOf(same.id, ty.name)) db.prepare('UPDATE categories SET parent_id = ? WHERE id = ?').run(same.id, ty.id);
+    db.prepare('DELETE FROM categories WHERE id = ?').run(s.id);
+  }
+  db.prepare('DELETE FROM categories WHERE id = ?').run(from.id);
+  return true;
+}
+
+// Runs each merge set once (recorded in category_sets, like the starting sets). Returns the merges made.
+function applyMerges(db) {
+  db.exec('CREATE TABLE IF NOT EXISTS category_sets (name TEXT PRIMARY KEY, added_at TEXT NOT NULL DEFAULT (datetime(\'now\')))');
+  const done = new Set(db.prepare('SELECT name FROM category_sets').all().map(r => r.name));
+  const made = [];
+  for (const [setName, pairs] of MERGES) {
+    if (done.has(setName)) continue;
+    db.exec('BEGIN');
+    try {
+      for (const [from, into, sub] of pairs) if (mergeCategory(db, from, into, sub)) made.push(`${from} → ${into}${sub ? ` (${sub})` : ''}`);
+      db.prepare('INSERT INTO category_sets (name) VALUES (?)').run(setName);
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+  return made;
+}
+
+module.exports = { mergeCategory, applyMerges, MERGES, seedCategories, categoryTree, findTop, checkPath, checkDealPath, WHOLE_STORE, addCategory, renameCategory, moveCategory, deleteCategory, setIcon, fillDefaultIcons, ICONS, CategoryError };

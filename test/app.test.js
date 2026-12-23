@@ -22,10 +22,10 @@ test('cheapest store uses price + delivery - coupon, ties go to faster delivery'
 const { addProduct } = require('../server/catalog');
 const offer = (store, price, extra = {}) => ({ store, price, url: `https://www.${store.toLowerCase().replace(/\W/g, '')}.com/p/${price}`, ...extra });
 const SAMPLE = [
-  { name: 'Wireless earbuds', category: 'Electronics', offers: [offer('Amazon.in', 1499), offer('Flipkart', 1449, { deliveryFee: 40 }), offer('Meesho', 1399)] },
+  { name: 'Wireless earbuds', category: 'Electrical & Electronics', subCategory: 'Electronics', offers: [offer('Amazon.in', 1499), offer('Flipkart', 1449, { deliveryFee: 40 }), offer('Meesho', 1399)] },
   { name: 'Running shoes', category: 'Fashion & Clothing', subCategory: 'Footwear', offers: [offer('Myntra', 999), offer('Amazon.in', 949)] },
   { name: 'Cotton kurta', category: 'Fashion & Clothing', subCategory: "Women's Wear", offers: [offer('Myntra', 749), offer('Flipkart', 689)] },
-  { name: 'Bedsheet', category: 'Home', offers: [offer('Amazon.in', 549)] },
+  { name: 'Bedsheet', category: 'Home & Kitchen', subCategory: 'Home Décor', offers: [offer('Amazon.in', 549)] },
 ];
 
 async function withServer(fn, { adminKey = '', deals, earnkaro, admitad, affalliances, inrdeals, cuelinksCid = '' } = {}) {
@@ -63,7 +63,7 @@ test('search, compare, click Buy, and see it in Linezo', () => withServer(async 
   assert.deepEqual(after.byStore.map(s => s.store), ['Meesho']);
   assert.equal(after.topProducts[0].name, 'Wireless earbuds');
 
-  const homeOnly = await (await fetch(`${base}/api/trends?days=30&category=Home`, A)).json();
+  const homeOnly = await (await fetch(`${base}/api/trends?days=30&category=${encodeURIComponent('Home & Kitchen')}`, A)).json();
   assert.equal(homeOnly.totals.units, 0);
   assert.equal((await fetch(`${base}/api/listings`)).status, 404);
 }, { adminKey: 'k' }));
@@ -80,7 +80,7 @@ test('Linezo counts Get deal clicks by day, store, category and deal', () => wit
   assert.deepEqual(t.byStore.map(s => s.store), ['Myntra']);
   assert.deepEqual(t.byCategory.map(c => c.category), ['Fashion & Clothing']);
   assert.equal(t.topProducts[0].name, 'Up to 60% off shoes');
-  const other = await (await fetch(`${base}/api/trends?days=7&category=Home`, A)).json();
+  const other = await (await fetch(`${base}/api/trends?days=7&category=${encodeURIComponent('Home & Kitchen')}`, A)).json();
   assert.equal(other.totals.units, 0);
 }, { adminKey: 'k' }));
 
@@ -116,7 +116,7 @@ test('Fashion & Clothing has the giazonest sub-categories, and products must pic
   const ok = await post(`${base}/api/admin/products`, { ...p, subCategory: "Women's Wear" }, H);
   assert.equal(ok.status, 201);
   assert.equal((await ok.json()).sub_category, "Women's Wear");
-  assert.equal((await post(`${base}/api/admin/products`, { ...p, category: 'Home', subCategory: "Women's Wear" }, H)).status, 400);
+  assert.equal((await post(`${base}/api/admin/products`, { ...p, category: 'Home & Kitchen', subCategory: "Women's Wear" }, H)).status, 400);
 }, { adminKey: 'k' }));
 
 test('categories can be edited while the app runs, only with the admin key', () => withServer(async base => {
@@ -198,8 +198,8 @@ test('GiaZoNest categories, sub-categories and types are imported once, and dele
   const db = openDb(':memory:');
   seed(db, { purchaseDays: 7 });
   const tree = categoryTree(db);
-  // 6 Comparezo starters + 21 GiaZoNest categories, sharing "Fashion & Clothing".
-  assert.equal(tree.length, 26);
+  // 6 Comparezo starters + 21 GiaZoNest categories, sharing "Fashion & Clothing"; 5 starters then merge into GiaZoNest ones.
+  assert.equal(tree.length, 21);
   const school = tree.find(c => c.name === 'School & Education');
   const music = school.subcategories.find(s => s.name === 'Music');
   assert.ok(music.types.some(t => t.name === 'Sitar'));
@@ -545,7 +545,7 @@ test('admin can edit one field or the whole product, keeping store ids for Buy l
   assert.equal(r.status, 200);
   let saved = await r.json();
   assert.equal(saved.name, 'boAt earbuds');
-  assert.equal(saved.category, 'Electronics');
+  assert.equal(saved.category, 'Electrical & Electronics');
   assert.equal(saved.offers.length, 3);
 
   // Whole store list: change one price, drop one store, add a new one.
@@ -598,7 +598,7 @@ test('Stores Cuelinks does not pay for skip Cuelinks; own links and affiliate re
     own: 'https://comparezo.onrender.com/products.html',
     extra: 'https://www.example-shop.in/p/1',
   };
-  const id = addProduct(db, { name: 'Test item', category: 'Electronics', offers: Object.entries(urls).map(([k, url], i) => ({ store: `Store ${k}`, price: 100 + i, url })) }, 'manual').id;
+  const id = addProduct(db, { name: 'Test item', category: 'Electrical & Electronics', subCategory: 'Electronics', offers: Object.entries(urls).map(([k, url], i) => ({ store: `Store ${k}`, price: 100 + i, url })) }, 'manual').id;
   assert.ok(id);
   const offerOf = url => db.prepare('SELECT id FROM offers WHERE url = ?').get(url).id;
   const sent = [];

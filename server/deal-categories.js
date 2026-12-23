@@ -121,9 +121,17 @@ function suggest(db, text, { mode = 'product', limit = 3 } = {}) {
 
 const norm = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 // A name that is exactly a Comparezo category or sub-category ("Beauty & Personal Care", "footwear").
+// Network category names that used to match the old starter categories (merged in Dec 2026).
+const ALIASES = { beauty: ['Beauty & Personal Care', null], home: ['Home & Kitchen', null], kitchen: ['Home & Kitchen', 'Kitchenware'],
+  mobiles: ['Mobile & Computer', 'Mobile Phones'], mobile: ['Mobile & Computer', 'Mobile Phones'], electronics: ['Electrical & Electronics', 'Electronics'] };
 function exactMatch(tree, name) {
   const n = norm(name);
   if (!n) return null;
+  const al = ALIASES[n];
+  if (al && !tree.some(c => norm(c.name) === n)) {
+    const c = tree.find(x => x.name === al[0]);
+    if (c) return { category: c.name, subCategory: al[1] && c.subcategories.some(s => s.name === al[1]) ? al[1] : null };
+  }
   for (const c of tree) if (norm(c.name) === n) return { category: c.name, subCategory: null };
   const hits = [];
   for (const c of tree) for (const s of c.subcategories) if (s.name !== 'Other' && norm(s.name) === n) hits.push({ category: c.name, subCategory: s.name });

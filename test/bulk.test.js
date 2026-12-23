@@ -16,7 +16,7 @@ async function withServer(fn, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cz-'));
   const db = openDb(':memory:');
   seed(db);
-  assert.ok(addProduct(db, { name: 'Bedsheet', category: 'Home', offers: [{ store: 'Amazon.in', price: 549, url: 'https://www.amazon.in/dp/BED' }] }, 'manual').id);
+  assert.ok(addProduct(db, { name: 'Bedsheet', category: 'Home & Kitchen', subCategory: 'Home Décor', offers: [{ store: 'Amazon.in', price: 549, url: 'https://www.amazon.in/dp/BED' }] }, 'manual').id);
   const server = createApp(db, { uploadsDir: path.join(dir, 'uploads'), adminKey: 'k', ...opts }).listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   try { await fn(base, db); } finally { server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
@@ -39,7 +39,7 @@ test('owner uploads a sheet: rows with the same name become one product, bad row
     assert.equal((await fetch(`${base}/api/admin/products/bulk`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"rows":[]}' })).status, 401);
     assert.equal((await post({ rows: [] })).status, 400);
     const r = await (await post({
-      defaults: { category: 'Electronics' },
+      defaults: { category: 'Electrical & Electronics', subCategory: 'Electronics' },
       rows: [
         { row: 2, name: 'Boat Airdopes 141', image: 'https://img.example.com/a.jpg', url: 'https://www.amazon.in/dp/B1', price: '₹1,299' },
         { row: 3, name: 'boat airdopes 141', url: 'https://www.flipkart.com/p/B1', price: 1249, mrp: '4,490' },
@@ -56,7 +56,7 @@ test('owner uploads a sheet: rows with the same name become one product, bad row
 
     const products = await (await fetch(`${base}/api/admin/products`, { headers: h })).json();
     const buds = products.find(p => p.name === 'Boat Airdopes 141');
-    assert.equal(buds.category, 'Electronics');
+    assert.equal(buds.category, 'Electrical & Electronics');
     assert.equal(buds.image, 'https://img.example.com/a.jpg');
     assert.deepEqual(buds.offers.map(o => [o.store, o.price, o.mrp]).sort(), [['Amazon.in', 1299, null], ['Flipkart', 1249, 4490]]);
     const kurta = products.find(p => p.name === 'Cotton kurta');
@@ -66,7 +66,7 @@ test('owner uploads a sheet: rows with the same name become one product, bad row
     assert.equal(bed.image, 'https://img.example.com/bed.jpg');   // filled in, as it had none
 
     // Uploading the same sheet again adds nothing new.
-    const again = await (await post({ defaults: { category: 'Electronics' }, rows: [{ name: 'Boat Airdopes 141', url: 'https://www.amazon.in/dp/B1', price: 1299 }] })).json();
+    const again = await (await post({ defaults: { category: 'Electrical & Electronics', subCategory: 'Electronics' }, rows: [{ name: 'Boat Airdopes 141', url: 'https://www.amazon.in/dp/B1', price: 1299 }] })).json();
     assert.deepEqual([again.added, again.updated, again.skipped], [0, 0, 1]);
     // No category anywhere: the row is reported.
     const nocat = await (await post({ rows: [{ row: 2, name: 'Pen', url: 'https://www.amazon.in/dp/P', price: 10 }] })).json();

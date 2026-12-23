@@ -14,6 +14,9 @@ const CATS = {
   Beauty: { c: '#7a4ba0', i: '<path d="M9 9h6v11H9zM10 9V5l4-2v6" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>' },
   Mobiles: { c: '#335a6e', i: '<rect x="7" y="3" width="10" height="18" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M11 18h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' }
 };
+// The starter categories were merged into these GiaZoNest ones; they keep the same pictures.
+Object.assign(CATS, { 'Electrical & Electronics': CATS.Electronics, 'Home & Kitchen': CATS.Home,
+  'Beauty & Personal Care': CATS.Beauty, 'Mobile & Computer': CATS.Mobiles });
 
 const $ = id => document.getElementById(id);
 const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');

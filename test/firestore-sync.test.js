@@ -19,7 +19,7 @@ function fakeBackend() {
     },
   };
 }
-const product = { name: 'Classmate notebook', category: 'Electronics', offers: [{ store: 'Amazon.in', price: 120, url: 'https://www.amazon.in/dp/X1' }] };
+const product = { name: 'Classmate notebook', category: 'Electrical & Electronics', subCategory: 'Electronics', offers: [{ store: 'Amazon.in', price: 120, url: 'https://www.amazon.in/dp/X1' }] };
 
 test('products, categories and clicks survive a restart through Firestore', async () => {
   const backend = fakeBackend();
@@ -30,7 +30,7 @@ test('products, categories and clicks survive a restart through Firestore', asyn
   assert.equal(await s1.restore(), 0);
   seed(db1);
   const { id } = addProduct(db1, product, 'manual');
-  db1.prepare("INSERT INTO purchases (product_id, store, category, amount) VALUES (?, 'Amazon.in', 'Electronics', 120)").run(id);
+  db1.prepare("INSERT INTO purchases (product_id, store, category, amount) VALUES (?, 'Amazon.in', 'Electrical & Electronics', 120)").run(id);
   await s1.sync();
   const firstWrites = backend.writes;
   assert.ok(backend.cols.get('products').size === 1 && backend.cols.get('categories').size > 10);
