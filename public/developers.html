@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-JG5Y8YMFB9"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-JG5Y8YMFB9');
+  </script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comparezo Deals API for partners</title>
+<meta name="description" content="Show Comparezo's coupons and deals from Indian online stores on your blog, app or deal channel. Ask for a free API key.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="/styles.css?v=2026-12-23c">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+</head>
+<body>
+<script src="/gate.js?v=2026-12-12a"></script>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="logo" href="/" aria-label="Comparezo home">
+      <span class="wm" aria-hidden="true"><span class="wm-c">Compare</span><span class="wm-st"><span class="wm-z">zo</span><span class="wm-e">E</span></span></span>
+    </a>
+    <nav class="tabs" aria-label="Pages"><a href="/#deals">Super Saver Deals</a><a href="/#compare">Compare prices</a></nav>
+  </div>
+</header>
+<main class="wrap dev">
+  <div class="eyebrow">For developers and partners</div>
+  <h1 class="lz-title">Comparezo Deals API</h1>
+  <p class="lede">Show today's coupons and deals from 260+ Indian online stores on your blog, app, Telegram or WhatsApp channel. Free, with a key. Every deal link goes through Comparezo, so the links stay valid and tracked.</p>
+  <div class="dev-msg good" id="msgConfirmed" hidden>✅ <b>Email confirmed.</b> We'll review your request and email your API key once it's approved.</div>
+  <div class="dev-msg bad" id="msgBad" hidden>That confirmation link isn't valid any more. If you already confirmed, just wait for our email.</div>
+
+  <div class="dev-grid">
+    <section class="panel pad">
+      <h2 style="margin-top:0">Ask for an API key</h2>
+      <form id="devForm" class="dev-form">
+        <div class="field"><label for="dEmail">Email</label><input id="dEmail" type="email" required autocomplete="email"></div>
+        <div class="field"><label for="dName">Your name or company</label><input id="dName" required maxlength="80"></div>
+        <div class="field"><label for="dSite">Website or app (optional)</label><input id="dSite" placeholder="https://…" maxlength="200"></div>
+        <div class="field"><label for="dPurpose">What will you build?</label><textarea id="dPurpose" rows="4" required maxlength="600" placeholder="e.g. A Telegram channel that posts fashion deals twice a day"></textarea></div>
+        <label class="dev-agree"><input type="checkbox" id="dAgree" required> I'll keep deal links exactly as the API gives them, show "Powered by Comparezo" with a link, and won't use spam, fake clicks or paid ads on store brand names.</label>
+        <button class="btn btn-brand" type="submit">Send request</button>
+        <p class="sub" id="devStatus" role="status"></p>
+      </form>
+      <p class="sub">How it works: you confirm your email → we review your request → your key arrives by email.</p>
+    </section>
+    <section class="panel pad dev-docs">
+      <h2 style="margin-top:0">How to use it</h2>
+      <p>Send your key in the <code>X-API-Key</code> header. Base address: <code>https://comparezo.onrender.com</code></p>
+      <h3>Deals</h3>
+      <pre><code>GET /v1/deals?category=Fashion&amp;store=Myntra&amp;q=shoes&amp;limit=20&amp;offset=0</code></pre>
+      <p class="sub">All filters are optional; <code>limit</code> is up to 100. Each deal has <code>title, description, store, category, code, endsAt, image, url</code>.</p>
+      <h3>Stores and categories</h3>
+      <pre><code>GET /v1/stores
+GET /v1/categories</code></pre>
+      <h3>Example</h3>
+      <pre><code>curl -H "X-API-Key: cz_your_key" \
+  "https://comparezo.onrender.com/v1/deals?category=Fashion&amp;limit=5"</code></pre>
+      <h3>Rules</h3>
+      <ul>
+        <li>Use each deal's <code>url</code> as it is. Don't change it or link to the store directly.</li>
+        <li>Show "Powered by Comparezo" with a link to comparezo.giazonest.com.</li>
+        <li>No spam emails or SMS, no fake or paid clicks, no ads bidding on store brand names.</li>
+        <li>Limits: your daily call limit (usually 1,000) and 60 calls a minute. Cache results for a few minutes.</li>
+        <li>Offers are set by the stores and can change or end without notice.</li>
+      </ul>
+      <p class="sub">Questions: <a href="/contact/">Contact us</a>.</p>
+    </section>
+  </div>
+</main>
+<footer><div class="wrap foot">Comparezo · <a href="/about/">About</a> · <a href="/contact/">Contact</a> · <a href="/privacy/">Privacy policy</a></div></footer>
+<script src="/developers.js?v=2026-12-23a"></script>
+</body>
+</html>

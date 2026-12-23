@@ -16,6 +16,7 @@ const { createAdmitad } = require('./admitad');
 const { createPartnerize } = require('./partnerize');
 const { freshDeals } = require('./deal-freshness');
 const { createSiteCheck } = require('./site-check');
+const { createApiPartners } = require('./api-partners');
 const { createVcommission } = require('./vcommission');
 const { createAffAlliances } = require('./affalliances');
 const { createInrDeals } = require('./inrdeals');
@@ -57,6 +58,12 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   const allowed = new Set(corsOrigins);
   app.use((req, res, next) => {
     const origin = req.get('origin');
+    // The partner API (/v1) can be called from any website: the API key is what's checked.
+    if (req.path.startsWith('/v1/')) {
+      res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, X-API-Key', 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '600' });
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+      return next();
+    }
     if (origin && allowed.has(origin)) {
       res.set({ 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key, Authorization',
         'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE', 'Access-Control-Max-Age': '600' });
@@ -508,6 +515,61 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     try { await siteCheck.run({ email: req.body?.email !== false }); res.json(siteCheck.latest()); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
+  const apiReqHits = new Map();
+  const tooManyApiRequests = ip => { const now = clock(), h = (apiReqHits.get(ip) || []).filter(t => now - t < 3600000); h.push(now); apiReqHits.set(ip, h); return h.length > 5; };
+  // ---------- Partner API (api-partners.js; Admin → API Generator, /developers.html) ----------
+  const apiPartners = createApiPartners(db, { mailer, ownerEmail: siteCheckEmail, clock, onChange });
+  const reply = (res, r) => res.status(r.status || 200).json(r.status ? { error: r.error } : r);
+  app.post('/api/developers/request', async (req, res) => {
+    if (tooManyApiRequests(clientIp(req))) return res.status(429).json({ error: 'Too many requests from here. Please try again later.' });
+    reply(res, await apiPartners.request(req.body || {}));
+  });
+  app.get('/api/developers/verify/:token', async (req, res) => {
+    const r = await apiPartners.verify(req.params.token);
+    res.redirect(302, `https://comparezo.giazonest.com/developers.html?${r.ok ? 'confirmed=1' : 'bad-link=1'}`);
+  });
+  app.get('/api/admin/api-partners', requireAdmin, (_req, res) => res.json(apiPartners.list()));
+  app.post('/api/admin/api-partners/:id/approve', requireAdmin, async (req, res) => reply(res, await apiPartners.approve(req.params.id, req.body || {})));
+  app.post('/api/admin/api-partners/:id/reject', requireAdmin, (req, res) => reply(res, apiPartners.decide(req.params.id, 'rejected')));
+  app.post('/api/admin/api-partners/:id/revoke', requireAdmin, (req, res) => reply(res, apiPartners.decide(req.params.id, 'revoked')));
+  app.post('/api/admin/api-partners/:id/limit', requireAdmin, (req, res) => reply(res, apiPartners.setLimit(req.params.id, req.body?.limit)));
+  app.post('/api/admin/api-partners/networks', requireAdmin, (req, res) => reply(res, apiPartners.setNetworks(req.body?.networks)));
+
+  // The partner API itself. Each call needs a key; deal links count the partner's click, then go through /api/go.
+  const v1 = handler => async (req, res) => {
+    const a = apiPartners.authorize(req);
+    if (a.error) return res.status(a.status).json({ error: a.error });
+    res.set({ 'X-RateLimit-Remaining': String(a.remaining), 'Cache-Control': 'no-store' });
+    try { res.json(await handler(req, a.partner)); } catch (e) { res.status(500).json({ error: 'Something went wrong on our side.' }); }
+  };
+  const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  app.get('/v1/deals', v1(async (req, p) => {
+    let list = apiPartners.sharable((await allDeals()).deals);
+    if (req.query.store) list = list.filter(d => norm(d.store) === norm(req.query.store));
+    if (req.query.category) list = list.filter(d => norm(d.category) === norm(req.query.category));
+    if (req.query.q) { const q = String(req.query.q).toLowerCase(); list = list.filter(d => `${d.title} ${d.store} ${d.description || ''}`.toLowerCase().includes(q)); }
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 20)), offset = Math.max(0, Number(req.query.offset) || 0);
+    return { total: list.length, limit, offset, deals: list.slice(offset, offset + limit).map(d => apiPartners.publicDeal(d, p.id)),
+      attribution: 'Powered by Comparezo (https://comparezo.giazonest.com)' };
+  }));
+  app.get('/v1/stores', v1(async () => {
+    const m = new Map();
+    for (const d of apiPartners.sharable((await allDeals()).deals)) if (d.store) m.set(d.store, (m.get(d.store) || 0) + 1);
+    return { stores: [...m].sort((a, b) => b[1] - a[1]).map(([name, deals]) => ({ name, deals })) };
+  }));
+  app.get('/v1/categories', v1(async () => {
+    const m = new Map();
+    for (const d of apiPartners.sharable((await allDeals()).deals)) if (d.category) m.set(d.category, (m.get(d.category) || 0) + 1);
+    return { categories: [...m].sort((a, b) => b[1] - a[1]).map(([name, deals]) => ({ name, deals })) };
+  }));
+  // A partner's deal link: count the click for the partner, then on to Comparezo's own tracked link.
+  app.get('/v1/go/:id', async (req, res) => {
+    const d = apiPartners.sharable((await allDeals()).deals).find(x => String(x.id) === req.params.id);
+    if (!d) return res.redirect(302, 'https://comparezo.giazonest.com/#deals');
+    apiPartners.countClick(req.query.p);
+    res.set('Cache-Control', 'no-store').redirect(302, d.url);
+  });
+
   app.post('/api/admin/site-check/settings', requireAdmin, (req, res) => {
     try { siteCheck.setEmail(req.body?.email); res.json(siteCheck.latest()); }
     catch (e) { res.status(e.status || 500).json({ error: e.message }); }

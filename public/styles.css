@@ -147,7 +147,7 @@ th{font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--m
 .lz-title{font-size:clamp(26px,4vw,40px); font-weight:800; margin-top:6px}
 .lz-controls{display:flex; gap:10px; flex-wrap:wrap}
 .lz-controls select{border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:7px 10px; font-size:13px; font-weight:600}
-.kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:16px}
+.kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px}
 .kpi{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:16px}
 .kpi .v{font-size:26px; font-weight:600; margin-top:4px}
 .delta{font-size:13px; font-weight:600}
@@ -1200,3 +1200,30 @@ a.offer-banner[href]:hover{border-color:var(--brand)}
 .sc-fix{font-size:13px; color:var(--brand); margin-top:2px}
 
 .sc-email-err{margin:4px 0 12px; padding:10px 12px; border-radius:12px; background:#fdecec; color:#8a1c1c; border:1px solid #f2b8b8; font-size:14px}
+
+/* Admin → API Generator (api-admin.js) and the public developer page (developers.html) */
+.api-filter{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 12px}
+.api-rows{display:grid; gap:10px}
+.api-row{border:1px solid var(--line); border-radius:14px; padding:12px 14px; background:var(--surface)}
+.api-row-h{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.api-purpose{margin:6px 0; line-height:1.5}
+.api-actions{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px}
+.api-lim{display:inline-flex; gap:6px; align-items:center; font-size:14px}
+.api-lim input{width:96px}
+.api-nets{display:flex; gap:14px; flex-wrap:wrap; align-items:center}
+.api-key-new{border:2px solid var(--brand); margin-bottom:14px}
+.api-key{display:inline-block; margin-top:6px; font-size:15px; padding:6px 10px; background:var(--brand-soft); border-radius:8px; word-break:break-all}
+.pill{font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px; background:var(--line)}
+.pill.good{background:#d9f2e5; color:#14633e} .pill.warn{background:var(--marigold-soft); color:var(--ink)} .pill.bad{background:#fde2e2; color:#8a1c1c} .pill.muted{color:var(--muted)}
+.btn.danger{color:#b42318}
+.dev{padding-top:28px; padding-bottom:48px}
+.dev-grid{display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr); gap:18px; margin-top:18px}
+@media (max-width:860px){ .dev-grid{grid-template-columns:1fr} }
+.dev-form{display:grid; gap:12px}
+.dev-form textarea{width:100%; font:inherit}
+.dev-agree{display:flex; gap:8px; align-items:flex-start; font-size:14px; line-height:1.4}
+.dev-docs pre{background:var(--brand-soft); padding:10px 12px; border-radius:10px; overflow:auto; font-size:13px}
+.dev-docs h3{margin:16px 0 6px; font-size:16px}
+.dev-docs li{margin:4px 0; line-height:1.5}
+.dev-msg{padding:12px 14px; border-radius:12px; margin:12px 0}
+.dev-msg.good{background:#d9f2e5} .dev-msg.bad{background:#fde2e2}
