@@ -34,7 +34,7 @@ test('Flipkart: first run saves a baseline, later runs add only unseen products 
   const db = openDb(':memory:');
   seed(db, { purchaseDays: 5 });
   const fk = fakeFlipkart();
-  const runner = createFeedRunner(db, feedsFromEnv({ FLIPKART_AFFILIATE_ID: 'aff1', FLIPKART_AFFILIATE_TOKEN: 'tok', FLIPKART_CATEGORIES: '{"mobiles":["Mobiles"]}' }, { fetch: fk.fetch }));
+  const runner = createFeedRunner(db, feedsFromEnv({ FLIPKART_AFFILIATE_ID: 'aff1', FLIPKART_AFFILIATE_TOKEN: 'tok', FLIPKART_CATEGORIES: '{"mobiles":["Mobile & Computer","Mobile Phones"]}' }, { fetch: fk.fetch }));
   assert.deepEqual(runner.status().connected, ['Flipkart']);
   assert.equal(fk.calls.length, 0);
 
@@ -45,7 +45,7 @@ test('Flipkart: first run saves a baseline, later runs add only unseen products 
   assert.equal(newArrivals(db).items.length, 0);
   // The existing range is shown in its category straight away, just not as a new arrival.
   const old = db.prepare("SELECT p.*, o.price FROM products p JOIN offers o ON o.product_id = p.id WHERE p.name = 'Old phone'").get();
-  assert.equal(old.category, 'Mobiles');
+  assert.equal(old.category, 'Mobile & Computer');
   assert.equal(old.first_seen_at, null);
   assert.equal(fk.calls[0].headers['Fk-Affiliate-Token'], 'tok');
 
@@ -55,7 +55,7 @@ test('Flipkart: first run saves a baseline, later runs add only unseen products 
   const items = newArrivals(db).items;
   assert.equal(items.length, 1);
   assert.equal(items[0].name, 'Nimbus X 5G');
-  assert.equal(items[0].category, 'Mobiles');
+  assert.equal(items[0].category, 'Mobile & Computer');
   assert.equal(items[0].store, 'Flipkart');
   assert.ok(items[0].url.startsWith('https://'));
 
@@ -101,7 +101,7 @@ test('API: new arrivals, feed status, and running feeds needs the admin key', as
   const db = openDb(':memory:');
   seed(db, { purchaseDays: 5 });
   const fk = fakeFlipkart();
-  const feedRunner = createFeedRunner(db, feedsFromEnv({ FLIPKART_AFFILIATE_ID: 'aff1', FLIPKART_AFFILIATE_TOKEN: 'tok', FLIPKART_CATEGORIES: '{"mobiles":"Mobiles"}' }, { fetch: fk.fetch }));
+  const feedRunner = createFeedRunner(db, feedsFromEnv({ FLIPKART_AFFILIATE_ID: 'aff1', FLIPKART_AFFILIATE_TOKEN: 'tok', FLIPKART_CATEGORIES: '{"mobiles":"Mobile & Computer"}' }, { fetch: fk.fetch }));
   const server = createApp(db, { uploadsDir: path.join(dir, 'u'), adminKey: 'k', feedRunner }).listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
@@ -111,7 +111,7 @@ test('API: new arrivals, feed status, and running feeds needs the admin key', as
     assert.equal((await fetch(`${base}/api/admin/feeds/run`, { method: 'POST' })).status, 401);
     const run = p => fetch(`${base}/api/admin/feeds/run`, { method: 'POST', headers: { 'X-Admin-Key': 'k' } }).then(r => r.json());
     await run(); await run();
-    const na = await (await fetch(`${base}/api/new-arrivals?days=20&category=Mobiles`)).json();
+    const na = await (await fetch(`${base}/api/new-arrivals?days=20&category=${encodeURIComponent('Mobile & Computer')}`)).json();
     assert.equal(na.days, 20);
     assert.equal(na.items.length, 1);
     // Feed products show up in normal search with a real store link.
@@ -123,7 +123,7 @@ test('API: new arrivals, feed status, and running feeds needs the admin key', as
   // With an affiliate network on, "View on store" goes through /api/go like Buy does.
   const server2 = createApp(db, { uploadsDir: path.join(dir, 'u2'), feedRunner, cuelinksCid: '335585' }).listen(0);
   try {
-    const na = await (await fetch(`http://127.0.0.1:${server2.address().port}/api/new-arrivals?days=20&category=Mobiles`)).json();
+    const na = await (await fetch(`http://127.0.0.1:${server2.address().port}/api/new-arrivals?days=20&category=${encodeURIComponent('Mobile & Computer')}`)).json();
     assert.match(na.items[0].url, /^\/api\/go\/\d+$/);
   } finally { server2.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

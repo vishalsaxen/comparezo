@@ -16,7 +16,7 @@ function makeDb() {
   seed(db);
   const tea = addProduct(db, { name: 'Tata Tea Gold 1 kg', category: 'Grocery & Daily Needs', subCategory: 'Packaged Goods', offers: [offer('Amazon.in', 560), offer('BigBasket', 545), offer('Flipkart', 580)] }, 'manual').id;
   assert.ok(tea);
-  const buds = addProduct(db, { name: 'Wireless earbuds', category: 'Electronics', offers: [offer('Amazon.in', 1499)] }, 'manual').id;
+  const buds = addProduct(db, { name: 'Wireless earbuds', category: 'Electrical & Electronics', subCategory: 'Electronics', offers: [offer('Amazon.in', 1499)] }, 'manual').id;
   return { db, tea, buds };
 }
 

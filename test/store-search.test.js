@@ -21,7 +21,7 @@ test('match score: share of search words in the title', () => {
 test('store search merges sources, drops bad rows, survives a broken source, and flags products already on the site', async () => {
   const db = openDb(':memory:');
   seed(db);
-  assert.ok(addProduct(db, { name: 'boAt Airdopes 141', category: 'Electronics', offers: [{ store: 'Amazon.in', price: 1199, url: 'https://www.amazon.in/dp/X' }] }, 'manual').id);
+  assert.ok(addProduct(db, { name: 'boAt Airdopes 141', category: 'Electrical & Electronics', subCategory: 'Electronics', offers: [{ store: 'Amazon.in', price: 1199, url: 'https://www.amazon.in/dp/X' }] }, 'manual').id);
   const s = createStoreSearch(db, {
     timeoutMs: 200,
     notConnected: { Meesho: 'No API.' },
@@ -101,7 +101,7 @@ test('GET /api/admin/store-search needs the admin key; Admitad links skip EarnKa
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cz-'));
   const db = openDb(':memory:');
   seed(db);
-  const id = addProduct(db, { name: 'Kettle', category: 'Electronics', offers: [{ store: 'Croma', price: 999, url: 'https://ad.admitad.com/g/k/' }, { store: 'Flipkart', price: 1099, url: 'https://www.flipkart.com/k' }] }, 'manual').id;
+  const id = addProduct(db, { name: 'Kettle', category: 'Electrical & Electronics', subCategory: 'Electronics', offers: [{ store: 'Croma', price: 999, url: 'https://ad.admitad.com/g/k/' }, { store: 'Flipkart', price: 1099, url: 'https://www.flipkart.com/k' }] }, 'manual').id;
   const storeSearch = { search: async q => ({ q, results: [{ id: 1, store: 'Croma', title: q, price: 1, url: 'https://x.in/' }], sources: [] }) };
   const earnkaro = { connected: true, convert: async u => `https://ekaro.in/?u=${encodeURIComponent(u)}` };
   const server = createApp(db, { uploadsDir: path.join(dir, 'u'), adminKey: 'k', storeSearch, earnkaro }).listen(0);

@@ -6,18 +6,18 @@ const { getState, setState } = require('./save');
 
 // Flipkart feed category → [Comparezo category, sub-category]. Flipkart's exact category keys for an
 // account are listed in GET /api/feeds after the first run (availableCategories). Override with
-// FLIPKART_CATEGORIES as JSON, e.g. {"mobiles":["Mobiles"],"womens_clothing":["Fashion & Clothing","Women's Wear"]}.
+// FLIPKART_CATEGORIES as JSON, e.g. {"mobiles":["Mobile & Computer","Mobile Phones"],"womens_clothing":["Fashion & Clothing","Women's Wear"]}.
 const FLIPKART_CATEGORIES = {
-  mobiles: ['Mobiles'],
+  mobiles: ['Mobile & Computer', 'Mobile Phones'],
   mens_clothing: ['Fashion & Clothing', "Men's Wear"],
   womens_clothing: ['Fashion & Clothing', "Women's Wear"],
   kids_clothing: ['Fashion & Clothing', "Kids' Wear"],
   footwear: ['Fashion & Clothing', 'Footwear'],
   bags_wallets_belts: ['Fashion & Clothing', 'Bags & Accessories'],
-  audio_video: ['Electronics'],
-  kitchen_appliances: ['Kitchen'],
-  home_furnishing: ['Home'],
-  beauty_and_personal_care: ['Beauty'],
+  audio_video: ['Electrical & Electronics', 'Electronics'],
+  kitchen_appliances: ['Home & Kitchen', 'Kitchenware'],
+  home_furnishing: ['Home & Kitchen', 'Home Décor'],
+  beauty_and_personal_care: ['Beauty & Personal Care', 'Other'],
 };
 
 // Amazon searches, run sorted by newest arrivals. Override with AMAZON_SEARCHES as JSON.
@@ -25,11 +25,11 @@ const AMAZON_SEARCHES = [
   { keywords: 'kurta set women', searchIndex: 'Fashion', category: 'Fashion & Clothing', subCategory: "Women's Wear" },
   { keywords: 'men shirt', searchIndex: 'Fashion', category: 'Fashion & Clothing', subCategory: "Men's Wear" },
   { keywords: 'running shoes', searchIndex: 'Shoes', category: 'Fashion & Clothing', subCategory: 'Footwear' },
-  { keywords: 'wireless earbuds', searchIndex: 'Electronics', category: 'Electronics' },
-  { keywords: '5G smartphone', searchIndex: 'Electronics', category: 'Mobiles' },
-  { keywords: 'pressure cooker', searchIndex: 'HomeAndKitchen', category: 'Kitchen' },
-  { keywords: 'bedsheet', searchIndex: 'HomeAndKitchen', category: 'Home' },
-  { keywords: 'face serum', searchIndex: 'Beauty', category: 'Beauty' },
+  { keywords: 'wireless earbuds', searchIndex: 'Electronics', category: 'Electrical & Electronics', subCategory: 'Mobile Accessories' },
+  { keywords: '5G smartphone', searchIndex: 'Electronics', category: 'Mobile & Computer', subCategory: 'Mobile Phones' },
+  { keywords: 'pressure cooker', searchIndex: 'HomeAndKitchen', category: 'Home & Kitchen', subCategory: 'Kitchenware' },
+  { keywords: 'bedsheet', searchIndex: 'HomeAndKitchen', category: 'Home & Kitchen', subCategory: 'Home Décor' },
+  { keywords: 'face serum', searchIndex: 'Beauty', category: 'Beauty & Personal Care', subCategory: 'Skincare' },
 ];
 
 function jsonEnv(env, name, fallback) {
