@@ -7,6 +7,10 @@
 //
 //   products        where live == true   -> name, category, subCategory, type, price, discount, stock, sold, thumb…
 //   sellerListings  (public, no contacts) -> the seller's city and state
+//   brochures       where live == true   -> premium sellers' e-Brochures (flip books of 1-10 big photos)
+//
+// An e-Brochure opens as GiaZoNest's own flip book (brochure.html?b=<id>&embed=1), shown in a window here,
+// so its photos are read from GiaZoNest by the shopper's browser. Comparezo keeps only the small cover.
 //
 // The list is cached for 30 minutes. Photos: GiaZoNest publishes each live product's cover photo at
 // <site>/img/<code>.jpg (scripts/export-photos.mjs there); the small `thumb` saved on the product
@@ -72,6 +76,26 @@ function toItem(id, f, seller, site) {
   };
 }
 
+// One live e-Brochure as Comparezo lists it.
+function toBrochure(id, f, seller, site) {
+  const pages = Array.isArray(f.pages) ? f.pages : [];
+  const prices = pages.map(p => Math.max(0, num(p && p.price) - num(p && p.discount)));
+  const url = new URL(`brochure.html?b=${encodeURIComponent(id)}`, site).href;
+  return {
+    id,
+    title: str(f.title, 120) || 'e-Brochure',
+    seller: str(f.shopName, 120) || (seller && str(seller.name, 120)) || 'GiaZoNest seller',
+    sellerId: str(f.sellerId, 80),
+    city: seller ? str(seller.city, 60) : '',
+    state: seller ? str(seller.state, 60) : '',
+    pages: Math.max(pages.length, Math.floor(num(f.pageCount))),
+    from: prices.length ? Math.min(...prices) : null,
+    hasCover: typeof f.cover === 'string' && f.cover.startsWith('data:image/'),
+    url, embed: `${url}&embed=1`,
+    updatedAt: f.updatedAt || f.createdAt || null,
+  };
+}
+
 function createGiaZoNest({ projectId = 'giazonest', site = DEFAULT_SITE, apiKey = '', fetch = globalThis.fetch, now = () => Date.now(), ttlMs = TTL_MS } = {}) {
   const base = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents`;
   const withKey = u => (apiKey ? `${u}${u.includes('?') ? '&' : '?'}key=${encodeURIComponent(apiKey)}` : u);
@@ -89,6 +113,13 @@ function createGiaZoNest({ projectId = 'giazonest', site = DEFAULT_SITE, apiKey 
       body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'products' }], where: { fieldFilter: { field: { fieldPath: 'live' }, op: 'EQUAL', value: { booleanValue: true } } }, limit: 1000 } }) });
     return (Array.isArray(body) ? body : []).filter(x => x && x.document).map(x => x.document);
   }
+  // Live e-Brochures. Until GiaZoNest's rules for them are published this read is refused, and the
+  // catalog shows products only.
+  async function liveBrochures() {
+    const body = await json(`${base}:runQuery`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'brochures' }], where: { fieldFilter: { field: { fieldPath: 'live' }, op: 'EQUAL', value: { booleanValue: true } } }, limit: 300 } }) });
+    return (Array.isArray(body) ? body : []).filter(x => x && x.document).map(x => x.document);
+  }
   async function sellers() {
     const out = new Map();
     let token = '';
@@ -103,8 +134,8 @@ function createGiaZoNest({ projectId = 'giazonest', site = DEFAULT_SITE, apiKey 
 
   async function load() {
     // The seller list only adds the city, so the products still show if it can't be read.
-    const [docs, who] = await Promise.all([liveProducts(), sellers().catch(() => new Map())]);
-    const thumbs = new Map();
+    const [docs, who, books] = await Promise.all([liveProducts(), sellers().catch(() => new Map()), liveBrochures().catch(() => [])]);
+    const thumbs = new Map(), covers = new Map();
     const items = docs.map(d => {
       const id = idOf(d), f = fieldsOf(d);
       if (f.live !== true) return null;   // belt and braces: the query already asks for live only
@@ -112,7 +143,15 @@ function createGiaZoNest({ projectId = 'giazonest', site = DEFAULT_SITE, apiKey 
       return toItem(id, f, who.get(String(f.sellerId || '')), site);
     }).filter(x => x && x.name);
     items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.name.localeCompare(b.name));
-    return { items, thumbs };
+    const brochures = books.map(d => {
+      const id = idOf(d), f = fieldsOf(d);
+      if (f.live !== true) return null;
+      if (typeof f.cover === 'string' && f.cover.startsWith('data:image/')) covers.set(id, f.cover);
+      // A seller's first shop is listed under their uid; other shops under uid~shopId.
+      return toBrochure(id, f, who.get(id) || who.get(String(f.sellerId || '')), site);
+    }).filter(Boolean);
+    brochures.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.title.localeCompare(b.title));
+    return { items, thumbs, brochures, covers };
   }
 
   // { connected, items, syncedAt, error }. Keeps the last good list if GiaZoNest can't be reached.
@@ -120,13 +159,13 @@ function createGiaZoNest({ projectId = 'giazonest', site = DEFAULT_SITE, apiKey 
     if (!refresh && cache && now() - cache.at < ttlMs) return view();
     if (!running) running = (async () => {
       try { cache = { at: now(), ...(await load()), error: null }; }
-      catch (e) { cache = { at: now() - ttlMs + 5 * 60 * 1000, items: cache ? cache.items : [], thumbs: cache ? cache.thumbs : new Map(), syncedAt: cache && cache.syncedAt, error: e.message }; }
+      catch (e) { cache = { at: now() - ttlMs + 5 * 60 * 1000, items: cache ? cache.items : [], thumbs: cache ? cache.thumbs : new Map(), brochures: cache ? cache.brochures : [], covers: cache ? cache.covers : new Map(), syncedAt: cache && cache.syncedAt, error: e.message }; }
       if (!cache.error) cache.syncedAt = new Date(cache.at).toISOString();
     })().finally(() => { running = null; });
     await running;
     return view();
   }
-  const view = () => ({ connected: true, source: 'GiaZoNest', site, items: cache.items, syncedAt: cache.syncedAt || null, error: cache.error || null });
+  const view = () => ({ connected: true, source: 'GiaZoNest', site, items: cache.items, brochures: cache.brochures || [], syncedAt: cache.syncedAt || null, error: cache.error || null });
 
   // The small cover photo saved on the product, as { type, data } bytes, or null.
   function thumb(id) {
@@ -135,7 +174,14 @@ function createGiaZoNest({ projectId = 'giazonest', site = DEFAULT_SITE, apiKey 
     return m ? { type: m[1], data: Buffer.from(m[2], 'base64') } : null;
   }
 
-  return { list, thumb, site };
+  // An e-Brochure's cover photo, as { type, data } bytes, or null.
+  function cover(id) {
+    const uri = cache && cache.covers && cache.covers.get(String(id));
+    const m = uri && uri.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+    return m ? { type: m[1], data: Buffer.from(m[2], 'base64') } : null;
+  }
+
+  return { list, thumb, cover, site };
 }
 
-module.exports = { createGiaZoNest, shortCode, toItem, plain };
+module.exports = { createGiaZoNest, shortCode, toItem, toBrochure, plain };
