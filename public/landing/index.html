@@ -132,6 +132,12 @@ section.panel.on{display:block}
 .vs-note{text-align:center;color:var(--muted);font-size:13px;margin-top:14px}
 @media (max-width:900px){.tgrid{grid-template-columns:1fr}.tech{padding:40px 22px}.vs th,.vs td{padding:12px 12px;font-size:14px}.vs td:first-child{width:auto}}
 
+/* seller video beside the heading */
+.seller-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:40px;align-items:center}
+.seller-video{margin:0}
+.seller-video video{width:100%;aspect-ratio:16/9;display:block;border-radius:18px;background:#000;box-shadow:0 24px 50px rgba(0,0,0,.35);border:3px solid rgba(255,255,255,.15)}
+.seller-video figcaption{color:#a9c7c0;font-size:13px;margin-top:10px;text-align:center}
+@media (max-width:900px){.seller-head{grid-template-columns:minmax(0,1fr);gap:26px}}
 /* page heads for inner tabs */
 .page-head{background:linear-gradient(160deg,var(--brand),var(--deep));color:#fff;padding:56px 0 60px}
 .page-head h1{font-size:clamp(32px,4.4vw,50px);font-weight:800}
@@ -345,11 +351,17 @@ footer a{color:#fff;text-decoration:none;margin-left:16px}
 
 <!-- ============ SELLER CATALOG ============ -->
 <section class="panel" id="p-seller">
-  <div class="page-head"><div class="wrap">
-    <span class="kicker">For sellers &amp; brands</span>
-    <h1>Put your products in front of smart shoppers</h1>
-    <p>List your catalog on Comparezo and reach people who are ready to buy.</p>
-    <a class="btn btn-mari" href="#contact" data-tab="contact">Become a seller →</a>
+  <div class="page-head"><div class="wrap seller-head">
+    <div>
+      <span class="kicker">For sellers &amp; brands</span>
+      <h1>Put your products in front of smart shoppers</h1>
+      <p>List your catalog on Comparezo and reach people who are ready to buy.</p>
+      <a class="btn btn-mari" href="#contact" data-tab="contact">Become a seller →</a>
+    </div>
+    <figure class="seller-video">
+      <video src="/ebrochure-design/flipbook-slow-motion.mp4?v=2" poster="/ebrochure-design/flipbook-video-poster.jpg" autoplay muted loop playsinline controls preload="metadata" aria-label="Comparezo seller e-brochure flipbook"></video>
+      <figcaption>Your products as a flip-through e-brochure · tap 🔊 for sound</figcaption>
+    </figure>
   </div></div>
   <div class="sec"><div class="wrap split">
     <div>
