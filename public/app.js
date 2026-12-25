@@ -695,6 +695,11 @@ function renderBrochures() {
       <span class="t">e-Brochure Design</span>
       <span class="sub">Sample · Step Up Shoes</span>
       <span class="sub">7 pages · see how it looks</span>
+    </button><button type="button" class="eb-card eb-demo" data-eb-video>
+      <span class="cv eb-play"><img src="/ebrochure-design/flipbook-video-poster.jpg" alt="" loading="lazy"></span>
+      <span class="t">Flip book video</span>
+      <span class="sub">The e-Brochure Design in slow motion</span>
+      <span class="sub">40 seconds · watch the pages turn</span>
     </button>`;
   $('scBooks').hidden = !list.length && !demo;
   $('scBookList').innerHTML = demo + list.map(x => `<button type="button" class="eb-card" data-book="${esc(x.id)}">
@@ -725,13 +730,29 @@ function openBrochureDemo() {
   $('ebOverlay').hidden = false;
   $('ebClose').focus();
 }
+// The slow-motion video of the sample flip book plays in the same window.
+const EB_VIDEO = '/ebrochure-design/flipbook-slow-motion.mp4';
+function openBrochureVideo() {
+  $('ebTitle').textContent = 'Flip book video';
+  $('ebSeller').textContent = 'e-Brochure Design in slow motion';
+  $('ebOpen').href = EB_VIDEO;
+  $('ebOpen').textContent = 'Open video link';
+  $('ebFrame').hidden = true;
+  const v = $('ebVideo');
+  v.hidden = false; v.src = EB_VIDEO; v.play().catch(() => {});
+  $('ebOverlay').hidden = false;
+  $('ebClose').focus();
+}
 document.addEventListener('click', e => {
-  const d = e.target.closest && e.target.closest('[data-eb-demo]');
+  const d = e.target.closest && e.target.closest('[data-eb-demo],[data-eb-video]');
   if (!d || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
-  openBrochureDemo();
+  if (d.hasAttribute('data-eb-video')) openBrochureVideo(); else openBrochureDemo();
 });
-function closeBrochure() { $('ebOverlay').hidden = true; $('ebFrame').src = 'about:blank'; }
+function closeBrochure() {
+  $('ebOverlay').hidden = true; $('ebFrame').src = 'about:blank'; $('ebFrame').hidden = false;
+  const v = $('ebVideo'); v.pause(); v.removeAttribute('src'); v.load(); v.hidden = true;
+}
 $('scBookList').addEventListener('click', e => { const b = e.target.closest('[data-book]'); if (b) openBrochure(b.dataset.book); });
 $('ebClose').addEventListener('click', closeBrochure);
 $('ebOverlay').addEventListener('click', e => { if (e.target.id === 'ebOverlay') closeBrochure(); });
