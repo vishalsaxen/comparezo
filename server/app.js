@@ -38,6 +38,7 @@ const { createPriceAlerts } = require('./price-alerts');
 const { createMailer } = require('./mailer');
 const { createPhoneAuth, createSpins } = require('./spin');
 const { createDealClicks, subidFor } = require('./deal-clicks');
+const { createContact } = require('./contact');
 const { createLinkRouting } = require('./link-routing');
 const { createGiaZoNest } = require('./giazonest');
 const { createDealCategories, suggest } = require('./deal-categories');
@@ -51,7 +52,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), vcommission = createVcommission(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, siteCheckAutoRun = false, siteCheckFetch = globalThis.fetch, siteCheckEmail = '', mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), vcommission = createVcommission(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, siteCheckAutoRun = false, siteCheckFetch = globalThis.fetch, siteCheckEmail = '', contactEmail = '', mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -61,6 +62,12 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     // The partner API (/v1) can be called from any website: the API key is what's checked.
     if (req.path.startsWith('/v1/')) {
       res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, X-API-Key', 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '600' });
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+      return next();
+    }
+    // The Contact us form can be sent from the landing page on any of our sites.
+    if (req.path === '/api/contact') {
+      res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Max-Age': '600' });
       if (req.method === 'OPTIONS') return res.sendStatus(204);
       return next();
     }
@@ -524,6 +531,15 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   });
   const apiReqHits = new Map();
   const tooManyApiRequests = ip => { const now = clock(), h = (apiReqHits.get(ip) || []).filter(t => now - t < 3600000); h.push(now); apiReqHits.set(ip, h); return h.length > 5; };
+  // ---------- Contact us form (contact.js): saved, and emailed to CONTACT_EMAIL ----------
+  const contact = createContact(db, { mailer, to: contactEmail, clock, onChange });
+  const contactHits = new Map();
+  const tooManyMessages = ip => { const now = clock(), h = (contactHits.get(ip) || []).filter(t => now - t < 3600000); h.push(now); contactHits.set(ip, h); return h.length > 5; };
+  app.post('/api/contact', async (req, res) => {
+    if (tooManyMessages(clientIp(req))) return res.status(429).json({ error: 'Too many messages from here. Please try again in an hour, or email us directly.' });
+    reply(res, await contact.submit(req.body || {}));
+  });
+  app.get('/api/admin/contact-messages', requireAdmin, (_req, res) => res.json({ to: contactEmail || null, messages: contact.list() }));
   // ---------- Partner API (api-partners.js; Admin → API Generator, /developers.html) ----------
   const apiPartners = createApiPartners(db, { mailer, ownerEmail: siteCheckEmail, clock, onChange });
   const reply = (res, r) => res.status(r.status || 200).json(r.status ? { error: r.error } : r);

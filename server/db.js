@@ -195,6 +195,12 @@ CREATE TABLE IF NOT EXISTS api_partners (
   calls_day TEXT, calls_today INTEGER NOT NULL DEFAULT 0, total_calls INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0,
   last_used TEXT, created_at TEXT NOT NULL, verified_at TEXT, decided_at TEXT, note TEXT
 );
+-- Messages sent from the Contact us form (see contact.js); each one is also emailed to CONTACT_EMAIL.
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, topic TEXT NOT NULL, message TEXT NOT NULL,
+  page TEXT, emailed INTEGER NOT NULL DEFAULT 0, email_error TEXT
+);
 -- Weekly site check reports (see site-check.js), one row per week (its Monday, India time).
 CREATE TABLE IF NOT EXISTS site_checks (
   week TEXT PRIMARY KEY,

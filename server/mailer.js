@@ -3,13 +3,14 @@
 // Without them `configured` is false and nothing is sent; price alerts are still saved.
 function createMailer({ apiKey = '', from = '', fromName = 'Comparezo', fetch: fetchFn = globalThis.fetch } = {}) {
   const configured = !!(apiKey && from);
-  async function send({ to, subject, html, text, headers = {} }) {
+  async function send({ to, subject, html, text, headers = {}, replyTo = null }) {
     if (!configured) return { ok: false, error: 'Email is not set up (BREVO_API_KEY and ALERT_FROM_EMAIL).' };
     const r = await fetchFn('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
       // Brevo rejects an empty headers object ("headers is blank"), so it is only sent when there are some.
       body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to }], subject, htmlContent: html, textContent: text,
+        ...(replyTo && replyTo.email ? { replyTo } : {}),
         ...(headers && Object.keys(headers).length ? { headers } : {}) }),
       signal: AbortSignal.timeout(15000),
     });
