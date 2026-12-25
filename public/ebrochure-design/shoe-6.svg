@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 500" width="700" height="500">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaf5e1"/><stop offset="1" stop-color="#cfe6bd"/></linearGradient>
+<radialGradient id="sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+<rect width="700" height="500" fill="url(#bg)"/>
+<rect y="380" width="700" height="120" fill="#000" opacity=".05"/>
+<ellipse cx="370" cy="412" rx="300" ry="24" fill="url(#sh)"/>
+<g transform="translate(-62 -78) scale(1.2)">
+<path d="M130 362 Q120 392 160 396 L596 396 Q630 394 620 366 Q600 352 560 350 L170 348 Q136 348 130 362 Z" fill="#c9a27a"/>
+<path d="M130 362 Q136 348 170 348 L560 350 Q600 352 620 366" stroke="#8a6440" stroke-width="5" fill="none"/>
+<path d="M170 350 Q170 270 236 270 Q270 300 270 350" stroke="#2e7dd1" stroke-width="22" fill="none"/>
+<path d="M390 350 Q420 286 470 290 Q520 296 540 350" stroke="#2e7dd1" stroke-width="26" fill="none"/>
+<path d="M300 350 Q330 300 380 310" stroke="#f2a516" stroke-width="18" fill="none" stroke-linecap="round"/>
+<rect x="218" y="262" width="34" height="18" rx="4" fill="#d9b44a"/>
+<circle cx="430" cy="300" r="5" fill="#fff" opacity=".8"/><circle cx="460" cy="304" r="5" fill="#fff" opacity=".8"/><circle cx="490" cy="308" r="5" fill="#fff" opacity=".8"/></g>
+<g transform="translate(588 24)"><rect width="88" height="28" rx="14" fill="#fff" opacity=".85"/><text x="44" y="19" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="2" fill="#0f5a4f">SAMPLE</text></g>
+</svg>

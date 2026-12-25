@@ -689,8 +689,15 @@ function renderBrochures() {
   let list = catalog.brochures || [];
   if (at.seller) list = list.filter(x => x.seller === at.seller);
   if (q) list = list.filter(x => [x.title, x.seller, x.city].some(v => String(v || '').toLowerCase().includes(q)));
-  $('scBooks').hidden = !list.length;
-  $('scBookList').innerHTML = list.map(x => `<button type="button" class="eb-card" data-book="${esc(x.id)}">
+  // The e-Brochure Design sample (dummy shoes) always comes first, so anyone can see what the feature looks like.
+  const demo = at.seller ? '' : `<button type="button" class="eb-card eb-demo" data-eb-demo>
+      <span class="cv"><img src="/ebrochure-design/shoe-1.svg" alt="" loading="lazy"></span>
+      <span class="t">e-Brochure Design</span>
+      <span class="sub">Sample · Step Up Shoes (dummy pictures)</span>
+      <span class="sub">6 pages · see how it looks</span>
+    </button>`;
+  $('scBooks').hidden = !list.length && !demo;
+  $('scBookList').innerHTML = demo + list.map(x => `<button type="button" class="eb-card" data-book="${esc(x.id)}">
       <span class="cv">${x.hasCover ? `<img src="${esc(`${api0}/api/seller-catalog/brochure-cover/${encodeURIComponent(x.id)}`)}" alt="" loading="lazy">` : CzCat.icon('shop')}</span>
       <span class="t">${esc(tidy(x.title))}</span>
       <span class="sub">${CzCat.icon('shop', 'ci sm')}${esc(x.seller)}${x.city ? ' · ' + esc(x.city) : ''}</span>
@@ -703,10 +710,27 @@ function openBrochure(id) {
   $('ebTitle').textContent = tidy(x.title);
   $('ebSeller').textContent = `${x.seller}${x.city ? ', ' + x.city : ''}`;
   $('ebOpen').href = x.url;
+  $('ebOpen').textContent = 'Open on GiaZoNest';
   $('ebFrame').src = x.embed;
   $('ebOverlay').hidden = false;
   $('ebClose').focus();
 }
+// The e-Brochure Design sample opens in the same window as a real e-Brochure.
+function openBrochureDemo() {
+  $('ebTitle').textContent = 'e-Brochure Design';
+  $('ebSeller').textContent = 'Sample with dummy shoe pictures';
+  $('ebOpen').href = '/ebrochure-design.html';
+  $('ebOpen').textContent = 'Open full page';
+  $('ebFrame').src = '/ebrochure-design.html?embed=1';
+  $('ebOverlay').hidden = false;
+  $('ebClose').focus();
+}
+document.addEventListener('click', e => {
+  const d = e.target.closest && e.target.closest('[data-eb-demo]');
+  if (!d || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  openBrochureDemo();
+});
 function closeBrochure() { $('ebOverlay').hidden = true; $('ebFrame').src = 'about:blank'; }
 $('scBookList').addEventListener('click', e => { const b = e.target.closest('[data-book]'); if (b) openBrochure(b.dataset.book); });
 $('ebClose').addEventListener('click', closeBrochure);

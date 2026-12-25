@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-JG5Y8YMFB9"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-JG5Y8YMFB9');
+  </script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>e-Brochure Design · Comparezo Seller Catalog</title>
+<meta name="description" content="See how a premium GiaZoNest seller's e-Brochure looks: a flip book of product photos with prices and discounts. Sample with dummy shoe pictures.">
+<meta property="og:title" content="e-Brochure Design · Comparezo Seller Catalog">
+<meta property="og:description" content="A flip book of a seller's products, like an eBook. Sample with dummy shoe pictures.">
+<meta property="og:image" content="https://comparezo.web.app/og-image.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/styles.css?v=2026-12-25a">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<style>
+/* The sample e-Brochure: the same flip book GiaZoNest shows for its premium sellers, with dummy shoe pictures. */
+.ebd{max-width:1180px; margin:0 auto; padding:18px 16px 90px; display:flex; flex-direction:column; gap:16px}
+.ebd-head .lede{margin:6px 0 0; color:var(--muted); max-width:760px}
+.ebd-note{display:inline-flex; gap:6px; align-items:center; background:var(--marigold-soft); color:var(--ink); border-radius:999px; padding:4px 12px; font-size:13px; font-weight:600; width:max-content; max-width:100%}
+.ebd-book{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; align-items:center; gap:6px}
+.ebd-meta{align-self:flex-start; color:var(--muted); font-size:13px}
+.ebd-steps{display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; list-style:none; padding:0; margin:0; counter-reset:s}
+.ebd-steps li{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 14px; counter-increment:s}
+.ebd-steps li::before{content:counter(s); display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--brand); color:var(--surface); font-weight:700; margin-bottom:6px}
+.ebd-steps b{display:block}
+.ebd-steps span{color:var(--muted); font-size:14px}
+body.embed .top, body.embed .ebd-head, body.embed .wa-pill{display:none}
+body.embed .ebd{padding-top:10px}
+
+.fb{display:flex; flex-direction:column; align-items:center; gap:8px; width:100%; outline:none}
+.fb-stage{perspective:2200px; padding:8px 0 14px; cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:pan-y}
+.fb-book{position:relative; width:var(--pw); height:var(--ph); transition:transform .8s cubic-bezier(.3,.7,.3,1)}
+.fb-book.spread{width:calc(var(--pw) * 2)}
+.fb-book.spread.closed-front{transform:translateX(calc(var(--pw) * -0.5))}
+.fb-book.spread.closed-back{transform:translateX(calc(var(--pw) * 0.5))}
+.fb-leaf{position:absolute; top:0; left:0; width:var(--pw); height:100%; transform-origin:left center; transform-style:preserve-3d; transition:transform .9s cubic-bezier(.3,.7,.3,1), opacity .5s}
+.fb-book.spread .fb-leaf{left:var(--pw)}
+.fb-leaf.flipped{transform:rotateY(-180deg)}
+.fb-book:not(.spread) .fb-leaf.flipped{opacity:0; pointer-events:none}
+.fb-book.still, .fb-book.still .fb-leaf{transition:none}
+.fb-face{position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow:hidden; background:#FFFDF8; color:#14201d; border-radius:2px 10px 10px 2px; box-shadow:0 10px 30px rgba(15,40,35,.22)}
+.fb-back{transform:rotateY(180deg); border-radius:10px 2px 2px 10px}
+.fb-front::after, .fb-back::after{content:""; position:absolute; top:0; bottom:0; width:34px; pointer-events:none}
+.fb-front::after{left:0; background:linear-gradient(90deg, rgba(0,0,0,.16), rgba(0,0,0,0))}
+.fb-back::after{right:0; background:linear-gradient(270deg, rgba(0,0,0,.16), rgba(0,0,0,0))}
+.fb-page{position:absolute; inset:0; display:flex; flex-direction:column}
+.fb-blank{background:repeating-linear-gradient(0deg, #FFFDF8, #FFFDF8 22px, #F6F1E6 23px)}
+.fb-cover{background:radial-gradient(circle at 30% 20%, #17786A, #0B3F37 75%); color:#fff; align-items:center; justify-content:center; text-align:center; gap:10px; padding:22px}
+.fb-logo{width:26%; max-width:110px; border-radius:14px}
+.fb-kicker{font-size:.74rem; letter-spacing:.22em; text-transform:uppercase; font-weight:700; color:#F6B73C}
+.fb-title{font-family:var(--f-display); font-size:clamp(1.2rem, calc(var(--pw) / 14), 2rem); line-height:1.1; color:#fff; margin:0}
+.fb-shop{margin:0; opacity:.85}
+.fb-cover-photo{width:78%; aspect-ratio:7 / 5; object-fit:cover; border-radius:6px; border:4px solid #fff; box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.fb-hint{font-size:.78rem; opacity:.8}
+.fb-item{padding:5% 5% 3%; gap:10px}
+.fb-photo{width:100%; aspect-ratio:7 / 5; background:#EFEBE0; border-radius:4px; overflow:hidden; flex:none}
+.fb-photo img{width:100%; height:100%; object-fit:cover; display:block}
+.fb-caption{flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:4px}
+.fb-desc{margin:0; font-size:clamp(.78rem, calc(var(--pw) / 34), 1rem); line-height:1.4}
+.fb-desc b{font-family:var(--f-display)}
+.fb-price{margin:0; font-size:clamp(.9rem, calc(var(--pw) / 26), 1.25rem)}
+.fb-price b{color:#0F5A4F; font-family:var(--f-display)}
+.fb-price s{color:#6b7a75; font-size:.8em}
+.fb-off{color:#18794E; font-weight:700; font-size:.8em}
+.fb-folio{position:absolute; bottom:8px; right:14px; font-size:.72rem; color:#8a8a7a}
+.fb-back .fb-folio{right:auto; left:14px}
+.fb-controls{display:flex; align-items:center; gap:14px}
+.fb-at{font-size:.88rem; color:var(--muted); min-width:130px; text-align:center}
+.wa-pill{position:fixed; right:16px; bottom:16px; z-index:20; display:inline-flex; gap:8px; align-items:center; background:#25D366; color:#fff; font-weight:700; text-decoration:none; border-radius:999px; padding:10px 16px; box-shadow:0 6px 18px rgba(0,0,0,.2)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="logo" href="/#seller" aria-label="Comparezo home">
+      <span class="wm" aria-hidden="true"><span class="wm-c">Compare</span><span class="wm-st"><span class="wm-z">zo</span><span class="wm-e">E</span></span></span>
+    </a>
+    <a class="btn btn-ghost sell-cta" href="/#seller">Back to Seller Catalog</a>
+  </div>
+</header>
+
+<main class="ebd">
+  <div class="ebd-head">
+    <div class="eyebrow">Seller Catalog · e-Brochure Design</div>
+    <h1 class="lz-title">How a seller's e-Brochure looks</h1>
+    <p class="lede">Premium GiaZoNest sellers turn their products into a flip book that shoppers page through like an eBook, with a photo, description, price and discount on every page. Approved e-Brochures appear in Comparezo's Seller Catalog.</p>
+  </div>
+  <span class="ebd-note">Sample only: a made-up shoe shop with dummy pictures.</span>
+
+  <section class="ebd-book" aria-label="Sample e-Brochure">
+    <span class="ebd-meta">Step Up Shoes · Pune · 6 pages</span>
+    <div id="book"></div>
+    <span class="ebd-meta" style="align-self:center">Click the right page, swipe, or press → to turn the page.</span>
+  </section>
+
+  <h2 style="font-size:20px">How it works</h2>
+  <ol class="ebd-steps">
+    <li><b>Seller goes Premium</b><span>On GiaZoNest, a seller picks "Create an e-Brochure". Premium is ₹500 a month in total (₹200 seller fee + ₹300).</span></li>
+    <li><b>Uploads 1 to 10 photos</b><span>Big 7 × 5 inch landscape photos, each with a description, price and discount.</span></li>
+    <li><b>GiaZoNest approves it</b><span>The admin checks every e-Brochure before it goes live. Only KYC-verified sellers are shown.</span></li>
+    <li><b>Shoppers flip through it</b><span>It shows here under Seller Catalog → e-Brochures, and on GiaZoNest, where shoppers contact the seller.</span></li>
+  </ol>
+</main>
+
+<a class="wa-pill" href="https://wa.me/919185024383" target="_blank" rel="noopener" aria-label="Chat with GiaZoNest on WhatsApp, +91-9185024383">
+  <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16.04 3C8.86 3 3.03 8.82 3.03 16c0 2.29.6 4.53 1.74 6.5L3 29l6.68-1.75A12.96 12.96 0 0 0 16.04 29C23.2 29 29 23.18 29 16S23.2 3 16.04 3Zm0 23.8c-1.98 0-3.92-.53-5.61-1.53l-.4-.24-3.97 1.04 1.06-3.86-.26-.4A10.77 10.77 0 0 1 5.2 16c0-5.97 4.86-10.82 10.84-10.82 5.97 0 10.8 4.85 10.8 10.82 0 5.97-4.83 10.8-10.8 10.8Zm5.93-8.09c-.33-.16-1.93-.95-2.23-1.06-.3-.11-.52-.16-.73.17-.22.32-.84 1.05-1.03 1.27-.19.22-.38.24-.7.08-.33-.16-1.38-.51-2.62-1.62-.97-.86-1.62-1.93-1.81-2.25-.19-.33-.02-.5.14-.66.15-.15.33-.38.49-.57.16-.19.22-.33.33-.54.11-.22.05-.41-.03-.57-.08-.16-.73-1.76-1-2.41-.26-.63-.53-.55-.73-.56h-.62c-.22 0-.57.08-.87.41-.3.32-1.14 1.11-1.14 2.71s1.17 3.15 1.33 3.36c.16.22 2.3 3.5 5.56 4.91.78.34 1.39.54 1.86.69.78.25 1.49.21 2.05.13.63-.09 1.93-.79 2.2-1.55.27-.76.27-1.41.19-1.55-.08-.14-.3-.22-.62-.38Z"/></svg>
+  <span>+91-9185024383</span>
+</a>
+
+<script>
+// ?embed=1: shown inside the Seller Catalog window, so only the book and the steps.
+if (new URLSearchParams(location.search).get('embed') === '1') {
+  document.body.classList.add('embed');
+  document.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+}
+
+// The sample brochure. Pictures are dummy drawings in /ebrochure-design/.
+const BROCHURE = {
+  title: 'Step Up Shoes',
+  shop: 'Footwear for every step · Pune',
+  pages: [
+    { name: 'Run Light sneakers', desc: 'Breathable mesh, soft cushioned sole. Sizes 6 to 11.', price: 2499, discount: 500 },
+    { name: 'Street high-tops', desc: 'Canvas high-tops with a rubber toe. Sizes 5 to 10.', price: 1899, discount: 300 },
+    { name: 'Classic Oxford', desc: 'Genuine leather formal shoes, hand-polished. Sizes 6 to 11.', price: 3299, discount: 700 },
+    { name: 'Easy slip-on loafers', desc: 'Suede loafers with a metal bar. Sizes 6 to 10.', price: 2199, discount: 0 },
+    { name: 'Party block heels', desc: 'Satin finish, 3 inch heel, padded insole. Sizes 3 to 8.', price: 1799, discount: 400 },
+    { name: 'Kids summer sandals', desc: 'Light, washable straps with a buckle. Ages 3 to 10.', price: 699, discount: 100 }
+  ]
+};
+const img = n => `/ebrochure-design/shoe-${n + 1}.svg`;
+const rupees = n => '₹' + Number(n).toLocaleString('en-IN');
+const LOGO = 'https://vishalsaxen.github.io/giazonest/logo.png';
+
+function pageHtml(page, total) {
+  const b = BROCHURE;
+  if (page.kind === 'cover') return `<div class="fb-page fb-cover">
+      <img class="fb-logo" src="${LOGO}" alt="GiaZoNest">
+      <span class="fb-kicker">e-Brochure</span>
+      <h3 class="fb-title">${b.title}</h3>
+      <p class="fb-shop">${b.shop}</p>
+      <img class="fb-cover-photo" src="${img(0)}" alt="">
+      <span class="fb-hint">${b.pages.length} pages · turn the page →</span>
+    </div>`;
+  if (page.kind === 'back') return `<div class="fb-page fb-cover">
+      <img class="fb-logo" src="${LOGO}" alt="GiaZoNest">
+      <h3 class="fb-title">Thank you</h3>
+      <p class="fb-shop">${b.title}</p>
+      <p class="fb-shop">Where selling meets shopping</p>
+      <span class="fb-hint">WhatsApp: +91-9284524383</span>
+      <span class="fb-hint">Email: gizee@giazonest.com</span>
+    </div>`;
+  if (page.kind === 'blank') return `<div class="fb-page fb-blank"></div>`;
+  const p = page.item, sp = p.price - p.discount;
+  return `<div class="fb-page fb-item">
+      <div class="fb-photo"><img src="${img(page.n)}" alt="${p.name}"></div>
+      <div class="fb-caption">
+        <p class="fb-desc"><b>${p.name}</b><br>${p.desc}</p>
+        <p class="fb-price"><b>${rupees(sp)}</b>${p.discount ? ` <s>${rupees(p.price)}</s> <span class="fb-off">${rupees(p.discount)} off</span>` : ''}</p>
+      </div>
+      <span class="fb-folio">${page.n + 1} / ${total}</span>
+    </div>`;
+}
+
+// Same behaviour as GiaZoNest's flip book: two pages side by side on wide screens, one on phones.
+(function flipbook(host) {
+  let spread = false, leaves = [], at = 0;
+  host.className = 'fb';
+  host.innerHTML = `<div class="fb-stage"><div class="fb-book" aria-live="polite"></div></div>
+    <div class="fb-controls">
+      <button type="button" class="btn btn-ghost small" data-fb="prev" aria-label="Previous page">← Back</button>
+      <span class="fb-at"></span>
+      <button type="button" class="btn btn-brand small" data-fb="next" aria-label="Next page">Next →</button>
+    </div>`;
+  const book = host.querySelector('.fb-book'), stage = host.querySelector('.fb-stage');
+  const n = BROCHURE.pages.length;
+  const list = [{ kind: 'cover' }, ...BROCHURE.pages.map((item, i) => ({ kind: 'item', item, n: i })), { kind: 'back' }];
+  const last = () => spread ? leaves.length : leaves.length - 1;
+
+  function build() {
+    const w = host.clientWidth || window.innerWidth;
+    spread = w >= 760;
+    const faces = spread ? list.slice() : list.flatMap(p => [p, { kind: 'blank' }]);
+    if (faces.length % 2) faces.splice(faces.length - 1, 0, { kind: 'blank' });
+    leaves = [];
+    for (let i = 0; i < faces.length; i += 2) leaves.push([faces[i], faces[i + 1]]);
+    book.classList.toggle('spread', spread);
+    const pw = Math.floor(Math.min(spread ? (w - 8) / 2 : w, 520));
+    host.style.setProperty('--pw', pw + 'px');
+    host.style.setProperty('--ph', Math.round(pw * (spread ? 0.98 : 1.18)) + 'px');
+    book.innerHTML = leaves.map(([f, b], i) => `<div class="fb-leaf" data-leaf="${i}">
+        <div class="fb-face fb-front">${pageHtml(f, n)}</div>
+        <div class="fb-face fb-back">${pageHtml(b, n)}</div>
+      </div>`).join('');
+    at = Math.min(at, last());
+    paint(false);
+  }
+  function paint(animate = true) {
+    book.classList.toggle('still', !animate);
+    [...book.children].forEach((leaf, i) => {
+      const flipped = i < at;
+      leaf.classList.toggle('flipped', flipped);
+      leaf.style.zIndex = flipped ? i + 1 : leaves.length - i;
+    });
+    book.classList.toggle('closed-front', spread && at === 0);
+    book.classList.toggle('closed-back', spread && at === leaves.length);
+    host.querySelector('[data-fb="prev"]').disabled = at === 0;
+    host.querySelector('[data-fb="next"]').disabled = at >= last();
+    host.querySelector('.fb-at').textContent = at === 0 ? 'Cover' : at >= last() ? 'Back cover'
+      : spread ? `Pages ${Math.max(1, at * 2 - 1)}–${Math.min(n, at * 2)} of ${n}` : `Page ${at} of ${n}`;
+    if (!animate) requestAnimationFrame(() => book.classList.remove('still'));
+  }
+  const go = d => { const next = Math.max(0, Math.min(last(), at + d)); if (next !== at) { at = next; paint(); } };
+  host.querySelector('[data-fb="prev"]').onclick = () => go(-1);
+  host.querySelector('[data-fb="next"]').onclick = () => go(1);
+  stage.addEventListener('click', e => { const r = stage.getBoundingClientRect(); go(e.clientX - r.left > r.width / 2 ? 1 : -1); });
+  let x0 = null;
+  stage.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  stage.addEventListener('touchend', e => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) { e.preventDefault(); go(dx < 0 ? 1 : -1); }
+  });
+  host.tabIndex = 0;
+  document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
+  let wide = null;
+  new ResizeObserver(() => { const w = (host.clientWidth || innerWidth) >= 760; if (wide !== null && w !== wide) at = 0; wide = w; build(); }).observe(host);
+})(document.getElementById('book'));
+</script>
+</body>
+</html>
