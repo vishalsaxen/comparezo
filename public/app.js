@@ -694,7 +694,7 @@ function renderBrochures() {
       <span class="cv"><img src="/ebrochure-design/shoe-1.jpg" alt="" loading="lazy"></span>
       <span class="t">e-Brochure Design</span>
       <span class="sub">Sample · Step Up Shoes</span>
-      <span class="sub">7 pages · see how it looks</span>
+      <span class="sub">8 pages · see how it looks</span>
     </button><button type="button" class="eb-card eb-demo" data-eb-video>
       <span class="cv eb-play"><img src="/ebrochure-design/flipbook-video-poster.jpg" alt="" loading="lazy"></span>
       <span class="t">Flip book video</span>
@@ -731,7 +731,7 @@ function openBrochureDemo() {
   $('ebClose').focus();
 }
 // The slow-motion video of the sample flip book plays in the same window.
-const EB_VIDEO = '/ebrochure-design/flipbook-slow-motion.mp4';
+const EB_VIDEO = '/ebrochure-design/flipbook-slow-motion.mp4?v=2';
 function openBrochureVideo() {
   $('ebTitle').textContent = 'Flip book video';
   $('ebSeller').textContent = 'e-Brochure Design in slow motion';
