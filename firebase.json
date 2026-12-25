@@ -3,6 +3,10 @@
     "public": "public",
     "ignore": ["**/.*"],
     "cleanUrls": false,
+    "redirects": [
+      { "source": "/landing", "destination": "/welcome/", "type": 301 },
+      { "source": "/landing/**", "destination": "/welcome/", "type": 301 }
+    ],
     "rewrites": [{ "source": "/s/**", "destination": "/s/index.html" }],
     "headers": [
       { "source": "**/*.@(js|css)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }] },
