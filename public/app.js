@@ -689,12 +689,12 @@ function renderBrochures() {
   let list = catalog.brochures || [];
   if (at.seller) list = list.filter(x => x.seller === at.seller);
   if (q) list = list.filter(x => [x.title, x.seller, x.city].some(v => String(v || '').toLowerCase().includes(q)));
-  // The e-Brochure Design sample (dummy shoes) always comes first, so anyone can see what the feature looks like.
+  // The e-Brochure Design sample (shoes) always comes first, so anyone can see what the feature looks like.
   const demo = at.seller ? '' : `<button type="button" class="eb-card eb-demo" data-eb-demo>
-      <span class="cv"><img src="/ebrochure-design/shoe-1.svg" alt="" loading="lazy"></span>
+      <span class="cv"><img src="/ebrochure-design/shoe-1.jpg" alt="" loading="lazy"></span>
       <span class="t">e-Brochure Design</span>
-      <span class="sub">Sample · Step Up Shoes (dummy pictures)</span>
-      <span class="sub">6 pages · see how it looks</span>
+      <span class="sub">Sample · Step Up Shoes</span>
+      <span class="sub">7 pages · see how it looks</span>
     </button>`;
   $('scBooks').hidden = !list.length && !demo;
   $('scBookList').innerHTML = demo + list.map(x => `<button type="button" class="eb-card" data-book="${esc(x.id)}">
@@ -718,7 +718,7 @@ function openBrochure(id) {
 // The e-Brochure Design sample opens in the same window as a real e-Brochure.
 function openBrochureDemo() {
   $('ebTitle').textContent = 'e-Brochure Design';
-  $('ebSeller').textContent = 'Sample with dummy shoe pictures';
+  $('ebSeller').textContent = 'Sample shoe catalog';
   $('ebOpen').href = '/ebrochure-design.html';
   $('ebOpen').textContent = 'Open full page';
   $('ebFrame').src = '/ebrochure-design.html?embed=1';

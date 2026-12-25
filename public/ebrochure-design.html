@@ -12,16 +12,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>e-Brochure Design · Comparezo Seller Catalog</title>
-<meta name="description" content="See how a premium GiaZoNest seller's e-Brochure looks: a flip book of product photos with prices and discounts. Sample with dummy shoe pictures.">
+<meta name="description" content="See how a premium GiaZoNest seller's e-Brochure looks: a flip book of product photos with prices and discounts. Sample with shoe pictures.">
 <meta property="og:title" content="e-Brochure Design · Comparezo Seller Catalog">
-<meta property="og:description" content="A flip book of a seller's products, like an eBook. Sample with dummy shoe pictures.">
+<meta property="og:description" content="A flip book of a seller's products, like an eBook. Sample with shoe pictures.">
 <meta property="og:image" content="https://comparezo.web.app/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/styles.css?v=2026-12-25a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <style>
-/* The sample e-Brochure: the same flip book GiaZoNest shows for its premium sellers, with dummy shoe pictures. */
+/* The sample e-Brochure: the same flip book GiaZoNest shows for its premium sellers, with sample shoe pictures. */
 .ebd{max-width:1180px; margin:0 auto; padding:18px 16px 90px; display:flex; flex-direction:column; gap:16px}
 .ebd-head .lede{margin:6px 0 0; color:var(--muted); max-width:760px}
 .ebd-note{display:inline-flex; gap:6px; align-items:center; background:var(--marigold-soft); color:var(--ink); border-radius:999px; padding:4px 12px; font-size:13px; font-weight:600; width:max-content; max-width:100%}
@@ -93,10 +93,10 @@ body.embed .ebd{padding-top:10px}
     <h1 class="lz-title">How a seller's e-Brochure looks</h1>
     <p class="lede">Premium GiaZoNest sellers turn their products into a flip book that shoppers page through like an eBook, with a photo, description, price and discount on every page. Approved e-Brochures appear in Comparezo's Seller Catalog.</p>
   </div>
-  <span class="ebd-note">Sample only: a made-up shoe shop with dummy pictures.</span>
+  <span class="ebd-note">Sample only: a made-up shoe shop with sample pictures.</span>
 
   <section class="ebd-book" aria-label="Sample e-Brochure">
-    <span class="ebd-meta">Step Up Shoes · Pune · 6 pages</span>
+    <span class="ebd-meta">Step Up Shoes · Pune · 7 pages</span>
     <div id="book"></div>
     <span class="ebd-meta" style="align-self:center">Click the right page, swipe, or press → to turn the page.</span>
   </section>
@@ -122,20 +122,21 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   document.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
 }
 
-// The sample brochure. Pictures are dummy drawings in /ebrochure-design/.
+// The sample brochure. Pictures are sample photos in /ebrochure-design/ (1400 x 1000, 7 x 5).
 const BROCHURE = {
   title: 'Step Up Shoes',
   shop: 'Footwear for every step · Pune',
   pages: [
+    { name: 'Volt runner sneakers', desc: 'Knit upper with a springy foam sole for daily runs. Sizes 6 to 11.', price: 3499, discount: 700 },
     { name: 'Run Light sneakers', desc: 'Breathable mesh, soft cushioned sole. Sizes 6 to 11.', price: 2499, discount: 500 },
-    { name: 'Street high-tops', desc: 'Canvas high-tops with a rubber toe. Sizes 5 to 10.', price: 1899, discount: 300 },
-    { name: 'Classic Oxford', desc: 'Genuine leather formal shoes, hand-polished. Sizes 6 to 11.', price: 3299, discount: 700 },
-    { name: 'Easy slip-on loafers', desc: 'Suede loafers with a metal bar. Sizes 6 to 10.', price: 2199, discount: 0 },
-    { name: 'Party block heels', desc: 'Satin finish, 3 inch heel, padded insole. Sizes 3 to 8.', price: 1799, discount: 400 },
-    { name: 'Kids summer sandals', desc: 'Light, washable straps with a buckle. Ages 3 to 10.', price: 699, discount: 100 }
+    { name: 'Office pumps', desc: 'Pointed toe, 2.5 inch heel, padded insole. Sizes 3 to 8.', price: 1799, discount: 400 },
+    { name: 'Comfy slides', desc: 'Soft quilted strap and a cushioned footbed. Sizes 5 to 11.', price: 999, discount: 150 },
+    { name: 'Turf football boots', desc: 'Light synthetic upper with grip studs for turf. Sizes 6 to 10.', price: 2299, discount: 300 },
+    { name: 'Everyday white sneakers', desc: 'Light, washable knit for college and work. Sizes 6 to 11.', price: 1999, discount: 0 },
+    { name: 'Leather ankle boots', desc: 'Tan leather with a side zip and a sturdy sole. Sizes 6 to 11.', price: 3299, discount: 700 }
   ]
 };
-const img = n => `/ebrochure-design/shoe-${n + 1}.svg`;
+const img = n => `/ebrochure-design/shoe-${n + 1}.jpg`;
 const rupees = n => '₹' + Number(n).toLocaleString('en-IN');
 const LOGO = 'https://vishalsaxen.github.io/giazonest/logo.png';
 
