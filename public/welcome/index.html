@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!-- Google tag (gtag.js): same Google Analytics property as Comparezo (G-JG5Y8YMFB9) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JG5Y8YMFB9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-JG5Y8YMFB9', { send_page_view: false });   // the tab code below sends one page view per tab
+</script>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -425,7 +433,18 @@ function show(tab) {
   document.querySelectorAll('nav.tabs a').forEach(a => a.setAttribute('aria-selected', a.dataset.tab === tab));
   document.querySelector('nav.tabs').classList.remove('open');
   window.scrollTo({ top: 0 });
+  // Each tab counts as its own page in Google Analytics: /welcome/#home, /welcome/#deals, …
+  const title = { home: 'Home', deals: 'Super Saver Deals', compare: 'Comparezo', seller: 'Seller Catalog', contact: 'Contact us' }[tab];
+  if (window.gtag) gtag('event', 'page_view', { page_location: location.origin + location.pathname + '#' + tab, page_path: location.pathname + '#' + tab, page_title: 'Welcome · ' + title });
 }
+// Clicks that take visitors on to Comparezo or the seller video, so you can see what the welcome page leads to.
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="https://comparezo.giazonest.com"]');
+  if (a && window.gtag) gtag('event', 'welcome_open_comparezo', { link_url: a.href, link_text: a.textContent.trim().slice(0, 60) });
+});
+document.querySelectorAll('.seller-video video').forEach(v => v.addEventListener('volumechange', () => {
+  if (!v.muted && !v._told && window.gtag) { v._told = true; gtag('event', 'welcome_video_sound_on'); }
+}));
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-tab]');
   if (!a) return;
@@ -440,6 +459,7 @@ document.getElementById('yr').textContent = new Date().getFullYear();
 function goSearch(e, id = 'q') {
   e.preventDefault();
   const q = document.getElementById(id).value.trim();
+  if (window.gtag) gtag('event', 'search', { search_term: q.slice(0, 100), from: 'welcome' });
   window.open(APP + (q ? '?q=' + encodeURIComponent(q) + '#compare' : '#compare'), '_blank', 'noopener');
   return false;
 }
@@ -498,6 +518,7 @@ async function sendMail(e) {
       body: JSON.stringify({ name: v('cn'), email: v('ce'), topic: v('ct'), message: v('cm'), website: v('cw'), page: location.href.split('#')[0] }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Could not send right now.');
+    if (window.gtag) gtag('event', 'generate_lead', { form: 'welcome_contact', topic: v('ct') });
     e.target.reset(); ok.style.display = 'block';
   } catch (x) {
     err.innerHTML = (x.message || 'Could not send right now.') + ' You can also email <a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a>.';
