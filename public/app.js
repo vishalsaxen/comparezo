@@ -679,9 +679,40 @@ function renderSeller() {
         <div class="sub${x.stock <= 10 ? ' low' : ''}">${x.stock ? `${x.stock} in stock` : 'Out of stock'}${x.sold ? ` · ${x.sold} sold` : ''}</div>
         <div class="row"><a class="btn btn-brand small" href="${esc(`${api0}/api/go/seller/${encodeURIComponent(x.id)}`)}" target="_blank" rel="noopener" data-get-deal="GiaZoNest">View on GiaZoNest ${CzCat.icon('ext', 'ci sm')}</a></div></div></article>`;
   }).join('');
+  renderBrochures();
   $('scEmpty').hidden = list.length > 0;
   $('scEmpty').textContent = items.length ? 'No products match. Try another category or word.' : catalog.error ? 'GiaZoNest could not be read just now. Try Sync now in a minute.' : 'No live products on GiaZoNest yet.';
 }
+// Premium sellers' e-Brochures: a row of covers above the products. Each opens GiaZoNest's flip book in a window.
+function renderBrochures() {
+  const api0 = window.CZ_API || '', at = sellerPlace(), q = scState.q.toLowerCase();
+  let list = catalog.brochures || [];
+  if (at.seller) list = list.filter(x => x.seller === at.seller);
+  if (q) list = list.filter(x => [x.title, x.seller, x.city].some(v => String(v || '').toLowerCase().includes(q)));
+  $('scBooks').hidden = !list.length;
+  $('scBookList').innerHTML = list.map(x => `<button type="button" class="eb-card" data-book="${esc(x.id)}">
+      <span class="cv">${x.hasCover ? `<img src="${esc(`${api0}/api/seller-catalog/brochure-cover/${encodeURIComponent(x.id)}`)}" alt="" loading="lazy">` : CzCat.icon('shop')}</span>
+      <span class="t">${esc(tidy(x.title))}</span>
+      <span class="sub">${CzCat.icon('shop', 'ci sm')}${esc(x.seller)}${x.city ? ' · ' + esc(x.city) : ''}</span>
+      <span class="sub">${x.pages} page${x.pages === 1 ? '' : 's'}${x.from != null ? ` · from ${inr(x.from)}` : ''}</span>
+    </button>`).join('');
+}
+function openBrochure(id) {
+  const x = (catalog.brochures || []).find(b => b.id === id);
+  if (!x || !/^https:\/\//.test(x.embed)) return;
+  $('ebTitle').textContent = tidy(x.title);
+  $('ebSeller').textContent = `${x.seller}${x.city ? ', ' + x.city : ''}`;
+  $('ebOpen').href = x.url;
+  $('ebFrame').src = x.embed;
+  $('ebOverlay').hidden = false;
+  $('ebClose').focus();
+}
+function closeBrochure() { $('ebOverlay').hidden = true; $('ebFrame').src = 'about:blank'; }
+$('scBookList').addEventListener('click', e => { const b = e.target.closest('[data-book]'); if (b) openBrochure(b.dataset.book); });
+$('ebClose').addEventListener('click', closeBrochure);
+$('ebOverlay').addEventListener('click', e => { if (e.target.id === 'ebOverlay') closeBrochure(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ebOverlay').hidden) closeBrochure(); });
+
 // A GiaZoNest photo that isn't published yet falls back to the saved thumbnail, then to a category tile.
 document.addEventListener('error', e => {
   const img = e.target;

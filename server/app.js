@@ -190,6 +190,13 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     res.set({ 'Content-Type': t.type, 'Cache-Control': 'public, max-age=1800' }).send(t.data);
   });
 
+  app.get('/api/seller-catalog/brochure-cover/:id', async (req, res) => {
+    await giazonest.list();
+    const t = giazonest.cover && giazonest.cover(req.params.id);
+    if (!t) return res.status(404).type('text/plain').send('No photo.');
+    res.set({ 'Content-Type': t.type, 'Cache-Control': 'public, max-age=1800' }).send(t.data);
+  });
+
   // Search products; each result carries its cheapest effective price.
   app.get('/api/products', (req, res) => {
     const q = String(req.query.q || '').trim();
