@@ -55,3 +55,19 @@ test('Contact us: a message is still saved when email fails', async () => {
   assert.equal(row.emailed, 0);
   assert.equal(row.email_error, 'Brevo 401');
 });
+
+test('GET /api/stats: live counts of deals, stores and categories for the welcome page, from any site', async () => {
+  const db = openDb(':memory:'); seed(db);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cz-'));
+  const server = createApp(db, { uploadsDir: dir, adminKey: 'k' }).listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const H = { 'X-Admin-Key': 'k', 'Content-Type': 'application/json' };
+  try {
+    for (const [t, store, category, sub] of [['A', 'Myntra', 'Fashion & Clothing', 'Footwear'], ['B', 'myntra', 'Fashion & Clothing', 'Footwear'], ['C', 'Ajio', 'Whole store', null]])
+      await fetch(`${base}/api/admin/my-deals`, { method: 'POST', headers: H, body: JSON.stringify({ title: t, store, category, subCategory: sub, url: 'https://x.in/' + t }) });
+    const r = await fetch(`${base}/api/stats`, { headers: { Origin: 'https://example.com' } });
+    assert.equal(r.headers.get('access-control-allow-origin'), '*');
+    const c = await r.json();
+    assert.deepEqual([c.deals, c.stores, c.categories], [3, 2, 1]);
+  } finally { server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

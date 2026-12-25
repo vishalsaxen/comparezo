@@ -223,7 +223,7 @@ footer a{color:#fff;text-decoration:none;margin-left:16px}
         <div class="ctas">
           <a class="btn btn-ghost" href="#deals" data-tab="deals">See today’s deals →</a>
         </div>
-        <div class="stores">Deals from <span class="chip">Amazon</span><span class="chip">Flipkart</span><span class="chip">Myntra</span><span class="chip">Ajio</span><span class="chip">+ 260 stores</span></div>
+        <div class="stores">Deals from <span class="chip">Amazon</span><span class="chip">Flipkart</span><span class="chip">Myntra</span><span class="chip">Ajio</span><span class="chip">+ <span data-stat="stores">260</span> stores</span></div>
       </div>
       <div class="mock" aria-hidden="true">
         <h3>Running shoes</h3>
@@ -238,9 +238,9 @@ footer a{color:#fff;text-decoration:none;margin-left:16px}
 
   <div class="wrap">
     <div class="stats">
-      <div class="stat"><b>1,400+</b><span>live deals</span></div>
-      <div class="stat"><b>260+</b><span>stores with offers</span></div>
-      <div class="stat"><b>15</b><span>shopping categories</span></div>
+      <div class="stat"><b data-stat="deals" data-plus>1,400+</b><span>live deals</span></div>
+      <div class="stat"><b data-stat="stores" data-plus>260+</b><span>stores with offers</span></div>
+      <div class="stat"><b data-stat="categories">15</b><span>shopping categories</span></div>
       <div class="stat"><b>₹0</b><span>free to use, always</span></div>
     </div>
   </div>
@@ -310,7 +310,7 @@ footer a{color:#fff;text-decoration:none;margin-left:16px}
   <div class="page-head"><div class="wrap">
     <span class="kicker">Updated every day</span>
     <h1>Super Saver Deals</h1>
-    <p>Hand-picked offers and coupon codes from 260+ stores. Pick a category to jump straight to its deals.</p>
+    <p>Hand-picked offers and coupon codes from <span data-stat="stores" data-plus>260+</span> stores. Pick a category to jump straight to its deals.</p>
     <a class="btn btn-mari" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener">See all live deals →</a>
   </div></div>
   <div class="sec"><div class="wrap">
@@ -443,6 +443,23 @@ function goSearch(e, id = 'q') {
   window.open(APP + (q ? '?q=' + encodeURIComponent(q) + '#compare' : '#compare'), '_blank', 'noopener');
   return false;
 }
+// Live counts from Comparezo (deals, stores, categories). The numbers in the page are kept if this can't load.
+// Deals round down to the hundred (1,411 → 1,400+), stores to the ten (264 → 260); categories are exact.
+(async () => {
+  try {
+    const r = await fetch('https://comparezo.onrender.com/api/stats', { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return;
+    const c = await r.json();
+    const round = { deals: n => Math.floor(n / 100) * 100, stores: n => Math.floor(n / 10) * 10, categories: n => n };
+    document.querySelectorAll('[data-stat]').forEach(el => {
+      const k = el.dataset.stat, n = Number(c[k]);
+      if (!Number.isFinite(n) || n <= 0) return;
+      const v = round[k](n) || n;
+      el.textContent = v.toLocaleString('en-IN') + ('plus' in el.dataset ? '+' : '');
+    });
+  } catch {}
+})();
+
 // Messages go to Comparezo's server, which saves them and emails gizee@giazonest.com (Reply goes to the customer).
 const CONTACT_API = 'https://comparezo.onrender.com/api/contact';
 async function sendMail(e) {

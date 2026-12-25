@@ -66,8 +66,8 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
       return next();
     }
     // The Contact us form can be sent from the landing page on any of our sites.
-    if (req.path === '/api/contact') {
-      res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Max-Age': '600' });
+    if (req.path === '/api/contact' || req.path === '/api/stats') {
+      res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Max-Age': '600' });
       if (req.method === 'OPTIONS') return res.sendStatus(204);
       return next();
     }
@@ -531,6 +531,21 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   });
   const apiReqHits = new Map();
   const tooManyApiRequests = ip => { const now = clock(), h = (apiReqHits.get(ip) || []).filter(t => now - t < 3600000); h.push(now); apiReqHits.set(ip, h); return h.length > 5; };
+  // ---------- Live counts for the welcome page (/welcome/): deals, stores and categories shoppers can see now ----------
+  // Counted from the same list as Super Saver Deals; kept for 10 minutes so the page costs nothing to open.
+  let statsCache = null;
+  app.get('/api/stats', async (_req, res) => {
+    try {
+      if (!statsCache || clock() - statsCache.at > 10 * 60 * 1000) {
+        const list = (await allDeals()).deals;
+        const norm = x => String(x || '').trim().toLowerCase();
+        const stores = new Set(list.map(d => norm(d.store)).filter(Boolean));
+        const cats = new Set(list.map(d => d.category).filter(c => c && c !== 'Whole store'));
+        statsCache = { at: clock(), body: { deals: list.length, stores: stores.size, categories: cats.size, updatedAt: new Date(clock()).toISOString() } };
+      }
+      res.set('Cache-Control', 'public, max-age=300').json(statsCache.body);
+    } catch (e) { res.status(500).json({ error: 'Counts are not available right now.' }); }
+  });
   // ---------- Contact us form (contact.js): saved, and emailed to CONTACT_EMAIL ----------
   const contact = createContact(db, { mailer, to: contactEmail, clock, onChange });
   const contactHits = new Map();
