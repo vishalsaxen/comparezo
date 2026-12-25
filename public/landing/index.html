@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparezo · Shop smart. Pay less.</title>
+<meta name="description" content="Compare deals, coupons and prices from India's top online stores before you buy.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5/800.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/hanken-grotesk@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/hanken-grotesk@5/600.css">
+<style>
+:root{
+  --brand:#0f5a4f; --brand-2:#14806e; --brand-soft:#e2efec; --deep:#082c27;
+  --mari:#f2a516; --mari-soft:#fff3d9; --ink:#111816; --muted:#5a6b67; --line:#dfe7e4;
+  --bg:#f6f8f7; --surface:#fff;
+  --f-display:"Bricolage Grotesque","Hanken Grotesk",system-ui,sans-serif;
+  --f-body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --app:"https://comparezo.giazonest.com";
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.55}
+h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.12;text-wrap:balance}
+a{color:inherit}
+body{display:flex;flex-direction:column;min-height:100vh} main{flex:1}
+.wrap{max-width:1140px;margin:0 auto;padding:0 22px}
+
+/* header + tabs */
+header{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:18px;height:72px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo img{width:44px;height:44px;border-radius:50%;border:2px solid var(--mari);object-fit:cover}
+.wm{font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.01em;display:inline-flex;align-items:flex-start;line-height:1}
+.wm .z{color:var(--brand)} .wm .st{display:inline-flex;flex-direction:column;align-items:center}
+.wm .e{color:var(--mari);font-size:1.22em;line-height:.8;margin-top:-.1em;transform:scaleX(1.7)}
+nav.tabs{margin-left:auto;display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px}
+nav.tabs a{padding:9px 15px;border-radius:9px;text-decoration:none;font-weight:600;color:var(--muted);white-space:nowrap;font-size:15px}
+nav.tabs a:hover{color:var(--ink)}
+nav.tabs a[aria-selected="true"]{background:var(--brand);color:#fff}
+.menu{display:none;margin-left:auto;background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-weight:600}
+
+/* panels */
+section.panel{display:none;animation:in .35s ease}
+section.panel.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:12px;font-weight:600;text-decoration:none;border:0;font:inherit;font-weight:600;cursor:pointer}
+.btn-mari{background:var(--mari);color:var(--ink)} .btn-mari:hover{filter:brightness(1.05)}
+.btn-brand{background:var(--brand);color:#fff}
+.btn-ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.5)}
+.btn-line{background:#fff;color:var(--brand);border:1.5px solid var(--line)}
+
+/* hero */
+.hero{background:radial-gradient(1200px 600px at 85% -10%,#1d8c78 0,transparent 60%),linear-gradient(160deg,var(--brand),var(--deep));color:#fff;padding:72px 0 88px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.08) 1.2px,transparent 1.2px);background-size:28px 28px;pointer-events:none}
+.hero .wrap > *,.split > *{min-width:0}
+.hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.kicker{display:inline-block;background:rgba(242,165,22,.16);color:var(--mari);border:1px solid rgba(242,165,22,.4);padding:6px 12px;border-radius:99px;font-weight:600;font-size:14px;margin-bottom:18px}
+.hero h1{font-size:clamp(38px,5.4vw,64px);font-weight:800}
+.hero h1 em{font-style:normal;color:var(--mari)}
+.hero p.lead{font-size:19px;color:#d4e7e2;margin:18px 0 28px;max-width:560px}
+.search{display:flex;background:#fff;border-radius:14px;padding:6px;max-width:560px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+.search .btn{white-space:nowrap}
+.search input{flex:1;border:0;outline:0;font:inherit;padding:10px 14px;color:var(--ink);min-width:0}
+.hero .ctas{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
+.stores{margin-top:26px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:#bcd8d1;font-size:14px}
+.stores span.chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:5px 12px;border-radius:99px;color:#fff;font-weight:600}
+
+/* mock compare card in hero */
+.mock{background:#fff;color:var(--ink);border-radius:22px;padding:22px;box-shadow:0 30px 60px rgba(0,0,0,.35);transform:rotate(1.5deg)}
+.mock h3{font-size:18px;margin-bottom:4px}
+.mock .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-top:8px;font-weight:600}
+.row .store{display:flex;align-items:center;gap:10px}
+.dot{width:10px;height:10px;border-radius:50%}
+.row.best{border-color:var(--brand);background:var(--brand-soft)}
+.tag{font-size:12px;background:var(--brand);color:#fff;padding:3px 8px;border-radius:99px;margin-left:8px}
+.mock .note{font-size:12px;color:var(--muted);margin-top:12px;text-align:center}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:-44px;position:relative;z-index:2}
+.stat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:0 10px 24px rgba(15,90,79,.06)}
+.stat b{display:block;font-family:var(--f-display);font-size:34px;font-weight:800;color:var(--brand)}
+.stat span{color:var(--muted);font-size:14px}
+
+/* generic sections */
+.sec{padding:72px 0}
+.sec-head{text-align:center;max-width:680px;margin:0 auto 40px}
+.sec-head h2{font-size:clamp(28px,3.4vw,40px);font-weight:800}
+.sec-head p{color:var(--muted);font-size:18px;margin-top:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(15,90,79,.10)}
+.ico{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:var(--mari-soft);color:#b46f00;margin-bottom:16px}
+.ico svg{width:28px;height:28px}
+.card h3{font-size:21px;margin-bottom:6px}
+.card p{color:var(--muted);margin:0}
+.steps .card .n{font-family:var(--f-display);font-weight:800;font-size:15px;color:var(--brand);background:var(--brand-soft);border-radius:99px;padding:4px 12px;display:inline-block;margin-bottom:14px}
+
+.cta-band{background:var(--mari);border-radius:26px;padding:40px 44px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.cta-band h2{font-size:clamp(26px,3vw,36px);font-weight:800}
+.cta-band p{margin:6px 0 0;color:#4a3405}
+
+
+/* tech section */
+.tech{background:linear-gradient(160deg,#0b3d36,var(--deep));color:#fff;border-radius:28px;padding:56px 48px;position:relative;overflow:hidden}
+.tech::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(92,195,176,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(92,195,176,.07) 1px,transparent 1px);background-size:32px 32px;pointer-events:none}
+.tech>*{position:relative}
+.tech .sec-head h2{color:#fff} .tech .sec-head p{color:#a9c7c0}
+.tech .kicker{margin-bottom:12px}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.tcard{background:rgba(255,255,255,.05);border:1px solid rgba(92,195,176,.22);border-radius:18px;padding:22px}
+.tcard .lbl{font-family:ui-monospace,Menlo,monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mari);margin-bottom:8px}
+.tcard h3{font-size:19px;margin-bottom:6px}
+.tcard p{color:#b9d3cd;margin:0;font-size:15px}
+.flow{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:0 auto 34px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.flow span{background:rgba(255,255,255,.07);border:1px solid rgba(92,195,176,.3);padding:8px 12px;border-radius:10px;color:#dff2ee}
+.flow i{color:var(--mari);font-style:normal}
+/* vs table */
+.vs{background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;max-width:900px;margin:0 auto}
+.vs table{width:100%;border-collapse:collapse}
+.vs th,.vs td{padding:15px 20px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.vs tr:last-child td{border-bottom:0}
+.vs thead th{background:var(--bg);font-family:var(--f-display);font-size:17px}
+.vs thead th.cz{background:var(--brand);color:#fff}
+.vs td.cz{background:var(--brand-soft);font-weight:600;color:var(--brand)}
+.vs td:first-child{font-weight:600;width:38%}
+.vs td.g{color:var(--muted)}
+.yes::before{content:"✓ ";font-weight:800} .no::before{content:"✗ ";font-weight:800;color:#b24a4a}
+.vs-note{text-align:center;color:var(--muted);font-size:13px;margin-top:14px}
+@media (max-width:900px){.tgrid{grid-template-columns:1fr}.tech{padding:40px 22px}.vs th,.vs td{padding:12px 12px;font-size:14px}.vs td:first-child{width:auto}}
+
+/* page heads for inner tabs */
+.page-head{background:linear-gradient(160deg,var(--brand),var(--deep));color:#fff;padding:56px 0 60px}
+.page-head h1{font-size:clamp(32px,4.4vw,50px);font-weight:800}
+.page-head p{color:#d4e7e2;font-size:18px;max-width:640px;margin:12px 0 22px}
+
+/* categories */
+.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.cat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;text-decoration:none;display:flex;flex-direction:column;gap:4px;transition:border-color .2s,transform .2s}
+.cat:hover{border-color:var(--brand);transform:translateY(-2px)}
+.cat b{font-family:var(--f-display);font-size:17px}
+.cat span{color:var(--muted);font-size:14px}
+
+/* seller */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}
+.ticks{list-style:none;padding:0;margin:18px 0 26px}
+.ticks li{padding-left:34px;position:relative;margin:12px 0}
+.ticks li::before{content:"✓";position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-weight:800;font-size:14px}
+.panel-box{background:#fff;border:1px solid var(--line);border-radius:22px;padding:28px}
+
+/* contact */
+form .f{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+form label{font-weight:600;font-size:14px}
+form input,form textarea,form select{font:inherit;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+form input:focus,form textarea:focus,form select:focus{outline:none;border-color:var(--brand)}
+.contact-item{display:flex;gap:14px;align-items:flex-start;margin-bottom:20px}
+.contact-item .ico{margin:0;flex:none}
+.contact-item b{display:block}
+.contact-item a,.contact-item span{color:var(--muted);text-decoration:none}
+.err{display:none;background:#fdecec;color:#a3262c;padding:12px 14px;border-radius:12px;font-weight:600;margin-top:12px}
+.err a{color:inherit}
+.sent{display:none;background:var(--brand-soft);color:var(--brand);padding:12px 14px;border-radius:12px;font-weight:600;margin-top:12px}
+
+footer{background:var(--deep);color:#a9c7c0;padding:36px 0;margin-top:20px;font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+footer a{color:#fff;text-decoration:none;margin-left:16px}
+
+@media (max-width:900px){
+  .hero .wrap,.split{grid-template-columns:minmax(0,1fr)}
+  .search .btn{padding:12px 14px}
+  .mock{transform:none}
+  .stats,.cats{grid-template-columns:repeat(2,1fr)}
+  .grid3{grid-template-columns:1fr}
+  .menu{display:block}
+  nav.tabs{display:none;position:absolute;top:72px;left:0;right:0;flex-direction:column;border-radius:0;background:#fff;border:0;border-bottom:1px solid var(--line);padding:10px 22px}
+  nav.tabs.open{display:flex}
+  .hero{padding:48px 0 76px}
+  .cta-band{padding:30px 26px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="#home" data-tab="home" aria-label="Comparezo home">
+      <img src="/zoe.jpg" alt="">
+      <span class="wm">Compare<span class="st"><span class="z">zo</span><span class="e">E</span></span></span>
+    </a>
+    <button class="menu" aria-label="Menu" onclick="document.querySelector('nav.tabs').classList.toggle('open')">☰ Menu</button>
+    <nav class="tabs" role="tablist">
+      <a href="#home" data-tab="home" role="tab">Home</a>
+      <a href="#deals" data-tab="deals" role="tab">Super Saver Deals</a>
+      <a href="#compare" data-tab="compare" role="tab">Comparezo</a>
+      <a href="#seller" data-tab="seller" role="tab">Seller Catalog</a>
+      <a href="#contact" data-tab="contact" role="tab">Contact us</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ============ HOME ============ -->
+<section class="panel" id="p-home">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <span class="kicker">India’s deal &amp; price comparison platform</span>
+        <h1>Shop smart.<br><em>Pay less.</em></h1>
+        <p class="lead">Comparezo brings together deals, coupons and prices from India’s top online stores, so you can compare side by side and buy at the best price.</p>
+        <form class="search" onsubmit="return goSearch(event)">
+          <input id="q" placeholder="Search a product, e.g. Pixel 10, running shoes…" aria-label="Search a product">
+          <button class="btn btn-mari" type="submit">Compare prices</button>
+        </form>
+        <div class="ctas">
+          <a class="btn btn-ghost" href="#deals" data-tab="deals">See today’s deals →</a>
+        </div>
+        <div class="stores">Deals from <span class="chip">Amazon</span><span class="chip">Flipkart</span><span class="chip">Myntra</span><span class="chip">Ajio</span><span class="chip">+ 260 stores</span></div>
+      </div>
+      <div class="mock" aria-hidden="true">
+        <h3>Running shoes</h3>
+        <div class="sub">Example comparison</div>
+        <div class="row best"><span class="store"><span class="dot" style="background:#e2445c"></span>Store A<span class="tag">Lowest</span></span><span>₹949</span></div>
+        <div class="row"><span class="store"><span class="dot" style="background:#e08a00"></span>Store B</span><span>₹999</span></div>
+        <div class="row"><span class="store"><span class="dot" style="background:#2f6fdc"></span>Store C</span><span>₹1,049</span></div>
+        <div class="note">One search. Every store. The cheapest on top.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><b>1,400+</b><span>live deals</span></div>
+      <div class="stat"><b>260+</b><span>stores with offers</span></div>
+      <div class="stat"><b>15</b><span>shopping categories</span></div>
+      <div class="stat"><b>₹0</b><span>free to use, always</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="wrap">
+      <div class="sec-head"><h2>Everything you need before you buy</h2><p>Stop opening ten tabs. Comparezo does the checking for you.</p></div>
+      <div class="grid3">
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="11" width="4" height="9" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/></svg></div><h3>Compare side by side</h3><p>Discounts from many stores in one place, with the best one clearly marked.</p></div>
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/><path d="M19 3v4M17 5h4" stroke-width="1.8"/></svg></div><h3>AI price search</h3><p>Type a product and we check retailers to find the cheapest option for you.</p></div>
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 12V4h8l10 10-8 8z" opacity=".9"/><circle cx="7.5" cy="8.5" r="1.6" fill="#fff3d9"/></svg></div><h3>Coupons &amp; deals</h3><p>Fresh offers and coupon codes from top stores, added every day.</p></div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="wrap">
+    <div class="tech">
+      <div class="sec-head">
+        <span class="kicker">Under the hood</span>
+        <h2>Powered by Agentic AI and LLMs</h2>
+        <p>Comparezo isn’t a list of links. An AI agent does the shopping research for you, step by step.</p>
+      </div>
+      <div class="flow" aria-label="How a search runs">
+        <span>your question</span><i>→</i><span>LLM understands it</span><i>→</i><span>agent searches stores</span><i>→</i><span>AI verifies matches</span><i>→</i><span>cheapest first</span>
+      </div>
+      <div class="tgrid">
+        <div class="tcard"><div class="lbl">Agentic AI</div><h3>An agent that does the legwork</h3><p>It plans the search, checks many stores and keeps only real matches before showing you a result.</p></div>
+        <div class="tcard"><div class="lbl">Large Language Model</div><h3>Ask in plain words</h3><p>Type “boAt earbuds under ₹1,500”. The LLM turns it into a precise search with a price cap.</p></div>
+        <div class="tcard"><div class="lbl">AI product matching</div><h3>No look-alikes</h3><p>One true listing per store. Covers, accessories and different models are left out.</p></div>
+        <div class="tcard"><div class="lbl">Real-time APIs</div><h3>Live offers, all day</h3><p>Deals arrive through affiliate network APIs and live store data, refreshed through the day.</p></div>
+        <div class="tcard"><div class="lbl">Freshness filter</div><h3>Old deals removed</h3><p>Finished sales and offers meant for other countries are filtered out automatically.</p></div>
+        <div class="tcard"><div class="lbl">Alerts &amp; open API</div><h3>Built to connect</h3><p>Email price-drop alerts for shoppers, and a JSON developer API for partner websites.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="wrap">
+      <div class="sec-head"><h2>Comparezo vs searching Google yourself</h2><p>Google finds pages. Comparezo finds you the best price.</p></div>
+      <div class="vs"><table>
+        <thead><tr><th></th><th class="cz">Comparezo</th><th>Google Search</th></tr></thead>
+        <tbody>
+          <tr><td>Built for</td><td class="cz">Shopping in India, only</td><td class="g">Everything on the web</td></tr>
+          <tr><td>Prices from many stores</td><td class="cz yes">Side by side on one screen</td><td class="g">Open each result to check</td></tr>
+          <tr><td>Cheapest option</td><td class="cz yes">Marked for you, delivery counted</td><td class="g">You work it out</td></tr>
+          <tr><td>Coupon codes &amp; deals</td><td class="cz yes">In one list, by store and category</td><td class="g">Spread across many sites</td></tr>
+          <tr><td>Expired or foreign offers</td><td class="cz yes">Filtered out automatically</td><td class="g no">Can show up in results</td></tr>
+          <tr><td>Ask in a sentence</td><td class="cz yes">“Earbuds under ₹1,500” works</td><td class="g">Returns pages to read</td></tr>
+          <tr><td>Price-drop alerts</td><td class="cz yes">Email when it gets cheaper</td><td class="g">Not in regular search</td></tr>
+        </tbody>
+      </table></div>
+      <p class="vs-note">Google is a trademark of Google LLC. Comparison with regular Google web search.</p>
+    </div>
+  </div>
+
+  <div class="wrap" style="padding-bottom:64px">
+    <div class="cta-band">
+      <div><h2>Ready to save on your next order?</h2><p>Compare before you buy at comparezo.giazonest.com</p></div>
+      <a class="btn btn-brand" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener">Open Comparezo →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SUPER SAVER DEALS ============ -->
+<section class="panel" id="p-deals">
+  <div class="page-head"><div class="wrap">
+    <span class="kicker">Updated every day</span>
+    <h1>Super Saver Deals</h1>
+    <p>Hand-picked offers and coupon codes from 260+ stores. Pick a category to jump straight to its deals.</p>
+    <a class="btn btn-mari" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener">See all live deals →</a>
+  </div></div>
+  <div class="sec"><div class="wrap">
+    <div class="sec-head"><h2>Shop by category</h2></div>
+    <div class="cats">
+      <a class="cat" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener"><b>Fashion &amp; Clothing</b><span>Clothes, footwear, bags</span></a>
+      <a class="cat" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener"><b>Beauty &amp; Personal Care</b><span>Skincare, makeup, grooming</span></a>
+      <a class="cat" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener"><b>Electrical &amp; Electronics</b><span>Audio, TVs, appliances</span></a>
+      <a class="cat" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener"><b>Home &amp; Kitchen</b><span>Kitchenware, décor</span></a>
+      <a class="cat" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener"><b>Mobile &amp; Computer</b><span>Phones, laptops</span></a>
+      <a class="cat" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener"><b>Food</b><span>Food delivery, treats</span></a>
+      <a class="cat" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener"><b>Toys, Kids &amp; Baby</b><span>Toys, baby care</span></a>
+      <a class="cat" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener"><b>Travel &amp; Hotels</b><span>Flights, stays</span></a>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ COMPAREZO (price comparison) ============ -->
+<section class="panel" id="p-compare">
+  <div class="page-head"><div class="wrap">
+    <span class="kicker">Price comparison</span>
+    <h1>Find the lowest price in seconds</h1>
+    <p>Search any product and Comparezo shows the price at each store, delivery included, with the cheapest on top.</p>
+    <form class="search" onsubmit="return goSearch(event, 'q2')">
+      <input id="q2" placeholder="Search a product…" aria-label="Search a product">
+      <button class="btn btn-mari" type="submit">Compare</button>
+    </form>
+  </div></div>
+  <div class="sec"><div class="wrap">
+    <div class="sec-head"><h2>How it works</h2></div>
+    <div class="grid3 steps">
+      <div class="card"><span class="n">Step 1</span><h3>Search</h3><p>Type the product you want, by name or model.</p></div>
+      <div class="card"><span class="n">Step 2</span><h3>Compare</h3><p>See prices across stores side by side, with delivery fees counted in.</p></div>
+      <div class="card"><span class="n">Step 3</span><h3>Buy at the best price</h3><p>Tap Buy to go straight to the store with the lowest price.</p></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ SELLER CATALOG ============ -->
+<section class="panel" id="p-seller">
+  <div class="page-head"><div class="wrap">
+    <span class="kicker">For sellers &amp; brands</span>
+    <h1>Put your products in front of smart shoppers</h1>
+    <p>List your catalog on Comparezo and reach people who are ready to buy.</p>
+    <a class="btn btn-mari" href="#contact" data-tab="contact">Become a seller →</a>
+  </div></div>
+  <div class="sec"><div class="wrap split">
+    <div>
+      <h2 style="font-size:34px;font-weight:800">Why sell with Comparezo?</h2>
+      <ul class="ticks">
+        <li><b>Shoppers ready to buy.</b> People come to Comparezo to compare and purchase.</li>
+        <li><b>Your products, your prices.</b> Add your catalog by hand or upload a sheet.</li>
+        <li><b>Clear categories.</b> Products are listed in the right category and sub-category.</li>
+        <li><b>Simple to start.</b> Tell us about your store and we’ll help you get listed.</li>
+      </ul>
+      <a class="btn btn-brand" href="https://comparezo.giazonest.com/#seller" target="_blank" rel="noopener">Browse the Seller Catalog →</a>
+    </div>
+    <div class="panel-box">
+      <h3 style="font-size:22px;margin-bottom:14px">Getting listed</h3>
+      <div class="grid3" style="grid-template-columns:1fr;gap:12px">
+        <div class="row"><span>1 · Send us your store details</span></div>
+        <div class="row"><span>2 · Share your product list (sheet is fine)</span></div>
+        <div class="row best"><span>3 · Go live on Comparezo</span></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ CONTACT ============ -->
+<section class="panel" id="p-contact">
+  <div class="page-head"><div class="wrap">
+    <h1>Contact us</h1>
+    <p>Questions, partnerships or listing your store: we’d love to hear from you.</p>
+  </div></div>
+  <div class="sec"><div class="wrap split" style="align-items:start">
+    <div>
+      <div class="contact-item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div><div><b>Email</b><a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a></div></div>
+      <div class="contact-item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></div><div><b>Website</b><a href="https://comparezo.giazonest.com/" target="_blank" rel="noopener">comparezo.giazonest.com</a></div></div>
+      <div class="contact-item"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div><div><b>Part of</b><span>GiaZoNest</span></div></div>
+    </div>
+    <form class="panel-box" onsubmit="return sendMail(event)">
+      <div class="f"><label for="cn">Your name</label><input id="cn" required></div>
+      <div class="f"><label for="ce">Email</label><input id="ce" type="email" required></div>
+      <div class="f"><label for="ct">Topic</label><select id="ct"><option>General question</option><option>List my store / products</option><option>Partnership</option><option>Report a deal</option></select></div>
+      <div class="f"><label for="cm">Message</label><textarea id="cm" rows="5" required></textarea></div>
+      <input type="text" name="website" id="cw" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+      <button class="btn btn-brand" type="submit" id="cs">Send message</button>
+      <div class="sent" id="sent">Thank you! Your message has reached us. We’ll reply to your email soon.</div>
+      <div class="err" id="cerr"></div>
+    </form>
+  </div></div>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <span>© <span id="yr"></span> Comparezo · A GiaZoNest site</span>
+  <span><a href="#home" data-tab="home">Home</a><a href="#deals" data-tab="deals">Deals</a><a href="#seller" data-tab="seller">Sellers</a><a href="#contact" data-tab="contact">Contact</a></span>
+</div></footer>
+
+<script>
+const APP = 'https://comparezo.giazonest.com/';
+const TABS = ['home', 'deals', 'compare', 'seller', 'contact'];
+function show(tab) {
+  if (!TABS.includes(tab)) tab = 'home';
+  document.querySelectorAll('section.panel').forEach(s => s.classList.toggle('on', s.id === 'p-' + tab));
+  document.querySelectorAll('nav.tabs a').forEach(a => a.setAttribute('aria-selected', a.dataset.tab === tab));
+  document.querySelector('nav.tabs').classList.remove('open');
+  window.scrollTo({ top: 0 });
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-tab]');
+  if (!a) return;
+  e.preventDefault();
+  history.pushState(null, '', '#' + a.dataset.tab);
+  show(a.dataset.tab);
+});
+window.addEventListener('popstate', () => show(location.hash.slice(1)));
+show(location.hash.slice(1));
+document.getElementById('yr').textContent = new Date().getFullYear();
+
+function goSearch(e, id = 'q') {
+  e.preventDefault();
+  const q = document.getElementById(id).value.trim();
+  window.open(APP + (q ? '?q=' + encodeURIComponent(q) + '#compare' : '#compare'), '_blank', 'noopener');
+  return false;
+}
+// Messages go to Comparezo's server, which saves them and emails gizee@giazonest.com (Reply goes to the customer).
+const CONTACT_API = 'https://comparezo.onrender.com/api/contact';
+async function sendMail(e) {
+  e.preventDefault();
+  const $ = id => document.getElementById(id), v = id => $(id).value.trim();
+  const btn = $('cs'), ok = $('sent'), err = $('cerr');
+  ok.style.display = err.style.display = 'none';
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const r = await fetch(CONTACT_API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: v('cn'), email: v('ce'), topic: v('ct'), message: v('cm'), website: v('cw'), page: location.href.split('#')[0] }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Could not send right now.');
+    e.target.reset(); ok.style.display = 'block';
+  } catch (x) {
+    err.innerHTML = (x.message || 'Could not send right now.') + ' You can also email <a href="mailto:gizee@giazonest.com">gizee@giazonest.com</a>.';
+    err.style.display = 'block';
+  } finally { btn.disabled = false; btn.textContent = 'Send message'; }
+  return false;
+}
+</script>
+</body>
+</html>
