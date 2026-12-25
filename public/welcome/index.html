@@ -443,21 +443,46 @@ function goSearch(e, id = 'q') {
   window.open(APP + (q ? '?q=' + encodeURIComponent(q) + '#compare' : '#compare'), '_blank', 'noopener');
   return false;
 }
-// Live counts from Comparezo (deals, stores, categories). The numbers in the page are kept if this can't load.
+// Live counts from Comparezo (deals, stores, categories), counting up 1, 2, 3 … like the Comparezo home page.
 // Deals round down to the hundred (1,411 → 1,400+), stores to the ten (264 → 260); categories are exact.
-(async () => {
-  try {
-    const r = await fetch('https://comparezo.onrender.com/api/stats', { signal: AbortSignal.timeout(15000) });
-    if (!r.ok) return;
-    const c = await r.json();
-    const round = { deals: n => Math.floor(n / 100) * 100, stores: n => Math.floor(n / 10) * 10, categories: n => n };
-    document.querySelectorAll('[data-stat]').forEach(el => {
-      const k = el.dataset.stat, n = Number(c[k]);
-      if (!Number.isFinite(n) || n <= 0) return;
-      const v = round[k](n) || n;
-      el.textContent = v.toLocaleString('en-IN') + ('plus' in el.dataset ? '+' : '');
-    });
-  } catch {}
+// Each number starts counting when it comes into view; if the live count arrives later, it counts on to it.
+// The numbers in the page are kept if the count can't load.
+(() => {
+  const els = [...document.querySelectorAll('[data-stat]')];
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const show = (el, n) => { el.textContent = Math.round(n).toLocaleString('en-IN') + ('plus' in el.dataset ? '+' : ''); };
+  const count = (el, to) => {
+    cancelAnimationFrame(el._raf || 0);
+    const from = el._shown || 0;
+    el._target = to;
+    if (still || from === to) { el._shown = to; return show(el, to); }
+    const ms = Math.min(1800, 700 + Math.abs(to - from) * 0.8), t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / ms), v = from + (to - from) * (1 - Math.pow(1 - p, 3));
+      el._shown = v; show(el, v);
+      if (p < 1) el._raf = requestAnimationFrame(step); else el._shown = to;
+    };
+    el._raf = requestAnimationFrame(step);
+  };
+  els.forEach(el => { el._target = Number(el.textContent.replace(/[^0-9]/g, '')) || 0; el._shown = 0; el.setAttribute('aria-live', 'off'); if (!still) show(el, 0); });
+  const seen = new Set();
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting && !seen.has(e.target)) { seen.add(e.target); count(e.target, e.target._target); io.unobserve(e.target); }
+  }), { threshold: 0.2 }) : null;
+  els.forEach(el => io ? io.observe(el) : count(el, el._target));
+
+  const round = { deals: n => Math.floor(n / 100) * 100, stores: n => Math.floor(n / 10) * 10, categories: n => n };
+  fetch('https://comparezo.onrender.com/api/stats', { signal: AbortSignal.timeout(15000) })
+    .then(r => r.ok ? r.json() : null)
+    .then(c => {
+      if (!c) return;
+      els.forEach(el => {
+        const k = el.dataset.stat, n = Number(c[k]);
+        if (!Number.isFinite(n) || n <= 0) return;
+        const v = round[k](n) || n;
+        if (seen.has(el)) count(el, v); else el._target = v;   // not on screen yet: it counts up to the live number when seen
+      });
+    }).catch(() => {});
 })();
 
 // Messages go to Comparezo's server, which saves them and emails gizee@giazonest.com (Reply goes to the customer).
