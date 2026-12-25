@@ -95,6 +95,8 @@ async function main() {
     }),
     homeChartsAutoRun: true,
     siteCheckAutoRun: true,
+    // Contact us form messages are emailed here.
+    contactEmail: (process.env.CONTACT_EMAIL || 'gizee@giazonest.com').trim(),
     // The Monday site check summary goes here unless another address is saved in Admin → Assistant.
     siteCheckEmail: (process.env.SITE_CHECK_EMAIL || 'gizee@giazonest.com').trim(),
     publicQuickCommerce: process.env.PUBLIC_SEARCH_QCOM === '1',
