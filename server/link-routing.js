@@ -6,14 +6,15 @@
 //    More can be added with CUELINKS_SKIP ("domain, domain" or one per line).
 //  - Comparezo's own sites (comparezo.onrender.com, vishalsaxen.github.io…). Those are internal links,
 //    so they are never sent to an affiliate network.
-//  - Links that already are affiliate redirects (bit.ly, linksredirect.com, ypetp.com, EarnKaro…).
+//  - Links that already are affiliate redirects (bit.ly, linksredirect.com, ypetp.com, EarnKaro…,
+//    and Amazon Associates' own short links, amzn.to and link.amazon, which carry your Amazon tag).
 //    They earn through their own network, so they are not wrapped again. More can be added with
 //    AFFILIATE_REDIRECT_HOSTS.
 // A link matches a domain when its host is that domain or a subdomain of it.
 
-const NOT_ON_CUELINKS = ['amazon.in', 'amazon.com', 'amzn.in', 'cashify.in', 'alonge.in'];
+const NOT_ON_CUELINKS = ['amazon.in', 'amazon.com', 'amzn.in', 'amzn.to', 'link.amazon', 'cashify.in', 'alonge.in'];
 const OWN_SITES = ['comparezo.giazonest.com', 'comparezo.web.app', 'comparezo.firebaseapp.com', 'comparezo.onrender.com', 'vishalsaxen.github.io', 'localhost'];
-const REDIRECTORS = ['linksredirect.com', 'ypetp.com', 'bit.ly', 'bitly.com', 'bilty.co', 'amzn.to', 'ekaro.in', 'fkrt.it', 'fktr.in', 'myntr.it', 'ajiio.in', 'extp.in', 'linkinr.com', 'admitad.com', 'ad.admitad.com'];
+const REDIRECTORS = ['linksredirect.com', 'ypetp.com', 'bit.ly', 'bitly.com', 'bilty.co', 'amzn.to', 'link.amazon', 'ekaro.in', 'fkrt.it', 'fktr.in', 'myntr.it', 'ajiio.in', 'extp.in', 'linkinr.com', 'admitad.com', 'ad.admitad.com'];
 
 const cleanDomain = d => String(d || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#:].*$/, '');
 const list = text => String(text || '').split(/[\s,;]+/).map(cleanDomain).filter(d => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d));
