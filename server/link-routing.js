@@ -21,14 +21,22 @@ const list = text => String(text || '').split(/[\s,;]+/).map(cleanDomain).filter
 const hostOf = url => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } };
 const matches = (host, domains) => !!host && domains.some(d => host === d || host.endsWith('.' + d));
 
+const AMAZON = ['amazon.in', 'amazon.com'];
+const hasAmazonTag = url => {
+  try { const u = new URL(url); return matches(u.hostname.toLowerCase(), AMAZON) && /^[\w.-]+-\d{2}$/.test(u.searchParams.get('tag') || ''); }
+  catch { return false; }
+};
+
 function createLinkRouting({ cuelinksSkip = '', redirectHosts = '' } = {}) {
   const skip = [...new Set([...NOT_ON_CUELINKS, ...list(cuelinksSkip)])];
   const redirectors = [...new Set([...REDIRECTORS, ...list(redirectHosts)])];
   return {
     // Our own pages: never wrapped in an affiliate link.
     isOwnSite: url => matches(hostOf(url), OWN_SITES),
-    // Already an affiliate redirect: send the shopper through it unchanged.
-    isRedirect: url => matches(hostOf(url), redirectors),
+    // Already an affiliate link: send the shopper through it unchanged. That covers redirect hosts, and
+    // Amazon links that already carry an Associates tag (?tag=comparezodeal-21 from SiteStripe), which
+    // EarnKaro would otherwise replace with its own tag.
+    isRedirect: url => matches(hostOf(url), redirectors) || hasAmazonTag(url),
     // A store Cuelinks doesn't pay for: don't fall back to a Cuelinks link.
     cuelinksPays: url => !matches(hostOf(url), skip),
     notOnCuelinks: skip,
