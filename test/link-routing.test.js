@@ -9,3 +9,12 @@ test('Amazon Associates short links (link.amazon, amzn.to) are kept exactly as t
     assert.equal(r.cuelinksPays(u), false, u);
   }
 });
+
+test('amazon.in links that already carry an Associates tag are kept; untagged ones are not', () => {
+  const { createLinkRouting } = require('../server/link-routing');
+  const r = createLinkRouting();
+  assert.equal(r.isRedirect('https://www.amazon.in/?linkCode=sl2&tag=comparezodeal-21&linkId=f50199e0'), true);
+  assert.equal(r.isRedirect('https://www.amazon.in/dp/B0ABC12345?tag=comparezodeal-21'), true);
+  assert.equal(r.isRedirect('https://www.amazon.in/dp/B0ABC12345'), false);
+  assert.equal(r.isRedirect('https://www.amazon.in/s?k=tag'), false);
+});
