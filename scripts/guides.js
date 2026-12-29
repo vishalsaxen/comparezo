@@ -51,7 +51,7 @@ function parse(text, slug) {
   const m = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$/);
   if (!m) throw new Error(`content/guides/${slug}.md needs a --- header --- at the top`);
   const meta = {};
-  for (const l of m[1].split('\n')) { const i = l.indexOf(':'); if (i > 0) meta[l.slice(0, i).trim()] = l.slice(i + 1).trim(); }
+  for (const l of m[1].split('\n')) { const i = l.indexOf(':'); if (i > 0) meta[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^"(.*)"$/, '$1'); }
   for (const k of ['title', 'description', 'date']) if (!meta[k]) throw new Error(`content/guides/${slug}.md is missing "${k}:" in its header`);
   const body = m[2];
   const words = body.replace(/[#*\[\]()_-]/g, ' ').split(/\s+/).filter(Boolean).length;
