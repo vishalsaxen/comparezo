@@ -83,7 +83,7 @@ const about = `<section class="sp-hero info">
 <p>Prices and offers change quickly, and a store can end an offer early. Always check the final price on the store's page before you pay. If you find a wrong price or a broken deal, please tell us on the <a href="/contact/">Contact</a> page.</p>
 
 <h2>Who runs Comparezo</h2>
-<p>Comparezo is made by ${ext('https://giazonest.com/', 'GiaZoNest')}. Follow us on ${ext('https://www.instagram.com/giazonest/', 'Instagram')} for the best deals each day.</p>
+<p>Comparezo is made by ${ext('https://giazonest.com/', 'GiaZoNest')}. Follow us on ${ext('https://www.instagram.com/giazonest/', 'Instagram')}, ${ext('https://www.facebook.com/giazonest', 'Facebook')} and ${ext('https://www.youtube.com/@GiaZoNest', 'YouTube')} for the best deals each day.</p>
 <p class="sp-all"><a class="sp-all-btn" href="/#deals">Browse today's deals <span aria-hidden="true">→</span></a></p>
 </section>`;
 
@@ -102,6 +102,8 @@ const contact = `<section class="sp-hero info">
 </ul>
 <h2>Social</h2>
 <p>Instagram: ${ext('https://www.instagram.com/giazonest/', '@giazonest')}</p>
+<p>Facebook: ${ext('https://www.facebook.com/giazonest', 'facebook.com/giazonest')}</p>
+<p>YouTube: ${ext('https://www.youtube.com/@GiaZoNest', '@GiaZoNest')}</p>
 <h2>Privacy</h2>
 <p>To see, correct or delete your details, email us and read our <a href="/privacy/">privacy policy</a>.</p>
 </section>`;
