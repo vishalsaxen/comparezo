@@ -462,10 +462,21 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   // Deals and coupons: the owner's own (added on /products.html), Admitad (ADMITAD_* keys) and Cuelinks (CUELINKS_API_KEY).
   // Expired own deals are hidden. Every deal link goes through our server (/api/go/deal|admitad|cuelinks/<id>),
   // which counts the click (deal-clicks.js) and sends the shopper on with the commission link.
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 10);
   // Your own deals, in the order you arranged them on /products.html (drag cards, Save). Deals added since
   // then have no position yet and come first, newest first, like before.
-  const myDealRows = () => db.prepare('SELECT * FROM my_deals ORDER BY sort_order IS NOT NULL, sort_order, id DESC').all();
+  // A deal added without an end date is retired automatically: Amazon deals after 7 days (their prices and
+  // "limited time" offers change fast), others after 30. Editing and saving a deal counts as re-checking it
+  // and starts the count again; giving it an end date keeps it until that date instead.
+  const NO_END_DAYS = { amazon: 7, other: 30 };
+  const autoEnd = d => {
+    if (d.ends_at || d.category === 'Whole store') return null;   // store-wide links don't expire
+    const days = /amazon/i.test(`${d.store} ${d.url}`) ? NO_END_DAYS.amazon : NO_END_DAYS.other;
+    const from = new Date(String(d.checked_at || d.created_at || '').replace(' ', 'T') + 'Z');
+    return Number.isNaN(from.getTime()) ? null : new Date(from.getTime() + days * 86400000).toISOString().slice(0, 10);
+  };
+  const myDealRows = () => db.prepare('SELECT * FROM my_deals ORDER BY sort_order IS NOT NULL, sort_order, id DESC').all()
+    .map(d => ({ ...d, auto_ends_at: autoEnd(d) }));
   const myDeal = d => ({ id: `my-${d.id}`, title: d.title, description: d.description, store: d.store, code: d.code || null,
     image: d.image || null, url: `/api/go/deal/${d.id}`, endsAt: d.ends_at || null, own: true,
     category: d.category || null, subCategory: d.sub_category || null });
@@ -481,7 +492,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   app.get('/api/admin/deal-images', requireAdmin, (_req, res) => res.json(dealImages.status()));
   async function allDeals({ forceCheck = false } = {}) {
     const [ad, r, vc] = await Promise.all([admitad.list(), deals.list(), vcommission.list()]);
-    const mine = myDealRows().filter(d => !d.ends_at || d.ends_at >= today()).map(d => ({ ...myDeal(d), page: d.url }));
+    const mine = myDealRows().filter(d => (d.ends_at || d.auto_ends_at || '9999') >= today(clock())).map(d => ({ ...myDeal(d), page: d.url }));
     // Compare with what we saw last time, for the daily deal changes report in Linezo (deal-changes.js).
     try {
       dealChanges.observe({ mine: { connected: true, deals: mine }, admitad: ad, vcommission: vc,
@@ -778,7 +789,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     res.json(dealChanges.report({ from: req.query.from || req.query.day, to: req.query.to || req.query.day }));
   });
   app.get('/api/admin/my-deals', requireAdmin, (_req, res) => res.json(myDealRows()));
-  const insertDeal = db.prepare('INSERT INTO my_deals (title, store, code, url, description, image, ends_at, category, sub_category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const insertDeal = db.prepare("INSERT INTO my_deals (title, store, code, url, description, image, ends_at, category, sub_category, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))");
   const addDeal = d => Number(insertDeal.run(d.title, d.store, d.code, d.url, d.description, d.image, d.endsAt, d.category, d.subCategory).lastInsertRowid);
   app.post('/api/admin/my-deals', requireAdmin, (req, res) => {
     const r = checkDeal(req.body, db);
@@ -829,8 +840,9 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
       category: pick('category', old.category), subCategory: pick('subCategory', catChanged ? null : old.sub_category) }, db);
     if (r.errors) return res.status(400).json({ errors: r.errors });
     const d = r.deal;
-    db.prepare('UPDATE my_deals SET title = ?, store = ?, code = ?, url = ?, description = ?, image = ?, ends_at = ?, category = ?, sub_category = ? WHERE id = ?')
-      .run(d.title, d.store, d.code, d.url, d.description, d.image, d.endsAt, d.category, d.subCategory, id);
+    db.prepare(`UPDATE my_deals SET title = ?, store = ?, code = ?, url = ?, description = ?, image = ?, ends_at = ?, category = ?, sub_category = ?,
+        checked_at = datetime(? / 1000, 'unixepoch') WHERE id = ?`)
+      .run(d.title, d.store, d.code, d.url, d.description, d.image, d.endsAt, d.category, d.subCategory, clock(), id);
     res.json(db.prepare('SELECT * FROM my_deals WHERE id = ?').get(id));
   });
   // Save the order of your own deals: { ids: [3, 1, 2, ...] } top to bottom. Deals left out keep no position.

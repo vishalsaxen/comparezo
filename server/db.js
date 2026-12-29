@@ -246,6 +246,7 @@ function openDb(file) {
   addCols('categories', [['icon', 'TEXT']]);                                     // menu icon (top-level only)
   addCols('my_deals', [['category', 'TEXT'], ['sub_category', 'TEXT']]);         // required for new deals
   addCols('my_deals', [['sort_order', 'INTEGER']]);
+  addCols('my_deals', [['checked_at', 'TEXT']]);   // last added or re-saved: a deal with no end date retires some days after this
   addCols('deal_clicks', [['category', 'TEXT']]);
   addCols('price_search_usage', [['owner', 'INTEGER NOT NULL DEFAULT 0'], ['ai', 'INTEGER NOT NULL DEFAULT 0'], ['web', 'INTEGER NOT NULL DEFAULT 0']]);   // ai: Claude calls; web: Google web searches     // the owner's own searches (seeding), not counted against shoppers                               // the deal's category when clicked (home charts)                              // order set by dragging cards on /products.html
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_offers_external ON offers(store, external_id) WHERE external_id IS NOT NULL');

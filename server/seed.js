@@ -6,6 +6,8 @@ function seed(db) {
   const added = seedCategories(db);
   // Then merge duplicate categories once (e.g. "Beauty" into "Beauty & Personal Care"; see categories.js).
   const merged = applyMerges(db);
+  // Hand-added deals from before automatic retiring start their count now, not from when they were added.
+  db.prepare("UPDATE my_deals SET checked_at = datetime('now') WHERE checked_at IS NULL").run();
   if (merged.length) console.log(`Categories merged: ${merged.join(', ')}.`);
   return added || merged.length > 0;
 }

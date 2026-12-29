@@ -339,7 +339,7 @@ function renderMyDeals() {
       <span class="pos" title="Position on Super Saver Deals">${i + 1}</span>
       <span class="cat-name">${esc(d.title)} <span class="sub">${d.store ? '· ' + esc(d.store) : ''}${d.code ? ' · code ' + esc(d.code) : ''}</span>
       ${d.category ? `<span class="pill">${esc(pathLabel({ category: d.category, subCategory: d.sub_category }))}</span>` : '<span class="pill warn">Needs a category</span>'}<br>
-      <span class="sub">${d.ends_at ? (d.ends_at < today() ? 'Ended ' : 'Ends ') + esc(d.ends_at) : 'No end date'} · <a href="${esc(d.url)}" target="_blank" rel="noopener">link</a></span></span>
+      <span class="sub">${d.ends_at ? (d.ends_at < today() ? 'Ended ' : 'Ends ') + esc(d.ends_at) : d.auto_ends_at ? (d.auto_ends_at < today() ? `<b class="retired">Retired ${esc(d.auto_ends_at)}</b> (no end date; Edit → Save to show it again)` : `No end date, auto-hides after ${esc(d.auto_ends_at)}`) : 'No end date'} · <a href="${esc(d.url)}" target="_blank" rel="noopener">link</a></span></span>
       <span class="cat-actions"><button type="button" class="btn btn-ghost small" data-swap-deal="${d.id}" aria-pressed="${pickedDeal === d.id}" title="Swap: tap here, then on the card to swap with">${pickedDeal === d.id ? 'Swap with…' : '⇅ Swap'}</button>
         <button type="button" class="btn btn-ghost small" data-edit-deal="${d.id}">Edit</button>
         <button type="button" class="btn btn-ghost small danger" data-del-deal="${d.id}" data-name="${esc(d.title)}">Delete</button></span>
