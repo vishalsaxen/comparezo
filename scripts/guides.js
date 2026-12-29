@@ -7,7 +7,7 @@
 //   updated: 2026-12-29       (optional: last real change)
 //   author: Comparezo team
 //   ---
-// then the article in simple Markdown: ## and ### headings, paragraphs, - and 1. lists, **bold**, *italic*
+// then the article in simple Markdown: ## and ### headings, > quotes, paragraphs, - and 1. lists, **bold**, *italic*
 // and [links](/stores/amazon/). scripts/seo-pages.js turns them into /guides/<file name>/ and /guides/.
 // To add a guide, add a .md file here (by PR) and deploy: it appears in /guides/, the sitemap and the home page.
 const fs = require('node:fs');
@@ -35,6 +35,7 @@ function markdown(md) {
     let m;
     if (!line) { flushPara(); flushList(); continue; }
     if ((m = line.match(/^(#{2,3})\s+(.*)$/))) { flushPara(); flushList(); const n = m[1].length; out.push(`<h${n}>${inline(m[2])}</h${n}>`); continue; }
+    if ((m = line.match(/^>\s?(.*)$/))) { flushPara(); flushList(); out.push(`<blockquote><p>${inline(m[1])}</p></blockquote>`); continue; }
     if ((m = line.match(/^(?:[-*]|(\d+)\.)\s+(.*)$/))) {
       flushPara(); const tag = m[1] ? 'ol' : 'ul';
       if (!list || list.tag !== tag) { flushList(); list = { tag, items: [] }; }
