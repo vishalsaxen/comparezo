@@ -95,6 +95,7 @@ async function main() {
     }),
     homeChartsAutoRun: true,
     siteCheckAutoRun: true,
+    dealCleanupAutoRun: true,   // 12:00 am: delete expired and too-old hand-added deals
     // Amazon Associates Store ID (shown on the Earnings page; links carry it as tag=…).
     amazonTag: (process.env.AMAZON_ASSOCIATES_TAG || 'comparezodeal-21').trim(),
     // Contact us form messages are emailed here.
