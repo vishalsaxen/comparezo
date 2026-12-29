@@ -323,7 +323,18 @@ let myDeals = [];
 // Order of the cards on screen (deal ids). Drag one card onto another to swap them, then Save order:
 // Super Saver Deals then shows your deals in this order.
 let dealOrder = [], savedOrder = [], pickedDeal = null;
+async function loadCleanup() {
+  const box = $('cleanupBox'); if (!box) return;
+  try {
+    const c = await call('GET', '/api/admin/deal-cleanup');
+    const last = c.runs[0];
+    box.innerHTML = `<p><b>Nightly clean-up, ${esc(c.runsAt)}:</b> permanently deletes deals whose end date has passed, and deals with no end date after 7 days (Amazon) or 30 days (other stores). Store-wide links are kept. Edit → Save restarts a deal's count.</p>
+      <p class="sub">${c.upcoming.length ? `Tonight it will delete <b>${c.upcoming.length}</b>: ${c.upcoming.slice(0, 8).map(u => esc(u.title)).join(' · ')}${c.upcoming.length > 8 ? ' …' : ''}` : 'Nothing to delete tonight.'}
+      ${last ? ` · Last run ${esc(last.day)}: deleted ${last.deleted.length}${last.deleted.length ? ` (${last.deleted.slice(0, 5).map(x => esc(x.title)).join(' · ')}${last.deleted.length > 5 ? ' …' : ''})` : ''}.` : ''}</p>`;
+  } catch (e) { box.textContent = 'Clean-up status not available: ' + e.message; }
+}
 async function loadMyDeals() {
+  loadCleanup();
   myDeals = await call('GET', '/api/admin/my-deals');
   dealOrder = myDeals.map(d => d.id); savedOrder = dealOrder.slice(); pickedDeal = null;
   renderMyDeals();
@@ -339,7 +350,7 @@ function renderMyDeals() {
       <span class="pos" title="Position on Super Saver Deals">${i + 1}</span>
       <span class="cat-name">${esc(d.title)} <span class="sub">${d.store ? '· ' + esc(d.store) : ''}${d.code ? ' · code ' + esc(d.code) : ''}</span>
       ${d.category ? `<span class="pill">${esc(pathLabel({ category: d.category, subCategory: d.sub_category }))}</span>` : '<span class="pill warn">Needs a category</span>'}<br>
-      <span class="sub">${d.ends_at ? (d.ends_at < today() ? 'Ended ' : 'Ends ') + esc(d.ends_at) : 'No end date'} · <a href="${esc(d.url)}" target="_blank" rel="noopener">link</a></span></span>
+      <span class="sub">${d.ends_at ? (d.ends_at < today() ? `<b class="retired">Ended ${esc(d.ends_at)}: deleted at 12:00 am</b>` : 'Ends ' + esc(d.ends_at)) : d.auto_ends_at ? (d.auto_ends_at < today() ? `<b class="retired">Too old: deleted at 12:00 am</b> (Edit → Save to keep it)` : `No end date: deleted after ${esc(d.auto_ends_at)} unless re-saved`) : 'No end date'} · <a href="${esc(d.url)}" target="_blank" rel="noopener">link</a></span></span>
       <span class="cat-actions"><button type="button" class="btn btn-ghost small" data-swap-deal="${d.id}" aria-pressed="${pickedDeal === d.id}" title="Swap: tap here, then on the card to swap with">${pickedDeal === d.id ? 'Swap with…' : '⇅ Swap'}</button>
         <button type="button" class="btn btn-ghost small" data-edit-deal="${d.id}">Edit</button>
         <button type="button" class="btn btn-ghost small danger" data-del-deal="${d.id}" data-name="${esc(d.title)}">Delete</button></span>

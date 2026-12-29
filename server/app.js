@@ -14,7 +14,7 @@ const { createDealImages } = require('./deal-images');
 const { createEarnKaro } = require('./earnkaro');
 const { createAdmitad } = require('./admitad');
 const { createPartnerize } = require('./partnerize');
-const { freshDeals } = require('./deal-freshness');
+const { freshDeals, indiaDay } = require('./deal-freshness');
 const { createSiteCheck } = require('./site-check');
 const { createApiPartners } = require('./api-partners');
 const { createVcommission } = require('./vcommission');
@@ -39,6 +39,7 @@ const { createMailer } = require('./mailer');
 const { createPhoneAuth, createSpins } = require('./spin');
 const { createDealClicks, subidFor } = require('./deal-clicks');
 const { createContact } = require('./contact');
+const { createDealCleanup, autoEnd } = require('./deal-cleanup');
 const { createLinkRouting } = require('./link-routing');
 const { createGiaZoNest } = require('./giazonest');
 const { createDealCategories, suggest } = require('./deal-categories');
@@ -52,7 +53,7 @@ const withSubid = (u, subid) => { if (!subid) return u; try { const x = new URL(
 // Where the static front end is hosted (Firebase Hosting for the "comparezo" project).
 const DEFAULT_ORIGINS = ['https://comparezo.web.app', 'https://comparezo.firebaseapp.com', 'https://comparezo.giazonest.com'];
 
-function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), vcommission = createVcommission(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, siteCheckAutoRun = false, siteCheckFetch = globalThis.fetch, siteCheckEmail = '', contactEmail = '', amazonTag = '', mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
+function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner = feeds.createFeedRunner(db), deals = createDeals(), earnkaro = createEarnKaro(), admitad = createAdmitad(), partnerize = createPartnerize(), vcommission = createVcommission(), affalliances = createAffAlliances(), inrdeals = createInrDeals(), linkRouting = createLinkRouting(), giazonest = createGiaZoNest(), cuelinksPageScript = false, storeSearch = null, serpapi = createSerpApi(), brightdata = createBrightData(), shoppingOrder = ['serpapi', 'brightdata'], quickcommerce = createQuickCommerce(), publicQuickCommerce = false, publicSearch = null, priceSearchWeb = null, priceSearchAi = null, assistantOptions = {}, analytics = createAnalytics(), homeChartsAutoRun = false, siteCheckAutoRun = false, siteCheckFetch = globalThis.fetch, siteCheckEmail = '', contactEmail = '', amazonTag = '', dealCleanupAutoRun = false, mailer = createMailer(), priceAlertsAutoRun = false, alertChecksPerDay = 15, phoneAuth = createPhoneAuth(), firebaseWebConfig = null, dealImageOptions = { autoRun: false }, onChange = null, corsOrigins = DEFAULT_ORIGINS, clock = () => Date.now() }) {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const app = express();
   // The front end can also be served from Firebase Hosting, which calls this API from another address.
@@ -462,10 +463,13 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   // Deals and coupons: the owner's own (added on /products.html), Admitad (ADMITAD_* keys) and Cuelinks (CUELINKS_API_KEY).
   // Expired own deals are hidden. Every deal link goes through our server (/api/go/deal|admitad|cuelinks/<id>),
   // which counts the click (deal-clicks.js) and sends the shopper on with the commission link.
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 10);
   // Your own deals, in the order you arranged them on /products.html (drag cards, Save). Deals added since
   // then have no position yet and come first, newest first, like before.
-  const myDealRows = () => db.prepare('SELECT * FROM my_deals ORDER BY sort_order IS NOT NULL, sort_order, id DESC').all();
+  // Deals with no end date are deleted by the nightly clean-up (deal-cleanup.js); until then they still
+  // hide on their last day, and the admin list shows when they go.
+  const myDealRows = () => db.prepare('SELECT * FROM my_deals ORDER BY sort_order IS NOT NULL, sort_order, id DESC').all()
+    .map(d => ({ ...d, auto_ends_at: autoEnd(d) }));
   const myDeal = d => ({ id: `my-${d.id}`, title: d.title, description: d.description, store: d.store, code: d.code || null,
     image: d.image || null, url: `/api/go/deal/${d.id}`, endsAt: d.ends_at || null, own: true,
     category: d.category || null, subCategory: d.sub_category || null });
@@ -481,7 +485,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
   app.get('/api/admin/deal-images', requireAdmin, (_req, res) => res.json(dealImages.status()));
   async function allDeals({ forceCheck = false } = {}) {
     const [ad, r, vc] = await Promise.all([admitad.list(), deals.list(), vcommission.list()]);
-    const mine = myDealRows().filter(d => !d.ends_at || d.ends_at >= today()).map(d => ({ ...myDeal(d), page: d.url }));
+    const mine = myDealRows().filter(d => (d.ends_at || d.auto_ends_at || '9999') >= indiaDay(clock())).map(d => ({ ...myDeal(d), page: d.url }));
     // Compare with what we saw last time, for the daily deal changes report in Linezo (deal-changes.js).
     try {
       dealChanges.observe({ mine: { connected: true, deals: mine }, admitad: ad, vcommission: vc,
@@ -546,6 +550,10 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
       res.set('Cache-Control', 'public, max-age=300').json(statsCache.body);
     } catch (e) { res.status(500).json({ error: 'Counts are not available right now.' }); }
   });
+  // ---------- Nightly clean-up of hand-added deals at 12:00 am (deal-cleanup.js) ----------
+  const dealCleanup = createDealCleanup(db, { clock, onChange, autoRun: dealCleanupAutoRun });
+  app.get('/api/admin/deal-cleanup', requireAdmin, (_req, res) => res.json(dealCleanup.status()));
+  app.post('/api/admin/deal-cleanup/run', requireAdmin, (_req, res) => res.json(dealCleanup.run({ manual: true })));
   // ---------- Contact us form (contact.js): saved, and emailed to CONTACT_EMAIL ----------
   const contact = createContact(db, { mailer, to: contactEmail, clock, onChange });
   const contactHits = new Map();
@@ -778,7 +786,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     res.json(dealChanges.report({ from: req.query.from || req.query.day, to: req.query.to || req.query.day }));
   });
   app.get('/api/admin/my-deals', requireAdmin, (_req, res) => res.json(myDealRows()));
-  const insertDeal = db.prepare('INSERT INTO my_deals (title, store, code, url, description, image, ends_at, category, sub_category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const insertDeal = db.prepare("INSERT INTO my_deals (title, store, code, url, description, image, ends_at, category, sub_category, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))");
   const addDeal = d => Number(insertDeal.run(d.title, d.store, d.code, d.url, d.description, d.image, d.endsAt, d.category, d.subCategory).lastInsertRowid);
   app.post('/api/admin/my-deals', requireAdmin, (req, res) => {
     const r = checkDeal(req.body, db);
@@ -829,8 +837,9 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
       category: pick('category', old.category), subCategory: pick('subCategory', catChanged ? null : old.sub_category) }, db);
     if (r.errors) return res.status(400).json({ errors: r.errors });
     const d = r.deal;
-    db.prepare('UPDATE my_deals SET title = ?, store = ?, code = ?, url = ?, description = ?, image = ?, ends_at = ?, category = ?, sub_category = ? WHERE id = ?')
-      .run(d.title, d.store, d.code, d.url, d.description, d.image, d.endsAt, d.category, d.subCategory, id);
+    db.prepare(`UPDATE my_deals SET title = ?, store = ?, code = ?, url = ?, description = ?, image = ?, ends_at = ?, category = ?, sub_category = ?,
+        checked_at = datetime(? / 1000, 'unixepoch') WHERE id = ?`)
+      .run(d.title, d.store, d.code, d.url, d.description, d.image, d.endsAt, d.category, d.subCategory, clock(), id);
     res.json(db.prepare('SELECT * FROM my_deals WHERE id = ?').get(id));
   });
   // Save the order of your own deals: { ids: [3, 1, 2, ...] } top to bottom. Deals left out keep no position.
