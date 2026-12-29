@@ -2,6 +2,7 @@
 title: How Comparezo finds and checks deals
 description: Where Comparezo's deals come from, how expired and foreign offers are filtered out every day, how price comparison works, and how Comparezo earns money.
 date: 2026-12-29
+updated: 2026-12-29
 author: Comparezo team
 ---
 People ask us two fair questions: where do the deals on Comparezo come from, and why should you trust them? This page answers both, and explains how we make money.
@@ -39,6 +40,14 @@ For products people search often, we keep a [price page](/price/) that is checke
 Comparezo is free to use. When you click through to a store and buy something, the store may pay us a small commission through its affiliate programme. You pay the same price either way.
 
 Commission never decides which store is shown as cheapest in a price comparison. That is sorted by price only. If the cheapest store doesn't pay us anything, it is still shown first.
+
+## A note from the person behind Comparezo
+
+> It isn't a fluke. I work hard and smart on Comparezo.
+
+Every deal you see here has been through the checks above, and many were added or corrected by hand. Feeds are read through the day, expired and foreign offers are cleared out every day, and new tools like price-drop alerts and AI price comparison keep being added. Comparezo grows a little every day because someone is looking after it every day.
+
+*Vishal Saxena, Comparezo*
 
 ## Who runs Comparezo
 

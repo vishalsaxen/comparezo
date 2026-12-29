@@ -835,6 +835,8 @@ body.sheet-open{overflow:hidden}
 .guide-body h3{margin:22px 0 6px}
 .guide-body p,.guide-body ul,.guide-body ol{margin:0 0 14px}
 .guide-body li{margin:4px 0}
+.guide-body blockquote{margin:6px 0 16px;padding:12px 18px;border-left:4px solid #f2a516;background:#fff8e8;border-radius:0 12px 12px 0;font-size:1.15rem;font-weight:600}
+.guide-body blockquote p{margin:0}
 .guide-card{padding:16px 0;border-bottom:1px solid var(--line, #e3e8e6)}
 .guide-card h2{font-size:1.25rem;margin:0 0 6px}
 .guide-card p{margin:0 0 4px}
