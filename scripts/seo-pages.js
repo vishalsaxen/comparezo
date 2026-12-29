@@ -179,7 +179,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd, 
 ${crumbs(crumb)}
 ${body}
 </main>
-<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. Deals are checked every day; a store can end an offer early. · <a href="/stores/">All stores</a> · <a href="/deals/">All categories</a> · <a href="/compare/">Store comparisons</a> · <a href="/guides/">Shopping guides</a> · <a href="/about/">About</a> · <a href="/contact/">Contact</a> · <a href="/privacy/">Privacy policy</a> · <a href="https://www.instagram.com/giazonest/" target="_blank" rel="noopener me">Instagram</a></div></footer>
+<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. Deals are checked every day; a store can end an offer early. · <a href="/stores/">All stores</a> · <a href="/deals/">All categories</a> · <a href="/compare/">Store comparisons</a> · <a href="/guides/">Shopping guides</a> · <a href="/about/">About</a> · <a href="/contact/">Contact</a> · <a href="/privacy/">Privacy policy</a> · <a href="https://www.instagram.com/giazonest/" target="_blank" rel="noopener me">Instagram</a> · <a href="https://www.facebook.com/giazonest" target="_blank" rel="noopener me">Facebook</a> · <a href="https://www.youtube.com/@GiaZoNest" target="_blank" rel="noopener me">YouTube</a></div></footer>
 </body>
 </html>
 `;
@@ -294,7 +294,7 @@ function buildPages({ deals, categories = [], pairs = [], names = {}, prices = [
     const urlPath = `/guides/${g.slug}/`;
     const others = guides.filter(o => o !== g).slice(0, 5);
     const article = { '@type': 'Article', headline: g.title, description: g.description, datePublished: g.date, dateModified: g.updated,
-      author: { '@type': g.author === 'Comparezo team' ? 'Organization' : 'Person', name: g.author }, publisher: { '@type': 'Organization', name: 'Comparezo', url: SITE + '/' },
+      author: { '@type': g.author === 'Comparezo team' ? 'Organization' : 'Person', name: g.author }, publisher: { '@type': 'Organization', name: 'Comparezo', url: SITE + '/', sameAs: ['https://www.instagram.com/giazonest/', 'https://www.facebook.com/giazonest', 'https://www.youtube.com/@GiaZoNest'] },
       mainEntityOfPage: SITE + urlPath, image: SITE + '/og-image.png' };
     add(urlPath, page({ urlPath, title: mkTitle(g.title), description: g.description, crumb: [['Comparezo', '/'], ['Guides', '/guides/'], [g.title, urlPath]], ld: article, modified: g.updated,
       body: `<article class="sp-guide"><h1>${esc(g.title)}</h1>
