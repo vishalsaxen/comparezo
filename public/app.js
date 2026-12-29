@@ -941,7 +941,7 @@ $('dcPrev').addEventListener('click', () => { dc.day = shiftDay(dc.day, -1); loa
 $('dcNext').addEventListener('click', () => { dc.day = shiftDay(dc.day, 1); loadDealChanges(); });
 $('dcDays').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) { dc.day = b.dataset.day; dc.span = 1; loadDealChanges(); } });
 $('dcFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { dc.filter = b.dataset.f; renderDealChanges(); } });
-$('dcJump').addEventListener('click', e => { e.preventDefault(); $('deal-changes').scrollIntoView({ behavior: 'smooth' }); });
+$('dcJump')?.addEventListener('click', e => { e.preventDefault(); $('deal-changes').scrollIntoView({ behavior: 'smooth' }); });
 $('dcExcel').addEventListener('click', () => {
   const r = dc.data; if (!r) return;
   const rows = [['Day', 'Change', 'Deal', 'Affiliate network', 'Store', 'Code', 'Ends', 'Noticed at (India time)'],
