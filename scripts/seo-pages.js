@@ -24,6 +24,7 @@ const ADSENSE = 'ca-pub-9696072089654134';   // Google AdSense publisher; ads ar
 const GA_ID = 'G-JG5Y8YMFB9';
 const { PAGES: INFO_PAGES } = require('./info-pages');
 const CONTENT = require('./seo-content');
+const { loadGuides } = require('./guides');
 const WHOLE = 'Whole store';
 // A page needs this many live deals. Pages with one or two deals look "thin" to Google, which can
 // hurt how it sees the whole site. They come back on their own once the store or category has more.
@@ -153,7 +154,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd, 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/styles.css?v=2026-12-21a">
+<link rel="stylesheet" href="/styles.css?v=2026-12-29a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
@@ -169,6 +170,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd, 
       <a href="/deals/">Categories</a>
       <a href="/compare/">Compare stores</a>
       <a href="/price/">Prices</a>
+      <a href="/guides/">Guides</a>
       <a href="${appLink || '/#deals'}">Open Comparezo</a>
     </nav>
   </div>
@@ -177,7 +179,7 @@ function page({ urlPath, title, description, crumb, body, appLink, ld: extraLd, 
 ${crumbs(crumb)}
 ${body}
 </main>
-<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. Deals are checked every day; a store can end an offer early. · <a href="/stores/">All stores</a> · <a href="/deals/">All categories</a> · <a href="/compare/">Store comparisons</a> · <a href="/about/">About</a> · <a href="/contact/">Contact</a> · <a href="/privacy/">Privacy policy</a> · <a href="https://www.instagram.com/giazonest/" target="_blank" rel="noopener me">Instagram</a></div></footer>
+<footer><div class="wrap foot">Comparezo. Comparezo may earn a commission when you buy through store links, at no extra cost to you. Deals are checked every day; a store can end an offer early. · <a href="/stores/">All stores</a> · <a href="/deals/">All categories</a> · <a href="/compare/">Store comparisons</a> · <a href="/guides/">Shopping guides</a> · <a href="/about/">About</a> · <a href="/contact/">Contact</a> · <a href="/privacy/">Privacy policy</a> · <a href="https://www.instagram.com/giazonest/" target="_blank" rel="noopener me">Instagram</a></div></footer>
 </body>
 </html>
 `;
@@ -271,7 +273,7 @@ function sharePages(live, names = {}, day = indiaDate()) {
 // pairs: [["Myntra", "Ajio"], …] from compare-pairs.json. Returns { files: { "stores/myntra/index.html": html }, urls }.
 // names: { "Gonoise": "Noise" } from compare-pairs.json: the name shoppers search for, used in titles and headings.
 // The page address and the app link stay on the feed's name, so links that already exist keep working.
-function buildPages({ deals, categories = [], pairs = [], names = {}, prices = [], now = new Date() }) {
+function buildPages({ deals, categories = [], pairs = [], names = {}, prices = [], guides = loadGuides(), now = new Date() }) {
   const day = indiaDate(now);
   // Feeds send stray spaces ("DBCLIQ20  ", " Get GPS…"), so names, titles and codes are trimmed first.
   const live = (deals || []).filter(d => d && d.url)
@@ -285,6 +287,29 @@ function buildPages({ deals, categories = [], pairs = [], names = {}, prices = [
   /* about, contact, privacy policy (scripts/info-pages.js) */
   for (const p of INFO_PAGES) add(p.urlPath, page({ urlPath: p.urlPath, title: p.title, description: p.description, crumb: [['Comparezo', '/'], [p.name, p.urlPath]], body: p.body,
     type: { '/about/': 'AboutPage', '/contact/': 'ContactPage' }[p.urlPath] || 'WebPage' }), 0.3, null);
+
+  /* guides: original articles from content/guides/*.md (scripts/guides.js) */
+  const longDate = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  for (const g of guides) {
+    const urlPath = `/guides/${g.slug}/`;
+    const others = guides.filter(o => o !== g).slice(0, 5);
+    const article = { '@type': 'Article', headline: g.title, description: g.description, datePublished: g.date, dateModified: g.updated,
+      author: { '@type': g.author === 'Comparezo team' ? 'Organization' : 'Person', name: g.author }, publisher: { '@type': 'Organization', name: 'Comparezo', url: SITE + '/' },
+      mainEntityOfPage: SITE + urlPath, image: SITE + '/og-image.png' };
+    add(urlPath, page({ urlPath, title: mkTitle(g.title), description: g.description, crumb: [['Comparezo', '/'], ['Guides', '/guides/'], [g.title, urlPath]], ld: article, modified: g.updated,
+      body: `<article class="sp-guide"><h1>${esc(g.title)}</h1>
+<p class="sub guide-meta">By ${esc(g.author)} · ${g.updated !== g.date ? `Updated ${longDate(g.updated)}` : longDate(g.date)} · ${g.minutes} min read</p>
+<div class="guide-body">
+${g.html}
+</div></article>
+${others.length ? `<section class="sp-sec"><h2>More shopping guides</h2>${linkList(others.map(o => [o.title, `/guides/${o.slug}/`, `${o.minutes} min read`]))}</section>` : ''}` }), 0.7, g.updated);
+  }
+  if (guides.length) add('/guides/', page({ urlPath: '/guides/', type: 'CollectionPage', title: mkTitle('Shopping Guides: Save More When You Shop Online in India'),
+    description: 'Practical guides from Comparezo: how to spot a real deal, stack coupons and bank offers, and get the best price when you shop online in India.',
+    crumb: [['Comparezo', '/'], ['Guides', '/guides/']], modified: guides[0].updated,
+    body: `<h1>Shopping guides</h1>
+<p class="lede">Practical, no-nonsense advice for buying online in India: how to tell a real deal from a fake discount, how coupons and bank offers work together, and how we check the deals on Comparezo.</p>
+<section class="sp-sec">${guides.map(g => `<div class="guide-card"><h2><a href="/guides/${g.slug}/">${esc(g.title)}</a></h2><p>${esc(g.description)}</p><p class="sub">${longDate(g.date)} · ${g.minutes} min read</p></div>`).join('\n')}</section>` }), 0.8, guides[0].updated);
 
   /* stores */
   const storeDeals = new Map();
@@ -596,11 +621,11 @@ ${others.length ? `<section class="sp-sec"><h2>More price comparisons</h2>${link
   /* the block on the home page (public/index.html, between the seo-links markers) */
   const home = `<section class="wrap sp-home" aria-label="Browse Comparezo">
   <h2>Browse coupons and deals</h2>
-  <h3>Popular stores</h3>
+${guides.length ? `  <h3>Shopping guides</h3>\n  ${linkList(guides.slice(0, 5).map(g => [g.title, `/guides/${g.slug}/`]))}${allLink('All guides', '/guides/')}\n` : ''}  <h3>Popular stores</h3>
   ${linkList([...popular.slice(0, 12).map(o => [`${o.name} coupons`, `/stores/${o.key}/`])])}${allLink('All stores', '/stores/')}
 ${comps.length ? `  <h3>Compare stores</h3>\n  ${linkList([...comps.slice(0, 6).map(c => [`${c.A.name} vs ${c.B.name}`, `/compare/${c.key}/`])])}${allLink('All comparisons', '/compare/')}\n` : ''}${priceList.length ? `  <h3>Compare prices</h3>\n  ${linkList([...priceList.slice(0, 8).map(p => [`${p.name} price`, `/price/${p.key}/`])])}${allLink('All price comparisons', '/price/')}\n` : ''}${cats.length ? `  <h3>Deals by category</h3>\n  ${linkList([...[...cats].sort((x, y) => y.deals.length - x.deals.length).slice(0, 8).map(c => [`${c.name} deals`, `/deals/${c.key}/`])])}${allLink('All categories', '/deals/')}\n` : ''}</section>`;
 
-  return { files, shares, urls, day, home, counts: { shares: Object.keys(shares).length - 1, prices: priceList.length, stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
+  return { files, shares, urls, day, home, counts: { guides: guides.length, shares: Object.keys(shares).length - 1, prices: priceList.length, stores: stores.length, categories: cats.length, subcategories: cats.reduce((n, c) => n + c.subList.length, 0), comparisons: comps.length } };
 }
 
 function sitemap(urls, today) {
@@ -649,7 +674,7 @@ async function main(argv) {
   if (!Array.isArray(deals) || deals.length < 10) throw new Error(`Only ${Array.isArray(deals) ? deals.length : 0} deals came back, so the pages were not rebuilt.`);
   const { pairs, names } = JSON.parse(fs.readFileSync(PAIRS_FILE, 'utf8'));
   const r = buildPages({ deals, categories, pairs, names, prices });
-  for (const dir of ['stores', 'deals', 'compare', 'price', 'about', 'contact', 'privacy', 's']) fs.rmSync(path.join(out, dir), { recursive: true, force: true });
+  for (const dir of ['stores', 'deals', 'compare', 'price', 'about', 'contact', 'privacy', 's', 'guides']) fs.rmSync(path.join(out, dir), { recursive: true, force: true });
   for (const [rel, html] of Object.entries({ ...r.files, ...r.shares })) {
     fs.mkdirSync(path.dirname(path.join(out, rel)), { recursive: true });
     fs.writeFileSync(path.join(out, rel), html);
@@ -661,7 +686,7 @@ async function main(argv) {
   const marked = /(<!-- seo-links:start -->)[\s\S]*?(<!-- seo-links:end -->)/;
   if (marked.test(index)) fs.writeFileSync(indexFile, index.replace(marked, (_, a, b) => `${a}\n${r.home}\n${b}`));
   else console.log('public/index.html has no seo-links markers, so the home page links were not updated.');
-  console.log(`Wrote ${Object.keys(r.files).length} pages from ${deals.length} deals: ${r.counts.shares} store share links, ${r.counts.prices} price pages, ${r.counts.stores} stores, ${r.counts.categories} categories, `
+  console.log(`Wrote ${Object.keys(r.files).length} pages from ${deals.length} deals: ${r.counts.guides} guides, ${r.counts.shares} store share links, ${r.counts.prices} price pages, ${r.counts.stores} stores, ${r.counts.categories} categories, `
     + `${r.counts.subcategories} sub-categories, ${r.counts.comparisons} comparisons, plus the hubs and sitemap.xml.`);
 }
 

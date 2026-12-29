@@ -827,6 +827,17 @@ body.sheet-open{overflow:hidden}
 .sp .lcard h3.t{font-family:var(--f-body); font-size:15px}
 .sp-desc{margin:0}
 .sp-sec{margin-top:32px}
+.sp-guide{max-width:760px}
+.sp-guide h1{margin-bottom:6px}
+.guide-meta{margin:0 0 18px}
+.guide-body{font-size:1.06rem;line-height:1.7}
+.guide-body h2{margin:30px 0 8px}
+.guide-body h3{margin:22px 0 6px}
+.guide-body p,.guide-body ul,.guide-body ol{margin:0 0 14px}
+.guide-body li{margin:4px 0}
+.guide-card{padding:16px 0;border-bottom:1px solid var(--line, #e3e8e6)}
+.guide-card h2{font-size:1.25rem;margin:0 0 6px}
+.guide-card p{margin:0 0 4px}
 .sp-sec h2{margin-bottom:10px}
 .sp-sec h2 a{color:inherit}
 /* About, Contact and Privacy policy (scripts/info-pages.js) */
