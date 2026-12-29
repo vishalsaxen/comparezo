@@ -95,6 +95,8 @@ async function main() {
     }),
     homeChartsAutoRun: true,
     siteCheckAutoRun: true,
+    // Amazon Associates Store ID (shown on the Earnings page; links carry it as tag=…).
+    amazonTag: (process.env.AMAZON_ASSOCIATES_TAG || 'comparezodeal-21').trim(),
     // Contact us form messages are emailed here.
     contactEmail: (process.env.CONTACT_EMAIL || 'gizee@giazonest.com').trim(),
     // The Monday site check summary goes here unless another address is saved in Admin → Assistant.
