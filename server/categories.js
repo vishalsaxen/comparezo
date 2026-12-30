@@ -17,6 +17,8 @@ const STARTER = [
 const SETS = [
   ['starter', STARTER],
   ['giazonest', require('./category-sets/giazonest')],
+  // Real finance offers from the networks (credit cards, loans, insurance…), which Cuelinks files as "Finance".
+  ['finance-2026-12', [['Finance', ['Credit Cards', 'Loans', 'Insurance', 'Investments', 'Banking & Payments', 'Other']]]],
 ];
 
 const MAX_NAME = 40;

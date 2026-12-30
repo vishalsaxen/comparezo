@@ -39,3 +39,15 @@ test('a fresh database ends up without the duplicates, and old network names sti
   assert.deepEqual([b.category, b.subCategory], ['Mobile & Computer', 'Mobile Phones']);
   assert.deepEqual([c.category, c.subCategory], ['Electrical & Electronics', 'Electronics']);
 });
+
+test('Finance category exists, and a store rule files Chumbak under Home Décor even when Cuelinks says "Finance"', () => {
+  const db = openDb(':memory:'); seed(db);
+  const fin = categoryTree(db).find(c => c.name === 'Finance');
+  assert.ok(fin && fin.subcategories.some(s => s.name === 'Credit Cards'));
+  const dc = createDealCategories(db);
+  const [chumbak, card] = dc.apply('cuelinks', [
+    { id: 1, title: "Chumbak's End of Season Sale | Up to 80% Off", store: 'Chumbak', sourceCategory: 'Finance' },
+    { id: 2, title: 'Lifetime free credit card', store: 'Some Bank', sourceCategory: 'Finance' }]);
+  assert.deepEqual([chumbak.category, chumbak.subCategory], ['Home & Kitchen', 'Home Décor']);
+  assert.deepEqual([card.category, card.subCategory], ['Finance', null]);   // exact name match: Comparezo's Finance
+});
