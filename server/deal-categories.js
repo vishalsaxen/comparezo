@@ -155,6 +155,11 @@ function createDealCategories(db) {
   function apply(source, deals) {
     const tree = cats.categoryTree(db);
     return deals.map(d => {
+      // A store rule ("store:chumbak") wins over the network's own category, for stores a network files
+      // under the wrong category (Cuelinks lists Chumbak's sales under "Finance").
+      const st = String(d.store || '').trim().toLowerCase();
+      const byStore = st && d.sourceCategory && getMap.get(source, `store:${st.slice(0, 80)}`);
+      if (byStore) return { ...d, category: byStore.category, subCategory: byStore.sub_category || null };
       const k = mapKey(d);
       const m = k && getMap.get(source, k);
       if (m) return { ...d, category: m.category, subCategory: m.sub_category || null };
@@ -188,6 +193,19 @@ function createDealCategories(db) {
       .map(d => { const s = suggest(db, d.title, { mode: 'deal', limit: 1 })[0]; return { ...d, suggestion: s ? { category: s.category, subCategory: s.subCategory } : null }; });
     return { feeds: out, mine };
   }
+
+  // Built-in store rules, added once if missing (the owner can still change them): stores a network files
+  // under a wrong category. [store, category, sub-category]
+  const STORE_RULES = [['chumbak', 'Home & Kitchen', 'Home Décor']];
+  function seedStoreRules() {
+    const has = db.prepare('SELECT 1 FROM deal_category_map WHERE source = ? AND name = ?');
+    for (const [store, category, sub] of STORE_RULES) for (const source of ['cuelinks', 'admitad', 'vcommission']) {
+      if (has.get(source, `store:${store}`)) continue;
+      const p = cats.checkDealPath(db, category, sub);
+      if (!p.error) upsert.run(source, `store:${store}`, p.category, p.subCategory);
+    }
+  }
+  seedStoreRules();
 
   // Remember a mapping. Returns { saved } or { error }.
   function save({ source, name, category, subCategory }) {

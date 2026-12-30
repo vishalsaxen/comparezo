@@ -149,7 +149,7 @@ test('feed deals get categories from a remembered mapping; new names wait in "Ne
     assert.deepEqual(cat('admitad-3'), ['Fashion & Clothing', "Women's Wear"]);
     assert.deepEqual(cat('7'), ['Whole store', null]);
     p = (await call('GET', '/api/admin/deal-categories')).body;
-    assert.deepEqual([p.feeds.length, p.mapped.length], [0, 2]);
+    assert.deepEqual([p.feeds.length, p.mapped.filter(m => m.name !== 'store:chumbak').length], [0, 2]);   // plus the built-in Chumbak store rules
     assert.ok(TABLES.some(([t]) => t === 'deal_category_map'));   // kept in Firestore
 
     // Renaming a category carries over to mappings and deals; a category in use by a deal can't be deleted.

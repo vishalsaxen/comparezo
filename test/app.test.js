@@ -198,8 +198,8 @@ test('GiaZoNest categories, sub-categories and types are imported once, and dele
   const db = openDb(':memory:');
   seed(db, { purchaseDays: 7 });
   const tree = categoryTree(db);
-  // 6 Comparezo starters + 21 GiaZoNest categories, sharing "Fashion & Clothing"; 5 starters then merge into GiaZoNest ones.
-  assert.equal(tree.length, 21);
+  // 6 Comparezo starters + 21 GiaZoNest categories, sharing "Fashion & Clothing"; 5 starters then merge into GiaZoNest ones; plus Finance.
+  assert.equal(tree.length, 22);
   const school = tree.find(c => c.name === 'School & Education');
   const music = school.subcategories.find(s => s.name === 'Music');
   assert.ok(music.types.some(t => t.name === 'Sitar'));
