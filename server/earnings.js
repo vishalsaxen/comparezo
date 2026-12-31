@@ -15,6 +15,8 @@
 //   INRDeals  not yet: it has a transactions API, but the publisher must request API access first
 //             (publisher.inrdeals.com -> profile menu -> API Key). Typed in until then.
 //   Amazon      no: Associates Central has no earnings API (Store ID in AMAZON_ASSOCIATES_TAG); typed in.
+//   Meesho      no: the Meesho Affiliate programme has no public API (checked 2027-01-01); typed in.
+//             MEESHO_AFFILIATE_DASHBOARD can set the "Open dashboard" link to the portal's own address.
 //   vCommission not yet: the campaigns API (VCOMMISSION_API_KEY) is used for deals; its earnings
 //             report endpoint isn't published, so the numbers are typed in from the vCommission panel.
 //   Partnerize yes: conversion report API, see partnerize.js (PARTNERIZE_* keys). Unverified with real keys.
@@ -30,6 +32,7 @@ const NETWORKS = [
   { id: 'affalliances', name: 'Aff Alliances', dashboard: 'https://affalliances.com/account', how: 'Aff Alliances has no public earnings API, so type the numbers from your Aff Alliances dashboard or the report your account manager sends.' },
   { id: 'inrdeals', name: 'INRDeals', dashboard: 'https://publisher.inrdeals.com/', how: 'Type the numbers from the INRDeals dashboard (Conversions, Wallet). INRDeals has an earnings API, but it needs API access requested first; it can be read automatically once that is approved.' },
   { id: 'amazon', name: 'Amazon Associates', dashboard: 'https://affiliate-program.amazon.in/p/reporting/earnings', how: 'Type the numbers from Amazon Associates Central (Reports → Earnings). Amazon has no API for Associates earnings, so they are typed in. Pending = ordered items not yet shipped; Confirmed = shipped earnings; Paid = paid out to your bank.' },
+  { id: 'meesho', name: 'Meesho Affiliate', dashboard: (process.env.MEESHO_AFFILIATE_DASHBOARD || 'https://www.meesho.com/').trim(), how: 'Type the numbers from your Meesho Affiliate portal (earnings or orders report). Meesho has no public API for affiliates, so they are typed in. Pending = orders not yet past the return window; Confirmed = approved commission; Paid = paid out to your bank.' },
   { id: 'vcommission', name: 'vCommission', dashboard: 'https://network.vcommission.com/', how: 'Type the numbers from the vCommission panel (Reports → Performance Report). The vCommission API key on the server brings in deals, but vCommission has not published an earnings report API to read them automatically.' },
   { id: 'partnerize', name: 'Partnerize', dashboard: 'https://console.partnerize.com/payments/payments', how: 'Read from the Partnerize conversion report API.' },
 ];
