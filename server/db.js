@@ -195,6 +195,10 @@ CREATE TABLE IF NOT EXISTS api_partners (
   calls_day TEXT, calls_today INTEGER NOT NULL DEFAULT 0, total_calls INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0,
   last_used TEXT, created_at TEXT NOT NULL, verified_at TEXT, decided_at TEXT, note TEXT
 );
+-- Visit counter for public pages (the welcome page's eye badge): total per page, and who was counted today,
+-- so one visitor counts once a day. Only page_visits is kept in Firestore; the daily log is rebuilt.
+CREATE TABLE IF NOT EXISTS page_visits (page TEXT PRIMARY KEY, total INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS page_visit_log (page TEXT NOT NULL, day TEXT NOT NULL, visitor TEXT NOT NULL, PRIMARY KEY (page, day, visitor));
 -- Messages sent from the Contact us form (see contact.js); each one is also emailed to CONTACT_EMAIL.
 CREATE TABLE IF NOT EXISTS contact_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

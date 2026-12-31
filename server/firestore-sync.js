@@ -39,6 +39,7 @@ const TABLES = [
   ['site_checks', ['week']],
   ['api_partners', ['id']],
   ['contact_messages', ['id']],
+  ['page_visits', ['page']],
 ];
 
 const docId = (key, row) => key.length === 1 && Number.isInteger(row[key[0]])
