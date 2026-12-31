@@ -22,6 +22,11 @@ const hostOf = url => { try { return new URL(url).hostname.toLowerCase(); } catc
 const matches = (host, domains) => !!host && domains.some(d => host === d || host.endsWith('.' + d));
 
 const AMAZON = ['amazon.in', 'amazon.com'];
+// Meesho Affiliate portal links carry the affiliate's own tracking (pid=meesho_affiliate_portal, cid=…).
+const isMeeshoAffiliate = url => {
+  try { const u = new URL(url); return matches(u.hostname.toLowerCase(), ['meesho.com']) && u.searchParams.get('pid') === 'meesho_affiliate_portal' && !!u.searchParams.get('cid'); }
+  catch { return false; }
+};
 const hasAmazonTag = url => {
   try { const u = new URL(url); return matches(u.hostname.toLowerCase(), AMAZON) && /^[\w.-]+-\d{2}$/.test(u.searchParams.get('tag') || ''); }
   catch { return false; }
@@ -34,9 +39,9 @@ function createLinkRouting({ cuelinksSkip = '', redirectHosts = '' } = {}) {
     // Our own pages: never wrapped in an affiliate link.
     isOwnSite: url => matches(hostOf(url), OWN_SITES),
     // Already an affiliate link: send the shopper through it unchanged. That covers redirect hosts, and
-    // Amazon links that already carry an Associates tag (?tag=comparezodeal-21 from SiteStripe), which
-    // EarnKaro would otherwise replace with its own tag.
-    isRedirect: url => matches(hostOf(url), redirectors) || hasAmazonTag(url),
+    // Amazon links that already carry an Associates tag (?tag=comparezodeal-21 from SiteStripe), and Meesho
+    // Affiliate portal links (pid=meesho_affiliate_portal&cid=…), which EarnKaro or Cuelinks would otherwise replace.
+    isRedirect: url => matches(hostOf(url), redirectors) || hasAmazonTag(url) || isMeeshoAffiliate(url),
     // A store Cuelinks doesn't pay for: don't fall back to a Cuelinks link.
     cuelinksPays: url => !matches(hostOf(url), skip),
     notOnCuelinks: skip,

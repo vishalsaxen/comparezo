@@ -18,3 +18,10 @@ test('amazon.in links that already carry an Associates tag are kept; untagged on
   assert.equal(r.isRedirect('https://www.amazon.in/dp/B0ABC12345'), false);
   assert.equal(r.isRedirect('https://www.amazon.in/s?k=tag'), false);
 });
+
+test('Meesho Affiliate portal links are kept as they are; plain Meesho links are not', () => {
+  const { createLinkRouting } = require('../server/link-routing');
+  const r = createLinkRouting();
+  assert.equal(r.isRedirect('https://www.meesho.com/s/p/a3czuc?cid=myc1lh8x46b65996816b&is_retargeting=true&pid=meesho_affiliate_portal&af_deeplink=true&utm_source=website'), true);
+  assert.equal(r.isRedirect('https://www.meesho.com/s/p/a3czuc'), false);
+});
