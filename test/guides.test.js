@@ -34,3 +34,13 @@ test('guides: a page each, a hub, home-page links and sitemap entries', () => {
   assert.ok(sitemap(r.urls, '2026-12-29').includes('/guides/test-guide/'));
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('page titles name next month from the 28th: on 31 December 2026 they say January 2027', () => {
+  const deals = Array.from({ length: 12 }, (_, i) => ({ id: i, title: `Deal ${i}`, store: 'Bilty', url: 'https://x.in/' + i, category: 'Fashion & Clothing' }));
+  const late = buildPages({ deals, guides: [], now: new Date('2026-12-31T04:00:00Z') });
+  const mid = buildPages({ deals, guides: [], now: new Date('2026-12-15T04:00:00Z') });
+  const title = r => r.files['stores/bilty/index.html'].match(/<title>([^<]*)/)[1];
+  assert.match(title(late), /January 2027/);
+  assert.match(title(mid), /December 2026/);
+  assert.match(late.files['stores/bilty/index.html'], /31 December 2026/);   // the real "updated" day is kept
+});
