@@ -67,7 +67,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
       return next();
     }
     // The Contact us form can be sent from the landing page on any of our sites.
-    if (req.path === '/api/contact' || req.path === '/api/stats') {
+    if (req.path === '/api/contact' || req.path === '/api/stats' || req.path.startsWith('/api/visits/')) {
       res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Max-Age': '600' });
       if (req.method === 'OPTIONS') return res.sendStatus(204);
       return next();
@@ -549,6 +549,31 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
       }
       res.set('Cache-Control', 'public, max-age=300').json(statsCache.body);
     } catch (e) { res.status(500).json({ error: 'Counts are not available right now.' }); }
+  });
+  // ---------- Visit counter for the welcome page's eye badge ----------
+  // POST counts the visitor (once per India day per visitor id), GET just reads. Pages are a fixed list.
+  const VISIT_PAGES = new Set(['welcome']);
+  const visitHits = new Map();
+  app.get('/api/visits/:page', (req, res) => {
+    if (!VISIT_PAGES.has(req.params.page)) return res.status(404).json({ error: 'Unknown page.' });
+    res.json({ total: db.prepare('SELECT total FROM page_visits WHERE page = ?').get(req.params.page)?.total || 0 });
+  });
+  app.post('/api/visits/:page', (req, res) => {
+    const page = req.params.page;
+    if (!VISIT_PAGES.has(page)) return res.status(404).json({ error: 'Unknown page.' });
+    const vid = String(req.body?.id || '').replace(/[^\w-]/g, '').slice(0, 64) || clientIp(req);
+    const now = clock(), ip = clientIp(req), h = (visitHits.get(ip) || []).filter(t => now - t < 60000);
+    h.push(now); visitHits.set(ip, h);
+    const day = indiaDay(now);
+    if (h.length <= 20) {
+      const added = db.prepare('INSERT OR IGNORE INTO page_visit_log (page, day, visitor) VALUES (?, ?, ?)').run(page, day, vid).changes;
+      if (added) {
+        db.prepare('INSERT INTO page_visits (page, total) VALUES (?, 1) ON CONFLICT(page) DO UPDATE SET total = total + 1').run(page);
+        db.prepare('DELETE FROM page_visit_log WHERE day < ?').run(day);   // only today's log is needed
+        if (onChange) onChange();
+      }
+    }
+    res.json({ total: db.prepare('SELECT total FROM page_visits WHERE page = ?').get(page)?.total || 0 });
   });
   // ---------- Nightly clean-up of hand-added deals at 12:00 am (deal-cleanup.js) ----------
   const dealCleanup = createDealCleanup(db, { clock, onChange, autoRun: dealCleanupAutoRun });

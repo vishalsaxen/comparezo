@@ -74,7 +74,9 @@ section.panel.on{display:block}
 .search input{flex:1;border:0;outline:0;font:inherit;padding:10px 14px;color:var(--ink);min-width:0}
 .hero .ctas{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
 .stores{margin-top:26px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:#bcd8d1;font-size:14px}
-.stores span.chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:5px 12px;border-radius:99px;color:#fff;font-weight:600}
+.stores .chip{text-decoration:none;transition:background .15s,border-color .15s}
+.stores .chip:hover{background:rgba(255,255,255,.2);border-color:var(--mari)}
+.stores span.chip,.stores a.chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:5px 12px;border-radius:99px;color:#fff;font-weight:600}
 
 /* mock compare card in hero */
 .mock{background:#fff;color:var(--ink);border-radius:22px;padding:22px;box-shadow:0 30px 60px rgba(0,0,0,.35);transform:rotate(1.5deg)}
@@ -178,6 +180,22 @@ form input:focus,form textarea:focus,form select:focus{outline:none;border-color
 .err a{color:inherit}
 .sent{display:none;background:var(--brand-soft);color:var(--brand);padding:12px 14px;border-radius:12px;font-weight:600;margin-top:12px}
 
+
+/* visit counter badge: creamy eye with lashes, bottom-left on every tab (hidden until the count loads) */
+.visits{position:fixed;left:18px;bottom:18px;z-index:20;display:flex;align-items:center;gap:10px;background:#082c27;color:#fff;
+  padding:9px 16px 9px 10px;border-radius:99px;box-shadow:0 10px 26px rgba(0,0,0,.28);font-size:15px;border:1px solid rgba(243,214,186,.6)}
+.visits[hidden]{display:none}
+.visits .eye{width:36px;height:36px;border-radius:50%;background:#f3d6ba;display:grid;place-items:center;flex:none}
+.visits .eye svg{width:28px;height:28px}
+.visits .eye .pupil{animation:look 4s ease-in-out infinite}
+@keyframes look{0%,40%,100%{transform:translateX(0)}50%,60%{transform:translateX(2px)}75%,85%{transform:translateX(-2px)}}
+.visits b{font-family:var(--f-display);font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.visits .lbl{font-weight:800;color:#f3d6ba}
+.visits .live{width:8px;height:8px;border-radius:50%;background:#34d399;animation:pulse 1.8s infinite;margin-left:2px}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.7)}70%{box-shadow:0 0 0 9px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+@media (prefers-reduced-motion:reduce){.visits .pupil,.visits .live{animation:none}}
+@media (max-width:600px){.visits{left:12px;bottom:12px;font-size:13px;padding:7px 13px 7px 8px}.visits b{font-size:16px}.visits .eye{width:30px;height:30px}.visits .eye svg{width:24px;height:24px}}
+
 footer{background:var(--deep);color:#a9c7c0;padding:36px 0;margin-top:20px;font-size:14px}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
 footer a{color:#fff;text-decoration:none;margin-left:16px}
@@ -231,7 +249,7 @@ footer a{color:#fff;text-decoration:none;margin-left:16px}
         <div class="ctas">
           <a class="btn btn-ghost" href="#deals" data-tab="deals">See today’s deals →</a>
         </div>
-        <div class="stores">Deals from <span class="chip">Amazon</span><span class="chip">Flipkart</span><span class="chip">Myntra</span><span class="chip">Ajio</span><span class="chip">+ <span data-stat="stores">260</span> stores</span></div>
+        <div class="stores">Deals from <a class="chip" href="https://comparezo.giazonest.com/#deals/store/amazon" target="_blank" rel="noopener">Amazon</a><a class="chip" href="https://comparezo.giazonest.com/#deals/store/flipkart" target="_blank" rel="noopener">Flipkart</a><a class="chip" href="https://comparezo.giazonest.com/#deals/store/myntra" target="_blank" rel="noopener">Myntra</a><a class="chip" href="https://comparezo.giazonest.com/#deals/store/ajio" target="_blank" rel="noopener">Ajio</a><a class="chip" href="https://comparezo.giazonest.com/#deals/store/chumbak" target="_blank" rel="noopener">Chumbak</a><a class="chip" href="https://comparezo.giazonest.com/#deals" target="_blank" rel="noopener">+ <span data-stat="stores">260</span> stores</a></div>
       </div>
       <div class="mock" aria-hidden="true">
         <h3>Running shoes</h3>
@@ -419,6 +437,15 @@ footer a{color:#fff;text-decoration:none;margin-left:16px}
 </section>
 </main>
 
+
+<div class="visits" id="visits" hidden title="Visits to this page">
+  <span class="eye" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none" stroke-linecap="round">
+    <path d="M3 15s4.2-7 11-7 11 7 11 7-4.2 7-11 7-11-7-11-7z" fill="#fff" stroke="#3b2a1f" stroke-width="1.6"/>
+    <g class="pupil"><circle cx="14" cy="15" r="4.2" fill="#3b2a1f"/><circle cx="15.4" cy="13.6" r="1.2" fill="#fff"/></g>
+    <g stroke="#3b2a1f" stroke-width="1.6"><path d="M6.5 11 4.8 8.6"/><path d="M10 9.2 9.1 6.4"/><path d="M14 8.5V5.6"/><path d="M18 9.2l.9-2.8"/><path d="M21.5 11l1.7-2.4"/></g>
+  </svg></span>
+  <span><b id="visitCount">0</b> <span class="lbl">visits</span></span><span class="live" title="Live"></span>
+</div>
 <footer><div class="wrap">
   <span>© <span id="yr"></span> Comparezo · A GiaZoNest site</span>
   <span><a href="#home" data-tab="home">Home</a><a href="#deals" data-tab="deals">Deals</a><a href="#seller" data-tab="seller">Sellers</a><a href="#contact" data-tab="contact">Contact</a><a href="/guides/">Guides</a></span>
@@ -527,6 +554,28 @@ async function sendMail(e) {
   } finally { btn.disabled = false; btn.textContent = 'Send message'; }
   return false;
 }
+
+// Visit counter: counts this visitor once a day on Comparezo's server, then shows the total with a count-up.
+(async () => {
+  const URL_ = 'https://comparezo.onrender.com/api/visits/welcome';
+  const box = document.getElementById('visits'), el = document.getElementById('visitCount');
+  let id = '', day = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), counted = false;
+  try { id = localStorage.getItem('cz-visitor') || ''; if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('cz-visitor', id); }
+        counted = localStorage.getItem('cz-welcome-day') === day; } catch {}
+  try {
+    const r = await fetch(URL_, counted ? { signal: AbortSignal.timeout(15000) }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }), signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return;
+    const total = Number((await r.json()).total) || 0;
+    if (total <= 0) return;
+    try { localStorage.setItem('cz-welcome-day', day); } catch {}
+    box.hidden = false;
+    const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now();
+    const step = now => { const p = still ? 1 : Math.min(1, (now - t0) / 1600);
+      el.textContent = Math.round(total * (1 - Math.pow(1 - p, 3))).toLocaleString('en-IN'); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  } catch {}
+})();
 </script>
 </body>
 </html>

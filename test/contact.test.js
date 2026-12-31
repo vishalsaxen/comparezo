@@ -71,3 +71,21 @@ test('GET /api/stats: live counts of deals, stores and categories for the welcom
     assert.deepEqual([c.deals, c.stores, c.categories], [3, 2, 1]);
   } finally { server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('welcome page visit counter: counts a visitor once a day, reads without counting, any site may call it', async () => {
+  const db = openDb(':memory:'); seed(db);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cz-'));
+  let now = Date.parse('2027-01-01T06:00:00Z');
+  const server = createApp(db, { uploadsDir: dir, adminKey: 'k', clock: () => now }).listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const hit = id => fetch(`${base}/api/visits/welcome`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://x.test' }, body: JSON.stringify({ id }) });
+  try {
+    let r = await hit('a'); assert.equal(r.headers.get('access-control-allow-origin'), '*'); assert.equal((await r.json()).total, 1);
+    assert.equal((await (await hit('a')).json()).total, 1);            // same visitor, same day
+    assert.equal((await (await hit('b')).json()).total, 2);
+    assert.equal((await (await fetch(`${base}/api/visits/welcome`)).json()).total, 2);   // GET doesn't count
+    now += 86400000;
+    assert.equal((await (await hit('a')).json()).total, 3);            // next day counts again
+    assert.equal((await fetch(`${base}/api/visits/other`)).status, 404);
+  } finally { server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
