@@ -58,12 +58,16 @@ const tally = list => { const m = new Map(); for (const x of list) if (x) m.set(
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const listWords = a => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 
-// India date, as YYYY-MM-DD and as "6 December 2026" / "December 2026".
+// India date, as YYYY-MM-DD, as "6 December 2026", and the month for titles ("December 2026").
 function indiaDate(now = new Date()) {
   const iso = new Date(now.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const d = new Date(iso + 'T00:00:00Z');
   const month = d.toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' });
-  return { iso, long: `${d.getUTCDate()} ${month} ${d.getUTCFullYear()}`, month: `${month} ${d.getUTCFullYear()}` };
+  // Titles name the month shoppers are shopping in: from the 28th they already show next month
+  // (on 31 December: "January 2027"), like other coupon sites. The "updated" date stays the real day.
+  const t = d.getUTCDate() >= 28 ? new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)) : d;
+  const titleMonth = `${t.toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' })} ${t.getUTCFullYear()}`;
+  return { iso, long: `${d.getUTCDate()} ${month} ${d.getUTCFullYear()}`, month: titleMonth };
 }
 const fmtDay = iso => { const d = new Date(iso + 'T00:00:00Z'); return isNaN(d) ? '' : `${d.getUTCDate()} ${d.toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' })}`; };
 
