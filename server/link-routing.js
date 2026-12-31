@@ -22,10 +22,15 @@ const hostOf = url => { try { return new URL(url).hostname.toLowerCase(); } catc
 const matches = (host, domains) => !!host && domains.some(d => host === d || host.endsWith('.' + d));
 
 const AMAZON = ['amazon.in', 'amazon.com'];
-// Meesho Affiliate portal links carry the affiliate's own tracking (pid=meesho_affiliate_portal, cid=…).
+// Meesho affiliate links carry the affiliate's own tracking: portal links (pid=meesho_affiliate_portal, cid=…)
+// and short invite links (/mcc_invite/<account>:<source>:<id>).
 const isMeeshoAffiliate = url => {
-  try { const u = new URL(url); return matches(u.hostname.toLowerCase(), ['meesho.com']) && u.searchParams.get('pid') === 'meesho_affiliate_portal' && !!u.searchParams.get('cid'); }
-  catch { return false; }
+  try {
+    const u = new URL(url);
+    if (!matches(u.hostname.toLowerCase(), ['meesho.com'])) return false;
+    if (u.searchParams.get('pid') === 'meesho_affiliate_portal' && u.searchParams.get('cid')) return true;
+    return /^\/mcc_invite\/\d+(:|%3A)/i.test(u.pathname);
+  } catch { return false; }
 };
 const hasAmazonTag = url => {
   try { const u = new URL(url); return matches(u.hostname.toLowerCase(), AMAZON) && /^[\w.-]+-\d{2}$/.test(u.searchParams.get('tag') || ''); }

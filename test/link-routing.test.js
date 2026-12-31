@@ -23,5 +23,7 @@ test('Meesho Affiliate portal links are kept as they are; plain Meesho links are
   const { createLinkRouting } = require('../server/link-routing');
   const r = createLinkRouting();
   assert.equal(r.isRedirect('https://www.meesho.com/s/p/a3czuc?cid=myc1lh8x46b65996816b&is_retargeting=true&pid=meesho_affiliate_portal&af_deeplink=true&utm_source=website'), true);
+  assert.equal(r.isRedirect('https://www.meesho.com/mcc_invite/626643749:facebook:19916340?p_id=1154906420&ext_id=j3lnhw&utm_source=facebook'), true);
   assert.equal(r.isRedirect('https://www.meesho.com/s/p/a3czuc'), false);
+  assert.equal(r.isRedirect('https://www.meesho.com/mcc_invite/'), false);
 });
