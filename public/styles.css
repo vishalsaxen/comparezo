@@ -323,7 +323,7 @@ html.gated, html.gated body{overflow:hidden}
 .deal-table td.today{font-weight:700; color:var(--good)}
 .deal-table td.zero{color:var(--muted)}
 .deal-table tbody tr:hover td{background:var(--brand-soft)}
-.deal-download{display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.deal-download{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 16px}
 .deal-download .sub{margin-right:4px}
 .deal-table .gone{color:var(--muted); font-weight:500}
 
