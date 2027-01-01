@@ -38,7 +38,8 @@ function createDealClicks(db, { now = () => Date.now(), onClick = null } = {}) {
 
   // Clicks for the owner: totals, clicks per day for the last `days` days, and one row per deal.
   // `earned` maps a sub ID to { pending, confirmed, currency } from the networks that report sub IDs.
-  function report({ days = 30, live = [], earned = {} } = {}) {
+  // detail: also return every deal's clicks per day in the range (for the Excel download).
+  function report({ days = 30, live = [], earned = {}, detail = false } = {}) {
     days = [7, 30, 90, 365].includes(Number(days)) ? Number(days) : 30;
     const t = now(), today = indiaDay(t);
     const dayAgo = n => indiaDay(t - n * 86400 * 1000);
@@ -51,15 +52,22 @@ function createDealClicks(db, { now = () => Date.now(), onClick = null } = {}) {
 
     const liveById = new Map(live.map(d => [d.id, d]));
     const rows = db.prepare(`SELECT deal, SUM(CASE WHEN day >= ? THEN clicks ELSE 0 END) AS clicks, SUM(clicks) AS all_time, MAX(last_at) AS last_at,
+        SUM(CASE WHEN day = ? THEN clicks ELSE 0 END) AS today, SUM(CASE WHEN day >= ? THEN clicks ELSE 0 END) AS last7,
+        SUM(CASE WHEN day >= ? THEN clicks ELSE 0 END) AS last30, SUM(CASE WHEN day >= ? THEN clicks ELSE 0 END) AS last90,
+        MIN(day) AS first_day, COUNT(*) AS days_clicked,
         (SELECT title FROM deal_clicks c2 WHERE c2.deal = c.deal AND title IS NOT NULL ORDER BY day DESC LIMIT 1) AS title,
         (SELECT store FROM deal_clicks c2 WHERE c2.deal = c.deal AND store IS NOT NULL ORDER BY day DESC LIMIT 1) AS store
-      FROM deal_clicks c GROUP BY deal ORDER BY clicks DESC, all_time DESC, last_at DESC LIMIT 500`).all(from);
+      FROM deal_clicks c GROUP BY deal ORDER BY clicks DESC, all_time DESC, last_at DESC LIMIT 500`).all(from, today, dayAgo(6), dayAgo(29), dayAgo(89));
     const deals = rows.map(r => {
       const l = liveById.get(r.deal);
       return { deal: r.deal, network: networkOf(r.deal), title: (l && l.title) || r.title || r.deal, store: (l && l.store) || r.store || '',
-        clicks: r.clicks, allTime: r.all_time, lastAt: r.last_at, live: !!l, earned: earned[subidFor(r.deal)] || null };
+        clicks: r.clicks, allTime: r.all_time, today: r.today, last7: r.last7, last30: r.last30, last90: r.last90,
+        firstDay: r.first_day, daysClicked: r.days_clicked, subid: subidFor(r.deal),
+        lastAt: r.last_at, live: !!l, earned: earned[subidFor(r.deal)] || null };
     });
-    return { days, from, to: today, totals, perDay, deals, liveDeals: live.length, clickedDeals: deals.length };
+    const out = { days, from, to: today, totals, perDay, deals, liveDeals: live.length, clickedDeals: deals.length };
+    if (detail) out.daily = db.prepare('SELECT deal, day, clicks, last_at AS lastAt FROM deal_clicks WHERE day >= ? ORDER BY day DESC, clicks DESC').all(from).map(r => ({ ...r }));
+    return out;
   }
 
   // Every counted deal click ever (all tabs): the "deals grabbed" counter beside the thumb.

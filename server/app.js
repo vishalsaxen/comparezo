@@ -794,7 +794,7 @@ function createApp(db, { uploadsDir, adminKey = '', cuelinksCid = '', feedRunner
     const earned = Object.fromEntries(Object.entries(sub.bySubid || {}).filter(([k]) => k.startsWith('deals-')));
     // Clicks are kept as my-<id>, admitad-<id> and cuelinks-<id>; Cuelinks deal ids come without a prefix.
     const keyed = live.map(d => (d.url.startsWith('/api/go/cuelinks/') ? { ...d, id: `cuelinks-${d.id}` } : d));
-    const r = dealClicks.report({ days: req.query.days, live: keyed, earned });
+    const r = dealClicks.report({ days: req.query.days, live: keyed, earned, detail: req.query.detail === '1' });
     const sumBy = (key, cur) => Object.values(earned).filter(e => e.currency === cur).reduce((a, e) => a + e[key], 0);
     res.json({ ...r,
       earnings: {

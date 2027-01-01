@@ -116,3 +116,23 @@ test('deals grabbed: total of all deal clicks, and Seller Catalog clicks count',
     assert.equal((await fetch(base + '/api/go/seller/nope', { redirect: 'manual' })).status, 404);
   } finally { server.close(); }
 });
+
+test('Deal stats: each deal has today, 7/30/90 days, first day; detail=1 adds clicks per day', () => {
+  const { createDealClicks } = require('../server/deal-clicks');
+  const db = openDb(':memory:');
+  const t = Date.parse('2027-01-02T10:00:00Z');   // 2 Jan, 3:30 pm in India
+  const c = createDealClicks(db, { now: () => t });
+  const add = db.prepare('INSERT INTO deal_clicks (deal, day, clicks, title, store, last_at) VALUES (?, ?, ?, ?, ?, ?)');
+  add.run('cuelinks-5', '2027-01-02', 2, 'Air fryer', 'Solara', '2027-01-01T14:44:00Z');
+  add.run('cuelinks-5', '2026-12-30', 3, 'Air fryer', 'Solara', '2026-12-30T10:00:00Z');
+  add.run('cuelinks-5', '2026-11-20', 4, 'Air fryer', 'Solara', '2026-11-20T10:00:00Z');
+  add.run('my-1', '2026-09-01', 1, 'Old deal', 'Ajio', '2026-09-01T10:00:00Z');
+  const r = c.report({ days: 30 });
+  const d = r.deals.find(x => x.deal === 'cuelinks-5');
+  assert.deepEqual([d.today, d.last7, d.last30, d.last90, d.clicks, d.allTime, d.daysClicked, d.firstDay, d.subid],
+    [2, 5, 5, 9, 5, 9, 3, '2026-11-20', 'deals-cuelinks-5']);
+  assert.equal(r.deals.find(x => x.deal === 'my-1').today, 0);
+  assert.equal(r.daily, undefined);
+  const full = c.report({ days: 90, detail: true });
+  assert.deepEqual(full.daily.map(x => [x.day, x.deal, x.clicks]), [['2027-01-02', 'cuelinks-5', 2], ['2026-12-30', 'cuelinks-5', 3], ['2026-11-20', 'cuelinks-5', 4]]);
+});

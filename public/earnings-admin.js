@@ -115,14 +115,18 @@ function renderDeals(s) {
   $('dealChart').setAttribute('aria-label', `Deal clicks per day, ${dayName(s.from)} to ${dayName(s.to)}: ${s.perDay.reduce((a, d) => a + d.clicks, 0)} in total`);
   $('dealRangeHead').textContent = `Last ${s.days} days`;
 
-  $('dealRows').innerHTML = s.deals.length ? [...s.deals].sort(byLastClick).map(d => `<tr>
+  const n = v => Number(v || 0).toLocaleString('en-IN');
+  // Hovering a row shows its clicks for today and each range.
+  const tip = d => `Today: ${n(d.today)} · Last 7 days: ${n(d.last7)} · Last 30 days: ${n(d.last30)} · Last 90 days: ${n(d.last90)} · All time: ${n(d.allTime)}${d.firstDay ? ` · First click: ${dayName(d.firstDay)}` : ''}`;
+  $('dealRows').innerHTML = s.deals.length ? [...s.deals].sort(byLastClick).map(d => `<tr title="${esc(tip(d))}">
       <td><div class="t${d.live ? '' : ' gone'}">${esc(d.title)}</div><div class="sub">${esc(d.store)}${d.live ? '' : (d.store ? ' · ' : '') + 'no longer listed'}</div></td>
       <td class="nowrap">${esc(d.network)}</td>
+      <td class="r num${d.today ? ' today' : ' zero'}">${n(d.today)}</td>
       <td class="r num">${d.clicks.toLocaleString('en-IN')}</td>
       <td class="r num">${d.allTime.toLocaleString('en-IN')}</td>
       <td class="r num">${d.earned ? `${fmt(d.earned.pending + d.earned.confirmed, d.earned.currency)}<div class="sub">${fmt(d.earned.confirmed, d.earned.currency)} confirmed</div>` : '—'}</td>
       <td class="nowrap sub">${when(d.lastAt)}</td>
-    </tr>`).join('') : `<tr><td colspan="6" class="sub">No deal clicks yet. ${s.liveDeals} deal${s.liveDeals === 1 ? ' is' : 's are'} on the Super Saver Deals tab; clicks show here from now on.</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="7" class="sub">No deal clicks yet. ${s.liveDeals} deal${s.liveDeals === 1 ? ' is' : 's are'} on the Super Saver Deals tab; clicks show here from now on.</td></tr>`;
 
   $('dealNote').innerHTML = [
     '<strong>Earned per deal</strong> comes from Admitad, which reports money by the sub ID we add to each deal link.',
@@ -136,6 +140,45 @@ async function loadDeals(refresh = false) {
   try { renderDeals(await call('GET', `/api/admin/deal-stats?days=${dealDays}` + (refresh ? '&refresh=1' : ''))); }
   catch (e) { if (e.status !== 401 && e.status !== 403) $('dealNote').textContent = 'Could not load deal clicks: ' + e.message; }
 }
+// Download: every deal with all its numbers, plus a second sheet of clicks per deal per day (the chosen range).
+const indiaTime = iso => iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+function dealSheetRows(s) {
+  const head = ['Deal', 'Store', 'Via', 'Deal ID', 'Sub ID', 'Listed now', 'Today', 'Last 7 days', 'Last 30 days', 'Last 90 days', `Chosen range (${s.days} days)`, 'All time',
+    'Days with clicks', 'First click day', 'Last click (India time)', 'Earned pending', 'Earned confirmed', 'Earned currency'];
+  const rows = [...s.deals].sort(byLastClick).map(d => [d.title, d.store, d.network, d.deal, d.subid || '', d.live ? 'Yes' : 'No',
+    d.today || 0, d.last7 || 0, d.last30 || 0, d.last90 || 0, d.clicks || 0, d.allTime || 0, d.daysClicked || 0, d.firstDay || '', indiaTime(d.lastAt),
+    d.earned ? d.earned.pending : '', d.earned ? d.earned.confirmed : '', d.earned ? d.earned.currency : '']);
+  return [head, ...rows];
+}
+async function downloadDeals(kind) {
+  const btn = $(kind === 'csv' ? 'dealCsv' : 'dealExcel'), label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Preparing…';
+  try {
+    const s = await call('GET', `/api/admin/deal-stats?days=${dealDays}&detail=1`);
+    const stamp = `${s.to}-last-${s.days}-days`;
+    let blob, name;
+    if (kind === 'csv') { blob = Sheet.writeCsv(dealSheetRows(s)); name = `comparezo-deal-clicks-${stamp}.csv`; }
+    else {
+      const byId = new Map(s.deals.map(d => [d.deal, d]));
+      const daily = [['Day', 'Deal', 'Store', 'Via', 'Deal ID', 'Clicks', 'Last click that day (India time)'],
+        ...(s.daily || []).map(r => { const d = byId.get(r.deal) || {}; return [r.day, d.title || r.deal, d.store || '', d.network || '', r.deal, r.clicks, indiaTime(r.lastAt)]; })];
+      const perDay = [['Day', 'Clicks (all deals)'], ...s.perDay.map(d => [d.day, d.clicks])];
+      blob = Sheet.writeXlsxBook([
+        { name: 'Deals', rows: dealSheetRows(s), widths: [50, 18, 14, 22, 24, 10, 8, 10, 11, 11, 14, 9, 12, 13, 22, 13, 15, 12] },
+        { name: 'Clicks per day', rows: daily, widths: [12, 50, 18, 14, 22, 8, 26] },
+        { name: 'Daily totals', rows: perDay, widths: [12, 16] },
+      ]);
+      name = `comparezo-deal-clicks-${stamp}.xlsx`;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (e) { $('dealNote').textContent = 'Could not download: ' + e.message; }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+$('dealExcel').addEventListener('click', () => downloadDeals('xlsx'));
+$('dealCsv').addEventListener('click', () => downloadDeals('csv'));
 $('dealSort').addEventListener('click', () => {
   dealNewestFirst = !dealNewestFirst;
   $('dealSortHead').setAttribute('aria-sort', dealNewestFirst ? 'descending' : 'ascending');
