@@ -15,7 +15,7 @@
 <title>Earnings · Comparezo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=2026-12-23c">
+<link rel="stylesheet" href="/styles.css?v=2027-01-02a">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 </head>
 <body>
@@ -72,7 +72,10 @@
       </div>
       <div class="kpis" id="dealKpis"></div>
       <div class="deal-chart" id="dealChart" role="img"></div>
-      <div class="tablebox"><table class="top-table deal-table"><thead><tr><th>Deal</th><th>Via</th><th class="r" id="dealRangeHead">Clicks</th><th class="r">All time</th><th class="r">Earned</th><th aria-sort="descending" id="dealSortHead"><button type="button" class="th-sort" id="dealSort" title="Newest first. Click for oldest first.">Last click <span aria-hidden="true">↓</span></button></th></tr></thead><tbody id="dealRows"></tbody></table></div>
+      <div class="tablebox"><table class="top-table deal-table"><thead><tr><th>Deal</th><th>Via</th><th class="r" title="Clicks today (India time)">Today</th><th class="r" id="dealRangeHead">Clicks</th><th class="r">All time</th><th class="r">Earned</th><th aria-sort="descending" id="dealSortHead"><button type="button" class="th-sort" id="dealSort" title="Newest first. Click for oldest first.">Last click <span aria-hidden="true">↓</span></button></th></tr></thead><tbody id="dealRows"></tbody></table></div>
+      <div class="deal-download" id="dealDownload"><span class="sub">Download every deal's clicks (today, 7, 30, 90 days, all time, earned, last click) and clicks per day:</span>
+        <button type="button" class="btn btn-ghost small" id="dealExcel">Excel (.xlsx)</button>
+        <button type="button" class="btn btn-ghost small" id="dealCsv">CSV</button></div>
       <p class="sub" id="dealNote"></p>
     </section>
 
@@ -122,6 +125,7 @@
   </div>
 </main>
 <div class="toast-pop" id="toast" role="status" hidden></div>
-<script src="/earnings-admin.js?v=2026-12-09a"></script>
+<script src="/sheet.js?v=2027-01-02a"></script>
+<script src="/earnings-admin.js?v=2027-01-02a"></script>
 </body>
 </html>
